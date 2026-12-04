@@ -1,0 +1,22 @@
+# Sprint 01 — Economia e arrecadação
+
+**Destino:** 0.7.0 | **Pré-requisito:** Sprint 00 aprovada; baseline 0.6.0.2 | **Status:** PENDENTE
+
+## Prompt ao Arena
+Leia `docs/PROMPT_MESTRE.md`, `docs/ROADMAP.md`, `docs/TESTES.md` e a baseline registrada na Sprint 00. Execute o gate cumulativo e atualize documentação e progresso. Execute exclusivamente esta sprint. Antes de modificar, confira HEAD, alterações locais, diagnóstico e testes existentes; preserve o comportamento fora do escopo.
+
+## Objetivo
+Reproduzir o cenário inicial relatado: aproximadamente $51 de arrecadação a 50%, despesas em torno de $500 e déficit perto de $449; confirmar números reais e unidades.
+
+## Implementação solicitada
+Inspecione `economy.ts` (`deriveBudget`, `deriveState`, `applyBudgetTicks`), `server.ts`, `MayorPanel.tsx`, constantes e catálogo. Compare preview, saldo efetivamente lançado e população real versus capacidade. A fórmula atual agrega alíquotas e usa população/vagas, não bases monetárias efetivas. Substitua por cálculo discriminado sobre renda de trabalhadores efetivos e consumo efetivo (água, energia, combustível e mercado), com alíquotas por classe/seleção e regra regional sem duplicar imposto. Verifique salários de desempregados e crianças; não tributar vagas fictícias. Explicite custos fixos, variáveis, infraestrutura efetivamente em operação e importações/exportações já existentes. Evite despesas integrais de serviços inexistentes e receita artificial por construir prédios. Proponha e documente balanceamento que permita início sustentável com gestão razoável, sem depender de 50% de impostos; não garantir lucro independente de escolhas. Identifique periodicidade real do orçamento mensal e preserve a velocidade do relógio. Centralize aplicação de ticks em leituras/ações, garantindo ausência de dupla cobrança e perda de saldo concorrente. UI de gabinete deve exibir mesma fonte de cálculo do servidor; rascunho sinalizado como estimativa. Não altere regras de ideologia sem autorização.
+
+## Critérios de aceite e validação
+0% de cada imposto rende zero naquela rubrica; renda $1000 tributada a 10% rende $100 antes de arredondamento; variar base muda arrecadação. Cidade vazia, inicial, ocupada, com desemprego, impostos regionais e importações; saldo = receitas − despesas, preview igual ao servidor para mesmos dados. Repetir GET/ação e duas abas sem duplicar ticks. Testar período offline e alteração de política na fronteira do tick. Entregar tabela antes/depois e caminho viável de início sem inflação artificial.
+
+## Entrega obrigatória
+- Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
+- Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
+- Roteiro de validação manual passo a passo, resultado esperado e evidência visual quando aplicável.
+- Diff resumido, riscos e decisões de balanceamento pendentes; não declarar aprovado por conta própria.
+- Aguardar aprovação humana para commit e próxima sprint; sem push/deploy.
