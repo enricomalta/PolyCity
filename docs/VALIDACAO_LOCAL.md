@@ -442,6 +442,9 @@ Limitações:
 - O CI roda em Linux. **O Windows continua sem execução registrada**: a tabela do §9
   segue para preenchimento.
 - O E2E-10 não roda no CI e continua pendente (§8.3).
+- Num run (`47439282391`), o EMU-14 estourou o limite de 5 s por espera de lock no
+  emulador. Desde então, o projeto `emulator` usa limite de 30 s, sem mudar
+  asserções. Se ainda houver timeout no Windows, registre-o como falha, com o log.
 - WebKit do Playwright ≠ Safari real.
 - O jogo manual e o visual 3D são validação do proprietário.
 

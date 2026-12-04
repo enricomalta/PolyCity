@@ -180,4 +180,11 @@
   bloqueado). Por isso estão registradas só as **conclusões**, sem contagem de
   testes. O E2E-10 **não** roda no CI (exige `E2E_FIREBASE_EMULATOR=1`) e continua
   pendente, assim como Safari real, o jogo manual e a validação visual 3D.
+- **Falha intermitente encontrada pelo CI e corrigida:** no run do PR
+  (`47439282391`), EMU-14 (duas construções paralelas no mesmo tile) estourou o
+  limite padrão de 5 s do Vitest. Nos runs `47436870777` e `47439260092`, com o
+  mesmo código, passou. Causa: espera de lock e repetição da transação perdedora
+  no Firestore Emulator. Correção: `testTimeout`/`hookTimeout` de 30 s **só** no
+  projeto `emulator` do Vitest. Nenhuma asserção alterada. O merge em `newArena`
+  só foi feito depois de o CI ficar verde de novo.
 - **Sprint 01:** não iniciada; aguarda aprovação do proprietário.

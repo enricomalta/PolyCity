@@ -22,6 +22,11 @@ Sem alteração de código, gameplay ou versão (continua 0.6.0.2).
   Corrigido o "workflow não publicado": o workflow de CI roda no GitHub Actions a
   cada push (só leitura, sem secrets e sem deploy).
 
+### Corrigido
+- Intermitência do EMU-14 no Firestore Emulator (timeout de 5 s sob disputa real de
+  transações): `testTimeout`/`hookTimeout` de 30 s só no projeto `emulator` do
+  Vitest. Asserções inalteradas.
+
 ### Verificado
 - CI do GitHub Actions (run `47436870777`, commit `7749829`): todos os jobs
   aprovados (typecheck, lint, testes, build com rede, Auth Emulator, Firestore

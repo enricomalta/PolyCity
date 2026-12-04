@@ -84,6 +84,14 @@ export default defineConfig({
           setupFiles: ["tests/support/setup.emulator.ts"],
           // Emulador real: sem paralelismo entre arquivos para não disputar dados.
           fileParallelism: false,
+          // EMU-13..16 provocam disputa real de transações no mesmo documento: no
+          // Firestore Emulator a transação perdedora espera o lock e o Admin SDK a
+          // repete com backoff. Somado a cadastro + criação de cidade, isso passou
+          // dos 5 s padrão no CI (EMU-14, run 47439282391), com as asserções
+          // corretas nos outros runs. O limite cobre só latência de infraestrutura;
+          // nenhuma asserção ou resultado esperado mudou.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
       {
