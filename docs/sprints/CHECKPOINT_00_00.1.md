@@ -8,12 +8,12 @@
 
 | Item | Valor |
 |---|---|
-| Branch de desenvolvimento | `arena/f632fb0c-polycity` |
+| Branch de desenvolvimento | **`newArena`** (oficial). As Sprints 00/00.1 foram feitas na branch de transporte `arena/f632fb0c-polycity` e integradas em `newArena` por PR com merge commit (histórico preservado) |
 | Base | `986e8cbd448412105d475e947b73c0e4a5a5c802` (`newArena`) |
 | Commit da consolidação | mensagem `v0.6.0.3: establish documentation, automated tests and technical baseline` (rótulo definido pelo proprietário; a versão do jogo **não** muda). O hash está no `git log` e no relatório de entrega |
 | Status das Sprints 00 e 00.1 | itens executados aprovados tecnicamente; **aguardando a validação local/manual do proprietário** |
 | Sprint 01 | **não iniciada**; depende da aprovação do proprietário |
-| Produção | intocada: sem deploy, sem alteração de regras do Firebase, sem merge na `main`, workflow não publicado |
+| Produção | intocada: sem deploy, sem alteração de regras do Firebase, sem merge na `main`. O workflow de CI está versionado e roda no GitHub Actions a cada push (só leitura, sem secrets e sem deploy) |
 
 ## 2. Antes × depois
 

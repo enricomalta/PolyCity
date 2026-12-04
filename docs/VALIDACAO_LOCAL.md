@@ -79,7 +79,7 @@ Se `java -version` mostrar uma versão menor que 21 ou não for encontrado, veja
 ```powershell
 git clone https://github.com/enricomalta/PolyCity.git
 cd PolyCity
-git checkout arena/f632fb0c-polycity            # branch de desenvolvimento das Sprints 00/00.1
+git checkout newArena                           # branch oficial de desenvolvimento
 git log -1 --oneline                            # confira o hash informado no relatório
 pnpm install --frozen-lockfile
 ```
@@ -88,7 +88,7 @@ pnpm install --frozen-lockfile
 divergência, **não** rode `pnpm install` sem a flag: registre o erro.
 
 Se o repositório já estiver clonado: `git fetch origin` seguido de
-`git checkout arena/f632fb0c-polycity` e `git pull`.
+`git checkout newArena` e `git pull`.
 
 ## 5. Guarda contra produção (executar SEMPRE antes dos testes)
 
@@ -417,6 +417,33 @@ pnpm test:emulator *> emulator.log; "exit=$LASTEXITCODE"; Select-String -Path em
 Qualquer resultado diferente deve ser registrado como **falha**, com o log, sem
 alterar testes ou expectativas. Se um teste `it.fails` (regressão pendente) passar a
 falhar, um defeito KD foi corrigido sem promoção. Veja `docs/TESTES.md`.
+
+### 9.1 Resultado real no CI (GitHub Actions, Linux)
+
+O workflow `.github/workflows/ci.yml` roda a cada push. O primeiro resultado real
+das verificações que o sandbox não consegue executar veio do CI:
+
+| Job (run `47436870777`, commit `7749829`) | Comando | Conclusão |
+|---|---|---|
+| Typecheck | `pnpm typecheck` | aprovado |
+| Lint | `pnpm lint` | aprovado |
+| Unit + integração + regressões pendentes | `pnpm test:coverage`, `test:regression`, `test:runner-canary` | aprovado |
+| Build de produção | `pnpm build` (com rede, Google Fonts) | aprovado |
+| Auth Emulator | `pnpm test:emulator:auth` | aprovado |
+| Firebase Emulator (Java 21) | `pnpm test:emulator` (EMU-01..16) | aprovado |
+| E2E smoke Chromium | `pnpm test:e2e` | aprovado |
+| E2E smoke WebKit | `pnpm test:e2e:webkit` | aprovado |
+| Agregador `ci-ok` | todos os anteriores | aprovado |
+
+Limitações:
+- Os logs dos jobs não puderam ser lidos do sandbox (armazenamento do GitHub
+  bloqueado), então as **contagens** (por exemplo, 16/16 no emulador) não foram
+  conferidas. Abra o run no GitHub (aba Actions) para ver os números.
+- O CI roda em Linux. **O Windows continua sem execução registrada**: a tabela do §9
+  segue para preenchimento.
+- O E2E-10 não roda no CI e continua pendente (§8.3).
+- WebKit do Playwright ≠ Safari real.
+- O jogo manual e o visual 3D são validação do proprietário.
 
 ## 10. Solução de problemas
 

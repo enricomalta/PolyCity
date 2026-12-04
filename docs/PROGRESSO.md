@@ -142,3 +142,42 @@
 - **Pendente:** validação local do proprietário (`docs/VALIDACAO_LOCAL.md`). Os
   resultados não executados ficam pendentes até serem apresentados.
 - **Sprint 01:** não iniciada.
+
+## Ajuste do fluxo de desenvolvimento (branch `newArena`)
+
+- **Data**: 2026-12-04.
+- **Decisão do proprietário:** toda implementação se destina à branch oficial
+  **`newArena`** (nome exato no Git). Regra permanente no `PROMPT_MESTRE.md`, seção
+  "Fluxo de branches":
+  - sem criar ou excluir branches;
+  - sem merge na `main`;
+  - sem deploy;
+  - conflitos são apresentados antes de prosseguir.
+- **Responsabilidades:** os testes automatizados são do agente; a validação manual
+  de funcionamento e mecânicas é do proprietário. Verificações indisponíveis ficam
+  documentadas como não executadas.
+- **Diferença antes da transferência:** `newArena` = `main` = `986e8cb` (base da
+  sessão). A branch de transporte `arena/f632fb0c-polycity` tinha 1 commit à
+  frente (`7749829`) e 0 atrás, portanto **sem conflitos**.
+- **Transferência:** PR `arena/f632fb0c-polycity → newArena` com merge commit
+  (histórico preservado). Nenhuma branch criada ou excluída.
+- **CI real no GitHub Actions** (disparado pelo push de `7749829`): todos os jobs
+  foram aprovados, inclusive os que o sandbox não consegue rodar.
+
+| Job (run `47436870777`, commit `7749829`) | Comando | Conclusão |
+|---|---|---|
+| Typecheck | `pnpm typecheck` | aprovado |
+| Lint | `pnpm lint` | aprovado |
+| Unit + integração + regressões pendentes | `pnpm test:coverage`, `test:regression`, `test:runner-canary` | aprovado |
+| Build de produção | `pnpm build` (com rede, Google Fonts) | aprovado |
+| Auth Emulator | `pnpm test:emulator:auth` | aprovado |
+| Firebase Emulator (Java 21) | `pnpm test:emulator` (EMU-01..16) | aprovado |
+| E2E smoke Chromium | `pnpm test:e2e` | aprovado |
+| E2E smoke WebKit | `pnpm test:e2e:webkit` | aprovado |
+| Agregador `ci-ok` | todos os anteriores | aprovado |
+
+  Os logs dos jobs não puderam ser baixados do sandbox (domínio de armazenamento
+  bloqueado). Por isso estão registradas só as **conclusões**, sem contagem de
+  testes. O E2E-10 **não** roda no CI (exige `E2E_FIREBASE_EMULATOR=1`) e continua
+  pendente, assim como Safari real, o jogo manual e a validação visual 3D.
+- **Sprint 01:** não iniciada; aguarda aprovação do proprietário.

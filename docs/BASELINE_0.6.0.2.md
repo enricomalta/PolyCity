@@ -10,7 +10,7 @@
 | Commit analisado (HEAD) | `986e8cbd448412105d475e947b73c0e4a5a5c802` — "v0.6.0.2 baseline with initial sprints and roadmap + docs" (único commit) |
 | Snapshot de referência do planejamento | `6e7936e3d6726aabb32afbb6e7991d10c589a3d5` — **ausente** do histórico local (O-19). O HEAD contém os mesmos arquivos citados em `docs/ROADMAP.md`; as evidências do ROADMAP foram reconferidas no HEAD |
 | Árvore no início | limpa (`git status` sem alterações) |
-| Branch de trabalho | `arena/f632fb0c-polycity` |
+| Branch de trabalho | `arena/f632fb0c-polycity` (transporte), integrada em `newArena`, a branch oficial de desenvolvimento |
 | Versão declarada | `package.json` `"my-project"` `0.1.0`; "0.6.0.2" só existe no planejamento (O-01) |
 
 ## 2. Ambiente da medição

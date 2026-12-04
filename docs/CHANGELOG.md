@@ -2,6 +2,32 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Ajuste do fluxo de desenvolvimento
+
+Sem alteração de código, gameplay ou versão (continua 0.6.0.2).
+
+### Alterado
+- `PROMPT_MESTRE.md`: nova seção permanente "Fluxo de branches":
+  - `newArena` é a branch oficial;
+  - branch de sessão serve só de transporte, com PR e merge commit;
+  - conflitos são apresentados antes de prosseguir;
+  - sem criar ou excluir branches, sem merge na `main` e sem deploy;
+  - divisão de responsabilidades: testes automatizados pelo agente, validação manual
+    pelo proprietário;
+  - verificações indisponíveis documentadas como não executadas;
+  - evidência de CI só quando conferida.
+- `VALIDACAO_LOCAL.md` §4: checkout em `newArena`; nova §9.1 com o resultado real do
+  CI.
+- `CHECKPOINT_00_00.1.md` e `BASELINE_0.6.0.2.md`: branch oficial `newArena`.
+  Corrigido o "workflow não publicado": o workflow de CI roda no GitHub Actions a
+  cada push (só leitura, sem secrets e sem deploy).
+
+### Verificado
+- CI do GitHub Actions (run `47436870777`, commit `7749829`): todos os jobs
+  aprovados (typecheck, lint, testes, build com rede, Auth Emulator, Firestore
+  Emulator, E2E Chromium, E2E WebKit). Contagens não conferidas: logs inacessíveis
+  do sandbox.
+
 ## [Não lançado] — Consolidação da baseline (Sprints 00 + 00.1)
 
 Commit `v0.6.0.3: establish documentation, automated tests and technical baseline`. O
