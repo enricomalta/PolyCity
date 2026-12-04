@@ -112,6 +112,9 @@ export function TileInspector({
   onCloseBuilding,
   onOpenBuilding,
 }: TileInspectorProps) {
+  // KD-21: hooks precisam vir antes de qualquer retorno antecipado.
+  const { state } = useGame()
+
   if (!tile) {
     return null
   }
@@ -128,7 +131,6 @@ export function TileInspector({
     residential &&
     building.occupied === true
 
-  const { state } = useGame()
   const workerCount =
     building
       ? state?.citizens.filter(

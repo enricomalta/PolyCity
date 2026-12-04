@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { Home, Building2, Store, Factory, Trees, Zap, Droplets, Route, ShoppingCart, Fuel, Shirt, CarFront, Hammer, Cpu, Cable, Waves, School, HeartPulse, Shield, BriefcaseMedical, Trash2, BusFront, Landmark, ShieldAlert } from "lucide-react"
 import type { BuildingType } from "@/types/game"
 import {
@@ -106,7 +106,8 @@ export function BuildMenu({ state, selected, onSelect }: BuildMenuProps) {
   const [groupLabel, setGroupLabel] = useState<string | null>(null)
   const groups = GROUPS[category] ?? []
   const activeGroup = groups.find((group) => group.label === groupLabel)
-  const items = useMemo(() => BUILDING_LIST.filter((building) => activeGroup?.types.includes(building.type)), [activeGroup])
+  // Filtro barato (lista estática); o useMemo manual anterior não era preservável pelo React Compiler.
+  const items = BUILDING_LIST.filter((building) => activeGroup?.types.includes(building.type))
 
   function changeCategory(nextCategory: typeof category) {
     setCategory(nextCategory)

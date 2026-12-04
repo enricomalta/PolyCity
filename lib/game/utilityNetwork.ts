@@ -5,10 +5,6 @@ export type UtilityType = "ELECTRIC_GRID" | "SEWER_NETWORK"
 
 const key = (x: number, z: number) => `${x}:${z}`
 
-function isRoad(building: Building) {
-  return (building.type === "ROAD" || building.type === "BRIDGE") && !building.closed && building.roadCondition !== "CLOSED" && building.maintenance?.status !== "CLOSED"
-}
-
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const
 
 function flood(utilities: Set<string>, seeds: Iterable<string>) {

@@ -1,4 +1,4 @@
-import type { Budget, Building, CityPolicy, CityState, Citizen, CitizenClass, PublicService, ResourceState, ServiceIndices } from "@/types/city"
+import type { Budget, Building, CityPolicy, CityState, Citizen, EconomyPrices, PublicService, ResourceState, ServiceIndices } from "@/types/city"
 import {
   createGameClock,
 } from "@/lib/game/clock"
@@ -9,7 +9,7 @@ import { hasBuildingUtility, hasBuildingUtilityToEdge } from "./utilityNetwork"
 // imports these helpers so the authoritative economy and the optimistic
 // client previews never drift apart. The server's result always wins.
 
-export const DEFAULT_PRICES = {
+export const DEFAULT_PRICES: EconomyPrices = {
   jobs: [
     { title: "Atendente de comércio", sector: "COMMERCE", salary: 14, class: "LOW" },
     { title: "Operário industrial", sector: "INDUSTRY", salary: 22, class: "LOW" },
@@ -21,7 +21,7 @@ export const DEFAULT_PRICES = {
   salary: { LOW: 12, MIDDLE: 28, HIGH: 65 },
   rent: { LOW: 5, MIDDLE: 12, HIGH: 28 },
   consumption: { market: 8, water: 2, energy: 3, fuel: 4, transit: 3 },
-} as const
+}
 
 export const DEFAULT_POLICY: CityPolicy = {
   taxRate: 8,
@@ -199,6 +199,8 @@ export function deriveState(buildings: Building[], money: number, policy: CityPo
     energyExport: Math.max(0, edgeEnergyProduction - energyConsumption),
     waterExport: Math.max(0, edgeWaterProduction - waterConsumption),
     buildings,
+    // Cidadãos e regiões vivem no documento; docToState (server.ts) os preenche.
+    citizens: [],
     policy,
     regions: [],
     services,

@@ -38,10 +38,9 @@ function Foundation({
 // Low-poly building models composed from primitive geometry.
 function Model({
   type,
-  isNight = false,
-  nightIntensity = isNight ? 1 : 0,
-  occupied = false,
 }: {
+  // isNight/nightIntensity/occupied são repassados por <Building>, mas o
+  // modelo atual não os usa (iluminação noturna = Sprint 08).
   type: BuildingType
   isNight?: boolean
   nightIntensity?: number

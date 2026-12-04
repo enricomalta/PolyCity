@@ -14,9 +14,25 @@ Reutilize `PublicService`, `FundingLevel` 0/1/2/3 e índices existentes 0/30/50/
 ## Critérios de aceite e validação
 Zero, baixa, média, máxima sob tempo controlado; redução afeta serviço real, recuperação gradual; sem instalação ou conexão/capacidade não há cobertura. Dois bairros, um servido; duas estradas com tráfego diferente; interdição e reabertura por recuperação; fechamento manual independente. Comparar offline/online, ticks repetidos e despesas proporcionais.
 
+## Defeitos conhecidos atribuídos a esta sprint (consolidação da baseline 0.6.0.2)
+
+Os defeitos abaixo estão reproduzidos em `tests/regression/pending/` com um par
+evidência + `it.fails`. Ao corrigi-los, o `it.fails` passa a falhar ("Expect test to
+fail"). Mova a regra desejada para `tests/unit` ou `tests/integration` como teste
+normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
+`docs/MATRIZ_DE_TESTES.md` (`pnpm test:matrix`) e `docs/PROGRESSO.md`. Nunca use
+`it.skip` nem apague sem promover. Detalhes de cada KD em `docs/BASELINE_0.6.0.2.md`.
+
+| KD | Defeito | Teste atual |
+|---|---|---|
+| KD-06 | Desgaste das vias depende do padrão de acesso: só degrada no GET, com âncora em `lastTickAt` (dia 20: 40 com só GET × 20 com uma ação no dia 10) | `tests/regression/pending/server.test.ts` |
+
+A fórmula atual foi preservada nas Sprints 00/00.1 (decisão C-11). O novo motor de
+desgaste desta sprint deve tornar o resultado independente do padrão de acesso.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
 - Roteiro de validação manual passo a passo, resultado esperado e evidência visual quando aplicável.
 - Diff resumido, riscos e decisões de balanceamento pendentes; não declarar aprovado por conta própria.
-- Aguardar aprovação humana para commit e próxima sprint; sem push/deploy.
+- Após a aprovação dos testes automatizados: commit e push na branch de desenvolvimento (`docs/PROMPT_MESTRE.md`, "Encerramento de sprint"). Sem merge na `main` e sem deploy. Aguardar aprovação humana para a próxima sprint.

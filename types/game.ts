@@ -167,7 +167,7 @@ export type GameAction =
 export interface GameResponse {
   success: boolean
   state: CityState
-  message?: string
+  message?: string | null
 }
 
 export type ToolMode =

@@ -17,6 +17,7 @@ import type {
   GameResponse,
 } from "@/types/game"
 
+import type { DocumentData, DocumentReference, Firestore, Transaction, UpdateData } from "firebase-admin/firestore"
 import { adminDb } from "@/lib/firebase/admin"
 
 import { getBuilding } from "./buildings"
@@ -35,7 +36,6 @@ import {
 import {
   generateTerrain,
   applyOccupancy,
-  canPlace,
 } from "./grid"
 
 import {
@@ -237,27 +237,13 @@ function sanitizePolicy(
   const p =
     (input ?? {}) as Partial<CityPolicy>
 
-  const economicModel = ["SANDBOX", "SOCIAL_MARKET", "FREE_MARKET", "PLANNED_ECONOMY", "WELFARE_STATE"].includes(String((p as Partial<CityPolicy>).economicModel))
-    ? (String((p as Partial<CityPolicy>).economicModel) as CityPolicy["economicModel"])
+  const economicModel = ["SANDBOX", "SOCIAL_MARKET", "FREE_MARKET", "PLANNED_ECONOMY", "WELFARE_STATE"].includes(String(p.economicModel))
+    ? (String(p.economicModel) as CityPolicy["economicModel"])
     : DEFAULT_POLICY.economicModel
 
-  const ideology = ["SOCIAL_DEMOCRACY", "LIBERALISM", "CONSERVATISM", "ECOLOGISM", "LIBERTARIANISM", "SOCIALISM", "NEOLIBERALISM", "WELFARE_STATE", "FISCAL_AUSTERITY", "DEVELOPMENTALISM", "ECO_SOCIALISM", "STATE_CAPITALISM", "PROGRESSIVISM", "TECHNOCRACY"].includes(String((p as Partial<CityPolicy>).ideology))
-    ? (String((p as Partial<CityPolicy>).ideology) as CityPolicy["ideology"])
+  const ideology = ["SOCIAL_DEMOCRACY", "LIBERALISM", "CONSERVATISM", "ECOLOGISM", "LIBERTARIANISM", "SOCIALISM", "NEOLIBERALISM", "WELFARE_STATE", "FISCAL_AUSTERITY", "DEVELOPMENTALISM", "ECO_SOCIALISM", "STATE_CAPITALISM", "PROGRESSIVISM", "TECHNOCRACY"].includes(String(p.ideology))
+    ? (String(p.ideology) as CityPolicy["ideology"])
     : DEFAULT_POLICY.ideology
-
-  const taxRate =
-    Math.max(
-      0,
-      Math.min(
-        50,
-        Math.round(
-          Number(
-            p.taxRate ??
-            DEFAULT_POLICY.taxRate,
-          ),
-        ),
-      ),
-    )
 
   const services = {
     ...DEFAULT_POLICY.services,
@@ -303,7 +289,7 @@ function sanitizePolicy(
     prices.consumption[key] = Math.max(0, Number(rawPolicy.prices?.consumption?.[key] ?? prices.consumption[key]))
   }
   const averageTax = Math.round([...Object.values(classTaxRates), ...Object.values(selectiveTaxes)].reduce((sum, value) => sum + value, 0) / 7)
-  const rawUtilityFunding = (p as Partial<CityPolicy>).utilityFunding as Partial<CityPolicy["utilityFunding"]> | undefined
+  const rawUtilityFunding = p.utilityFunding as Partial<CityPolicy["utilityFunding"]> | undefined
   const utilityFunding = {
     energy: Math.max(0, Math.min(3, Math.round(Number(rawUtilityFunding?.energy ?? DEFAULT_POLICY.utilityFunding.energy)))) as FundingLevel,
     sewage: Math.max(0, Math.min(3, Math.round(Number(rawUtilityFunding?.sewage ?? DEFAULT_POLICY.utilityFunding.sewage)))) as FundingLevel,
@@ -557,6 +543,41 @@ export class CityNotCreatedError extends Error {
   }
 }
 
+// ---------------------------------------------------------------------------
+// KD-05 (Sprint 00.1): toda leitura/escrita de cities/{uid} (e users/{uid} na
+// criação) acontece dentro de UMA transação do Firestore por requisição.
+//  - Leituras primeiro (tx.get); as escritas são acumuladas aqui e aplicadas
+//    em um único tx.update no commit → dinheiro, construções, cidadãos e
+//    ticks mudam juntos ou não mudam.
+//  - Cada chamada a `update` guarda um CLONE dos valores naquele instante
+//    (mesma semântica das antigas chamadas sequenciais a cityRef.update).
+//  - Se outra requisição alterar o documento antes do commit, o SDK reexecuta
+//    a função inteira a partir do estado novo: nada é cobrado/criado duas
+//    vezes porque nenhum efeito sai da função antes do commit.
+// ---------------------------------------------------------------------------
+type CityDocWrite = Partial<Record<keyof CityDoc, unknown>>
+
+interface PendingCityWrites {
+  update(data: CityDocWrite): void
+  flush(tx: Transaction, ref: DocumentReference): void
+}
+
+function createPendingCityWrites(): PendingCityWrites {
+  const pending: UpdateData<DocumentData> = {}
+  return {
+    update(data) {
+      Object.assign(pending, structuredClone(data))
+    },
+    flush(tx, ref) {
+      if (Object.keys(pending).length > 0) tx.update(ref, pending)
+    },
+  }
+}
+
+function cityRefFor(db: Firestore, uid: string) {
+  return db.collection("cities").doc(uid)
+}
+
 export interface CityCreationOptions {
   name: string
   economicModel: CityPolicy["economicModel"]
@@ -573,15 +594,30 @@ export async function getOrCreateCity(
   state: CityState
 }> {
   const db = adminDb()
+  const cityRef = cityRefFor(db, user.uid)
+  return db.runTransaction(async (tx) => {
+    const writes = createPendingCityWrites()
+    const result = await getOrCreateCityInTransaction(tx, db, cityRef, writes, user, creation)
+    writes.flush(tx, cityRef)
+    return result
+  })
+}
 
-  const cityRef =
-    db
-      .collection("cities")
-      .doc(user.uid)
-
+async function getOrCreateCityInTransaction(
+  tx: Transaction,
+  db: Firestore,
+  cityRef: DocumentReference,
+  writes: PendingCityWrites,
+  user: DecodedIdToken,
+  creation?: CityCreationOptions,
+): Promise<{
+  city: City
+  state: CityState
+}> {
   const snap =
-    await cityRef.get()
+    await tx.get(cityRef)
 
+  // Instante lido a cada tentativa da transação (uma reexecução usa o relógio novo).
   const now =
     Date.now()
 
@@ -641,25 +677,29 @@ export async function getOrCreateCity(
       citizens: [],
     }
 
-    await db
-      .collection("users")
-      .doc(user.uid)
-      .set({
-        uid: user.uid,
-        email:
-          user.email ??
-          null,
-        displayName,
-        photoURL:
-          (user.picture as
-            | string
-            | undefined) ??
-          null,
-        cityId: user.uid,
-        createdAt: nowIso,
-      })
+    // KD-20: o perfil pode já existir (renomeação única, expiração da conta
+    // anônima). A criação da cidade só acrescenta campos, com merge, e nunca
+    // substitui o nome escolhido nem a marca isRenamed.
+    const userRef = db.collection("users").doc(user.uid)
+    const profileSnap = await tx.get(userRef)
+    const profile = (profileSnap.data() ?? {}) as { displayName?: unknown; createdAt?: unknown }
+    const profileFields: Record<string, unknown> = {
+      uid: user.uid,
+      email:
+        user.email ??
+        null,
+      photoURL:
+        user.picture ??
+        null,
+      cityId: user.uid,
+      createdAt: typeof profile.createdAt === "string" ? profile.createdAt : nowIso,
+    }
+    if (typeof profile.displayName !== "string" || !profile.displayName.trim()) {
+      profileFields.displayName = displayName
+    }
 
-    await cityRef.set(doc)
+    tx.set(userRef, profileFields, { merge: true })
+    tx.set(cityRef, doc)
 
     return {
       city:
@@ -675,7 +715,7 @@ export async function getOrCreateCity(
   const rawBuildings = doc.buildings
   doc.buildings = normalizeBuildings(rawBuildings)
   if (!Array.isArray(rawBuildings)) {
-    await cityRef.update({ buildings: doc.buildings })
+    writes.update({ buildings: doc.buildings })
   }
 
   if (
@@ -696,7 +736,7 @@ export async function getOrCreateCity(
     doc.clockStartedAt =
       now
 
-    await cityRef.update({
+    writes.update({
       clockStartedAt:
         doc.clockStartedAt,
     })
@@ -816,7 +856,7 @@ export async function getOrCreateCity(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       money:
         doc.money,
       lastTickAt:
@@ -840,26 +880,36 @@ export async function getOrCreateCity(
 }
 
 // Apply a player INTENTION authoritatively and return the new state.
+// A ação deve ter passado por validateGameAction (lib/game/validation.ts).
 export async function performAction(
   user: DecodedIdToken,
   action: GameAction,
 ): Promise<GameResponse> {
   const db = adminDb()
+  const cityRef = cityRefFor(db, user.uid)
+  return db.runTransaction(async (tx) => {
+    const writes = createPendingCityWrites()
+    const result = await performActionInTransaction(tx, cityRef, writes, action)
+    writes.flush(tx, cityRef)
+    return result
+  })
+}
 
-  const cityRef =
-    db
-      .collection("cities")
-      .doc(user.uid)
-
-  const snap =
-    await cityRef.get()
-
-  if (!snap.exists) {
-    await getOrCreateCity(user)
-  }
-
+async function performActionInTransaction(
+  tx: Transaction,
+  cityRef: DocumentReference,
+  writes: PendingCityWrites,
+  action: GameAction,
+): Promise<GameResponse> {
   const fresh =
-    await cityRef.get()
+    await tx.get(cityRef)
+
+  // KD-10: ação sem cidade criada → CityNotCreatedError (a rota responde 404),
+  // sem nenhuma escrita (antes: getOrCreateCity lançava a mesma exceção e a
+  // rota respondia 500).
+  if (!fresh.exists) {
+    throw new CityNotCreatedError()
+  }
 
   const doc =
     fresh.data() as CityDoc
@@ -867,7 +917,7 @@ export async function performAction(
   const rawBuildings = doc.buildings
   doc.buildings = normalizeBuildings(rawBuildings)
   if (!Array.isArray(rawBuildings)) {
-    await cityRef.update({ buildings: doc.buildings })
+    writes.update({ buildings: doc.buildings })
   }
 
   if (
@@ -970,7 +1020,7 @@ export async function performAction(
 
   const commitAction = async (message: string): Promise<GameResponse> => {
     doc.updatedAt = new Date(now).toISOString()
-    await cityRef.update({
+    writes.update({
       terrainOverrides: doc.terrainOverrides ?? {},
       buildings: doc.buildings,
       citizens: doc.citizens,
@@ -991,7 +1041,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:
@@ -1102,7 +1152,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:
@@ -1195,7 +1245,7 @@ export async function performAction(
     doc.updatedAt =
       new Date(now).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings: doc.buildings,
       citizens: doc.citizens,
       money: doc.money,
@@ -1259,7 +1309,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:
@@ -1314,7 +1364,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       money:
@@ -1342,7 +1392,7 @@ export async function performAction(
     const safeRegion = { ...region, name: region.name.trim().slice(0, 40), tiles: region.tiles.slice(0, 400), createdAt: region.createdAt || new Date(now).toISOString() }
     doc.regions = [...(doc.regions ?? []).filter((item) => item.id !== safeRegion.id), safeRegion]
     doc.updatedAt = new Date(now).toISOString()
-    await cityRef.update({ regions: doc.regions, updatedAt: doc.updatedAt })
+    writes.update({ regions: doc.regions, updatedAt: doc.updatedAt })
     return { success: true, state: docToState(doc), message: `Região ${safeRegion.name} salva.` }
   }
 
@@ -1351,7 +1401,7 @@ export async function performAction(
     if (!region) return reject("Região não encontrada.")
     doc.regions = (doc.regions ?? []).filter((item) => item.id !== action.regionId)
     doc.updatedAt = new Date(now).toISOString()
-    await cityRef.update({ regions: doc.regions, updatedAt: doc.updatedAt })
+    writes.update({ regions: doc.regions, updatedAt: doc.updatedAt })
     return { success: true, state: docToState(doc), message: `Região ${region.name} excluída.` }
   }
 
@@ -1378,7 +1428,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       policy:
         doc.policy,
       money:
@@ -1404,7 +1454,7 @@ export async function performAction(
       return { success: false, state: docToState(doc), message: "O nome da cidade não pode ficar vazio." }
     }
     doc.updatedAt = new Date(now).toISOString()
-    await cityRef.update({ name, updatedAt: doc.updatedAt })
+    writes.update({ name, updatedAt: doc.updatedAt })
     return { success: true, state: docToState(doc), message: "Nome da cidade atualizado." }
   }
 
@@ -1514,7 +1564,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:
@@ -1612,7 +1662,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       citizens:
         doc.citizens,
       lastTickAt:
@@ -1698,7 +1748,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       citizens:
         doc.citizens,
       lastTickAt:
@@ -1793,7 +1843,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:
@@ -1862,7 +1912,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:
@@ -1928,7 +1978,7 @@ export async function performAction(
         now,
       ).toISOString()
 
-    await cityRef.update({
+    writes.update({
       buildings:
         doc.buildings,
       citizens:

@@ -19,4 +19,4 @@ Abrir menu após F5 e selecionar primeiro/segundo tile sem alternar abas. Todas 
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
 - Roteiro de validação manual passo a passo, resultado esperado e evidência visual quando aplicável.
 - Diff resumido, riscos e decisões de balanceamento pendentes; não declarar aprovado por conta própria.
-- Aguardar aprovação humana para commit e próxima sprint; sem push/deploy.
+- Após a aprovação dos testes automatizados: commit e push na branch de desenvolvimento (`docs/PROMPT_MESTRE.md`, "Encerramento de sprint"). Sem merge na `main` e sem deploy. Aguardar aprovação humana para a próxima sprint.

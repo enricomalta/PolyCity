@@ -38,6 +38,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isFirebaseConfigured) {
       const guest = loadGuest()
+      // Justificativa (KD-16, docs/TESTES.md#lint): o localStorage só existe no
+      // cliente; ler no inicializador do useState causaria divergência de
+      // hidratação SSR. Sincronização única com sistema externo após montar.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setState({ status: guest ? "authenticated" : "unauthenticated", user: guest, error: null })
       return
     }

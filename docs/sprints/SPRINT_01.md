@@ -14,9 +14,27 @@ Inspecione `economy.ts` (`deriveBudget`, `deriveState`, `applyBudgetTicks`), `se
 ## Critérios de aceite e validação
 0% de cada imposto rende zero naquela rubrica; renda $1000 tributada a 10% rende $100 antes de arredondamento; variar base muda arrecadação. Cidade vazia, inicial, ocupada, com desemprego, impostos regionais e importações; saldo = receitas − despesas, preview igual ao servidor para mesmos dados. Repetir GET/ação e duas abas sem duplicar ticks. Testar período offline e alteração de política na fronteira do tick. Entregar tabela antes/depois e caminho viável de início sem inflação artificial.
 
+## Defeitos conhecidos atribuídos a esta sprint (consolidação da baseline 0.6.0.2)
+
+Os defeitos abaixo estão reproduzidos em `tests/regression/pending/` com um par
+evidência + `it.fails`. Ao corrigi-los, o `it.fails` passa a falhar ("Expect test to
+fail"). Mova a regra desejada para `tests/unit` ou `tests/integration` como teste
+normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
+`docs/MATRIZ_DE_TESTES.md` (`pnpm test:matrix`) e `docs/PROGRESSO.md`. Nunca use
+`it.skip` nem apague sem promover. Detalhes de cada KD em `docs/BASELINE_0.6.0.2.md`.
+
+| KD | Defeito | Teste atual |
+|---|---|---|
+| KD-02 | Gabinete prevê arrecadação contando casas vagas (servidor $18 × Gabinete $36) | `tests/regression/pending/ui.dom.test.tsx` |
+| KD-13 | `/game` abre a criação de cidade para **qualquer** erro de carga (500, 401, rede). Só `404 CITY_NOT_CREATED` deveria abrir; 401 deveria levar ao login. Análise completa em `docs/sprints/SPRINT_00.1.md` §7.4 | `tests/regression/pending/ui.dom.test.tsx` |
+| KD-14 | Save com política sem `prices` e com cidadãos → HTTP 500 no carregamento (`reading 'salary'`). Exige migração retrocompatível e idempotente | `tests/regression/pending/server.test.ts` |
+
+Corrija KD-13 e KD-14 juntos. Combinados, eles prendem o jogador num ciclo: o GET dá
+500, o modal de criação abre e a criação também dá 500 (o documento não é apagado).
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
 - Roteiro de validação manual passo a passo, resultado esperado e evidência visual quando aplicável.
 - Diff resumido, riscos e decisões de balanceamento pendentes; não declarar aprovado por conta própria.
-- Aguardar aprovação humana para commit e próxima sprint; sem push/deploy.
+- Após a aprovação dos testes automatizados: commit e push na branch de desenvolvimento (`docs/PROMPT_MESTRE.md`, "Encerramento de sprint"). Sem merge na `main` e sem deploy. Aguardar aprovação humana para a próxima sprint.

@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useMemo,
   useState,
 } from "react"
 
@@ -14,40 +15,16 @@ import {
 export function useGameClock(
   clockStartedAt: number | null,
 ): GameClock | null {
-  const [clock, setClock] =
-    useState<GameClock | null>(() => {
-      if (!clockStartedAt) {
-        return null
-      }
-
-      return createGameClock(
-        clockStartedAt,
-        Date.now(),
-        DEFAULT_GAME_CLOCK_CONFIG,
-      )
-    })
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     if (!clockStartedAt) {
-      setClock(null)
       return
     }
 
-    const update = () => {
-      setClock(
-        createGameClock(
-          clockStartedAt,
-          Date.now(),
-          DEFAULT_GAME_CLOCK_CONFIG,
-        ),
-      )
-    }
-
-    update()
-
     const interval =
       window.setInterval(
-        update,
+        () => setNow(Date.now()),
         1000,
       )
 
@@ -56,5 +33,15 @@ export function useGameClock(
     }
   }, [clockStartedAt])
 
-  return clock
+  return useMemo(
+    () =>
+      clockStartedAt
+        ? createGameClock(
+            clockStartedAt,
+            now,
+            DEFAULT_GAME_CLOCK_CONFIG,
+          )
+        : null,
+    [clockStartedAt, now],
+  )
 }

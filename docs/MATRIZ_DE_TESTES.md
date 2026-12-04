@@ -1,0 +1,455 @@
+# Matriz de testes — resultado real
+
+> Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
+> Gerado em 2026-12-04T22:17:27.095Z · Vitest: 333 aprovados, 0 falhos, 0 pulados, 333 no total.
+> Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
+> E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
+
+## Relógio e tempo (22)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| CLK-I-01 | CLK-I-01: relógio da resposta deriva de clockStartedAt (07:00 → 18:00 em 11 min reais) | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| CLK-I-02 | CLK-I-02: save sem clockStartedAt recebe o instante atual (relógio reinicia às 07:00) | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| TIM-01 | TIM-01: advanceGameTime converte ms reais em minutos inteiros (1 min real = 1 min) | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| CLK-01 | CLK-01: configuração padrão é 24 min reais por dia, iniciando às 07:00 | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-02 | CLK-02: 1 segundo real avança exatamente 1 minuto de jogo (meio de cada segundo, 3 dias) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-03 | CLK-03: frações de segundo não avançam o minuto (floor) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-04 | CLK-04: 24 minutos reais equivalem a 1 dia de jogo | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-05 | CLK-05: virada de hora e de dia (23:59 → 00:00 do dia 2) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-06 | CLK-06: tempo offline é reconstruído só a partir do timestamp (sem estado acumulado) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-07 | CLK-07: instante anterior ao início não produz tempo negativo | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-08 | CLK-08: aceita configuração injetável (relógio parametrizável) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 0 → NIGHT | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 359 → NIGHT | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 360 → DAY | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 720 → DAY | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 1079 → DAY | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 1080 → NIGHT | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-09 | CLK-09: minuto 1439 → NIGHT | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-10 | CLK-10: normaliza minutos fora de 0..1439 (negativos e > 1 dia) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-11 | CLK-11: transição dia→noite ocorre 11 min reais após o início (07:00 → 18:00) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-12 | CLK-12: formatGameTime usa HH:MM com zero à esquerda | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-13 | CLK-13: minutos e dias decorridos entre relógios nunca são negativos | `tests/unit/clock.test.ts` | ✅ aprovado |
+
+## Economia (29)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| ECO-I-01 | ECO-I-01: GET repetido no mesmo instante não altera o tesouro nem escreve | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| ECO-I-02 | ECO-I-02: aplica apenas ticks inteiros e preserva o resto em lastTickAt | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| ECO-I-03 | ECO-I-03: ação aplica ticks pendentes antes de validar custo | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| ECO-I-04 | ECO-I-04: tempo offline longo é reconciliado no acesso e o tesouro para em 0 | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| ECO-I-05 | ECO-I-05: orçamento da resposta = deriveBudget com população ocupada do servidor | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| ECO-I-06 | ECO-I-06: salário e despesas mensais do cidadão seguem a tabela de preços e a alíquota da classe | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| ECO-01 | ECO-01: alíquota zero gera receita zero para qualquer base | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-02 | ECO-02: receita é monotônica não-decrescente na alíquota, mesma base | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-03 | ECO-03: identidade net = receita − despesas | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-04 | ECO-04: [atual] fórmula de receita = round((pop×9 + vagas×5) × alíquota/100) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-05 | ECO-05: [atual] despesa = Σ round(nível × (40 + pop×1,2)) por serviço | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-06 | ECO-06: [atual] cidade inicial (2 casas vagas + loja) tem saldo −318 por tick com a política padrão | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-23 | ECO-23: [atual] cenário relatado na Sprint 01 — 2 casas ocupadas (pop 8) + loja (6 vagas) a 50% arrecadam exatamente $51 | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-07 | ECO-07: sem população o índice é a cobertura nominal do nível (0/30/50/100) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-08 | ECO-08: com população o índice é limitado pela capacidade e fica em 0..100 | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-09 | ECO-09: TICK_MS atual é 30 s reais | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-10 | ECO-10: limite temporal — 29.999 ms não aplica tick; 30.000 ms aplica 1 | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-11 | ECO-11: o resto parcial é preservado em lastTickAt (sem cobrança fracionada) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-12 | ECO-12: reconciliação é idempotente — repetir no mesmo instante não muda nada | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-13 | ECO-13: dividir o período em leituras intermediárias dá o mesmo saldo (sem piso atingido) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-14 | ECO-14: [atual] o tesouro nunca fica negativo (piso em 0) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-15 | ECO-15: casas vagas não contam população no tick; ocupadas contam | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-16 | ECO-16: população só soma residências ocupadas | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-17 | ECO-17: energia/água: produção conectada menos consumo conectado | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-18 | ECO-18: excedente exportável exige rede ligada à borda | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-19 | ECO-19: dinheiro arredondado, relógio e estágio derivados do timestamp | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-20 | ECO-20: felicidade fica em 0..100 e cai com a alíquota (mesma cidade) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-21 | ECO-21: dimensões retornadas ficam em 0..100 | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-22 | ECO-22: impostos maiores não melhoram a dimensão `taxes` | `tests/unit/economy.test.ts` | ✅ aprovado |
+
+## Grid e construção (39)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| GRD-I-01 | GRD-I-01: construção válida debita o custo uma única vez e persiste | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-02 | GRD-I-02: estrada nova nasce com manutenção REGULAR e desgaste 0 | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-03 | GRD-I-03: dinheiro insuficiente rejeita sem débito e sem alterar construções | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-04 | GRD-I-04: rejeita tile inválido — água — sem débito | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-04 | GRD-I-04: rejeita tile inválido — rocha — sem débito | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-04 | GRD-I-04: rejeita tile inválido — fora do grid (x=-1) — sem débito | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-04 | GRD-I-04: rejeita tile inválido — fora do grid (z=32) — sem débito | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-05 | GRD-I-05: tile ocupado é rejeitado; repetir o mesmo BUILD não debita de novo | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-06 | GRD-I-06: redes compartilham o tile da estrada; fora da estrada ou duplicadas são rejeitadas | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-07 | GRD-I-07: demolir devolve 25% do custo (arredondado para baixo) | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-08 | GRD-I-08: demolir estrada remove as redes do tile e reembolsa cada uma | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-09 | GRD-I-09: demolir apenas a rede (buildingType) preserva a estrada | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-10 | GRD-I-10: tile vazio é rejeitado sem alterar o tesouro | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-11 | GRD-I-11: demolir o local de trabalho desfaz o vínculo de emprego (vínculos preservados/coerentes) | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-12 | GRD-I-12: mover para tile livre preserva id e normaliza rotação | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-13 | GRD-I-13: mover para tile ocupado, fora do grid ou mover estrada é rejeitado | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-14 | GRD-I-14: ROTATE normaliza rotação para 0..3 (inclusive negativos) | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-15 | GRD-I-15: altera terreno em lote quando não há construções | `tests/integration/construction.test.ts` | ✅ aprovado |
+| GRD-I-16 | GRD-I-16: rejeita terreno inválido, tile com construção, lote vazio e lote > 900 | `tests/integration/construction.test.ts` | ✅ aprovado |
+| CAT-01 | CAT-01: cada entrada tem `type` igual à chave e categoria conhecida | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| CAT-02 | CAT-02: custos positivos e valores numéricos finitos e não negativos (exceto felicidade) | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| CAT-03 | CAT-03: residências têm população > 0 e nenhuma vaga de emprego | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| CAT-04 | CAT-04: tipos já presentes no catálogo que futuras sprints devem reutilizar | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| CAT-05 | CAT-05: [atual] getBuilding com tipo desconhecido devolve undefined (sem validação) | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| GRD-01 | GRD-01: mesma seed reproduz exatamente o mesmo mapa (determinismo) | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-02 | GRD-02: seeds diferentes produzem mapas diferentes | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-03 | GRD-03: grid 32×32, coordenadas coerentes e tipos válidos | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-04 | GRD-04: (0,0) dentro do grid = true | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-04 | GRD-04: (31,31) dentro do grid = true | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-04 | GRD-04: (-1,0) dentro do grid = false | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-04 | GRD-04: (0,-1) dentro do grid = false | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-04 | GRD-04: (32,0) dentro do grid = false | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-04 | GRD-04: (0,32) dentro do grid = false | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-05 | GRD-05: tileToWorld centraliza o grid na origem | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-06 | GRD-06: ocupação vem da lista autoritativa de construções | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-07 | GRD-07: redes (ELECTRIC_GRID/SEWER_NETWORK) não sobrescrevem a estrada do mesmo tile | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-08 | GRD-08: construções fora do grid são ignoradas sem lançar erro | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-09 | GRD-09: applyOccupancy não muta o grid de entrada | `tests/unit/grid.test.ts` | ✅ aprovado |
+| GRD-10 | GRD-10: canPlace rejeita água, rocha, tile ocupado e tile inexistente | `tests/unit/grid.test.ts` | ✅ aprovado |
+
+## Vias e pontes (17)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| VIA-I-01 | VIA-I-01: ponte exige água (no tile ou vizinha) e estrada vizinha | `tests/integration/construction.test.ts` | ✅ aprovado |
+| VIA-I-02 | VIA-I-02: após 1 dia(s) real(is) → desgaste 2 → REGULAR | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| VIA-I-02 | VIA-I-02: após 30 dia(s) real(is) → desgaste 60 → IRREGULAR | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| VIA-I-02 | VIA-I-02: após 45 dia(s) real(is) → desgaste 90 → CLOSED | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| VIA-I-03 | VIA-I-03: estrada interditada (CLOSED) corta a alcançabilidade da casa | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| VIA-01 | VIA-01: formas por máscara (isolada, ponta, reta, curva, T, cruz) | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-02 | VIA-02: createRoadSet inclui estradas e pontes abertas, exclui fechadas | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-03 | VIA-03: getRoadAutoTile calcula máscara a partir dos vizinhos | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-04 | VIA-04: areRoadsConnected só conecta vizinhos ortogonais existentes | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-05 | VIA-05: ponta de estrada na borda vira ponto de entrada | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-06 | VIA-06: estrada que não toca a borda não gera entrada nem tiles alcançáveis | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-07 | VIA-07: [atual] ponte não é ponto de entrada, mesmo na borda | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-08 | VIA-08: BFS alcança toda a malha conectada e ignora segmentos isolados | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-09 | VIA-09: trecho fechado interrompe a alcançabilidade | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-10 | VIA-10: findRoadPath devolve o menor caminho válido entre tiles de estrada | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-11 | VIA-11: findRoadPath devolve null para caminho inexistente ou tile sem estrada | `tests/unit/roads.test.ts` | ✅ aprovado |
+| VIA-12 | VIA-12: origem igual ao destino devolve caminho unitário | `tests/unit/roads.test.ts` | ✅ aprovado |
+
+## Água/energia (9)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| UTL-01 | UTL-01: rede isolada (sem fonte e sem borda) não alimenta ninguém | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-02 | UTL-02: fonte local adjacente ativa a componente da rede | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-03 | UTL-03: rede que toca a borda é considerada ativa (importação) sem fonte local | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-04 | UTL-04: redes separadas não se misturam (componente com fonte vs. sem fonte) | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-05 | UTL-05: remover um trecho desconecta o restante da rede | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-06 | UTL-06: saneamento tem duas fontes válidas (caixa d'água e estação de tratamento) | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-07 | UTL-07: excedente exportável só existe quando a rede da fonte chega à borda | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-08 | UTL-08: [atual] conectividade ≠ capacidade — consumidor conectado conta mesmo com déficit | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+| UTL-09 | UTL-09: fixture família conectada tem energia e saneamento na casa | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
+
+## Cidadãos e tráfego (27)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| CID-I-01 | CID-I-01: casa vaga, alcançável e com energia+água recebe uma família | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-02 | CID-I-02: servidor rejeita casa sem energia/água mesmo alcançável pela via | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-03 | CID-I-03: repetir OCCUPY não duplica moradores (idempotência por estado) | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-04 | CID-I-04: rejeita residência fechada, não alcançável, não residencial e tile vazio | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-05 | CID-I-05: adultos são empregados até a capacidade de vagas | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-06 | CID-I-06: ARRIVE_WORK só aceita quem está TO_WORK; ARRIVE_HOME só quem está TO_HOME | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-07 | CID-I-07: virada para a noite (18:00) faz quem está no trabalho voltar para casa | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-08 | CID-I-08: [atual] VACATE remove os moradores imediatamente (sem viagem de saída) | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-09 | CID-I-09: fechar o local de trabalho desemprega; reabrir reemprega | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 0 → BABY | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 3 → BABY | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 4 → CHILD | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 11 → CHILD | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 12 → TEEN | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 17 → TEEN | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 18 → ADULT | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 64 → ADULT | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-01 | CID-01: idade 65 → ELDERLY | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-02 | CID-02: só adultos podem trabalhar | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-03 | CID-03: createCitizen preenche todos os campos obrigatórios com defaults | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-04 | CID-04: dia — quem está em casa sai para o trabalho; quem volta continua voltando | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-05 | CID-05: noite — quem está no trabalho volta; quem ainda vai termina a ida | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-06 | CID-06: casa vaga junto a estrada ligada à borda é destino válido | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-07 | CID-07: casa ocupada, fechada ou não residencial não é destino | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-08 | CID-08: casa junto a estrada desconectada da borda não é destino | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-09 | CID-09: rota casa→trabalho e trabalho→casa para cidadão empregado | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-10 | CID-10: sem rota quando o trabalho está fechado ou o cidadão não está em trânsito | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+
+## Política e serviços (6)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| POL-I-01 | POL-I-01: ticks já vencidos são cobrados com a política anterior | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| POL-I-02 | POL-I-02: normaliza faixas — alíquotas 0..50, serviços 0..3 (arredondados), taxRate = média das 7 alíquotas | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| POL-I-03 | POL-I-03: sem energia/água positiva a verba de utilidades e o saneamento ficam travados em 2 | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| POL-I-04 | POL-I-04: [atual] campos ausentes/inválidos voltam ao padrão (modelo e ideologia inclusive) | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| POL-01 | POL-01: constantes globais da baseline | `tests/unit/catalog.test.ts` | ✅ aprovado |
+| POL-02 | POL-02: política padrão dentro das faixas (alíquotas 0–50, serviços 0–3) | `tests/unit/catalog.test.ts` | ✅ aprovado |
+
+## API/persistência (53)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| API-01 | API-01: sem Authorization todas as rotas respondem 401 e nada é escrito | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-02 | API-02: token inválido/expirado e esquema diferente de Bearer respondem 401 | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-03 | API-03: GET de usuário sem cidade responde 404 CITY_NOT_CREATED, sem criar nada | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-04 | API-04: POST cria cidade com dinheiro inicial, política escolhida e cidade inicial | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-05 | API-05: payload de criação inválido responde 400 sem escrever ({"name":"A","economicModel":"SOCIAL_MARKET","ideology":"SOCIAL_DEMOCRACY"}) | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-05 | API-05: payload de criação inválido responde 400 sem escrever ({"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","economicModel":"SOCIAL_MARKET","ideology":"SOCIAL_DEMOCRACY"}) | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-05 | API-05: payload de criação inválido responde 400 sem escrever ({"name":"Vila","economicModel":"ANARCHY","ideology":"SOCIAL_DEMOCRACY"}) | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-05 | API-05: payload de criação inválido responde 400 sem escrever ({"name":"Vila","economicModel":"SOCIAL_MARKET","ideology":"MONARCHY"}) | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-05 | API-05: payload de criação inválido responde 400 sem escrever ({}) | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-06 | API-06: POST de criação com cidade existente não sobrescreve os dados | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-07 | API-07: o segmento :cityId é ignorado — B nunca lê nem altera a cidade de A | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-08 | API-08: perfil anônimo recebe expiração de 30 dias; renomear só uma vez (409 na segunda) | `tests/integration/auth-isolation.test.ts` | ✅ aprovado |
+| API-I-01 | API-I-01: RENAME_CITY corta em 40 caracteres e rejeita nome vazio | `tests/integration/construction.test.ts` | ✅ aprovado |
+| API-I-02 | API-I-02: ação desconhecida é rejeitada (success:false) sem escrita | `tests/integration/construction.test.ts` | ✅ aprovado |
+| API-I-23 | API-I-23: sem variáveis de emulador o caminho de produção continua exigindo a service account | `tests/integration/emulator-guard.test.ts` | ✅ aprovado |
+| API-I-20 | API-I-20: FIREBASE_AUTH_EMULATOR_HOST com projeto NÃO demo → a inicialização falha (sem aceitar tokens não assinados) | `tests/integration/emulator-guard.test.ts` | ✅ aprovado |
+| API-I-21 | API-I-21: FIRESTORE_EMULATOR_HOST remoto → a inicialização falha | `tests/integration/emulator-guard.test.ts` | ✅ aprovado |
+| API-I-22 | API-I-22: emulador local + demo-* inicializa SEM service account (nenhuma credencial necessária) | `tests/integration/emulator-guard.test.ts` | ✅ aprovado |
+| API-M-01 | API-M-01: objeto vazio → 200 success:false 'Ação desconhecida.' e documento intacto | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| API-M-01 | API-M-01: type numérico → 200 success:false 'Ação desconhecida.' e documento intacto | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| API-M-01 | API-M-01: type inexistente → 200 success:false 'Ação desconhecida.' e documento intacto | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| API-M-01 | API-M-01: array → 200 success:false 'Ação desconhecida.' e documento intacto | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| API-M-02 | API-M-02: BUILD sem coordenadas é recusado sem debitar | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| API-M-03 | API-M-03: DEMOLISH/MOVE em tile vazio são recusados sem alterar o documento | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| API-M-04 | API-M-04: BUILD sem dinheiro suficiente é recusado | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| PER-01 | PER-01: buildings em formato de mapa são normalizados para lista e persistidos, preservando IDs e coordenadas | `tests/integration/persistence.test.ts` | ✅ aprovado |
+| PER-02 | PER-02: estradas legadas sem manutenção recebem o bloco padrão ao carregar | `tests/integration/persistence.test.ts` | ✅ aprovado |
+| PER-03 | PER-03: save legado aceita ações após a normalização | `tests/integration/persistence.test.ts` | ✅ aprovado |
+| PER-04 | PER-04: dados de construção sobrevivem a uma nova leitura (reload) | `tests/integration/persistence.test.ts` | ✅ aprovado |
+| PER-05 | PER-05: o documento persistido nunca contém `undefined` (Firestore real rejeitaria) | `tests/integration/persistence.test.ts` | ✅ aprovado |
+| API-C-01 | API-C-01: envia Bearer token quando há sessão | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-02 | API-C-02: sem sessão não envia Authorization | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-03 | API-C-03: HTTP 401 → ApiError UNAUTHENTICATED com mensagem do servidor | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-03 | API-C-03: HTTP 403 → ApiError FORBIDDEN com mensagem do servidor | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-03 | API-C-03: HTTP 404 → ApiError NOT_FOUND com mensagem do servidor | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-03 | API-C-03: HTTP 409 → ApiError CONFLICT com mensagem do servidor | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-03 | API-C-03: HTTP 500 → ApiError SERVER com mensagem do servidor | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-04 | API-C-04: falha de rede vira ApiError NETWORK | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-05 | API-C-05: corpo de erro não-JSON usa mensagem amigável padrão | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-C-06 | API-C-06: apiGameService envia somente intenções para as rotas /api/cities/:id | `tests/unit/apiClient.test.ts` | ✅ aprovado |
+| API-20 | API-20: sem variável → null (caminho de produção inalterado) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-21 | API-21: host local + projeto demo-* → host liberado | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: projeto real → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: projeto ausente → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: prefixo parecido → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: host remoto → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: host 0.0.0.0 → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: host sem porta → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: host com caminho → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-22 | API-22: URL com esquema → erro (falha fechada) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-23 | API-23: sem NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST nunca conecta ao emulador (produção) | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-24 | API-24: com host local e projeto demo-* conecta UMA vez, em http://host | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+| API-25 | API-25: emulador apontado para projeto real é recusado antes de qualquer operação de auth | `tests/unit/firebase-emulator.test.ts` | ✅ aprovado |
+
+## Regras do Firestore (P-04, Sprint 00.1) (7)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| RUL-01 | RUL-01: rules_version 2 e um único bloco service cloud.firestore | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+| RUL-02 | RUL-02: a única permissão é `allow read, write: if false` no curinga recursivo | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+| RUL-03 | RUL-03: nenhuma condição permissiva (if true, request.auth != null sozinho, funções auxiliares) | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+| RUL-04 | RUL-04: firebase.json aponta o emulador para este arquivo de regras | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+| RUL-07 | RUL-07: código das regras é idêntico às regras de produção informadas pelo proprietário (só comentários diferem) | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+| RUL-05 | RUL-05: premissa de arquitetura — nenhum código de app importa SDK cliente de dados (firebase/firestore, database, storage) | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+| RUL-06 | RUL-06: Admin SDK (que ignora as regras) só em módulos server-only, nunca 'use client' | `tests/unit/firestore-rules.test.ts` | ✅ aprovado |
+
+## Concorrência e transações (KD-05, Sprint 00.1) (16)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| CON-I-01 | CON-I-01 (KD-05): duas construções paralelas em tiles distintos persistem ambas, com dois débitos | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-02 | CON-I-02: duas construções paralelas no MESMO tile → exatamente uma aceita e um único débito | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-03 | CON-I-03: saldo para uma só construção → a outra recebe 'Dinheiro insuficiente' e o saldo nunca fica negativo | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-04 | CON-I-04: demolições paralelas da mesma construção → um único reembolso | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-05 | CON-I-05: MOVE paralelo da mesma construção para destinos diferentes → uma só construção, num só destino | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-06 | CON-I-06: OCCUPY paralelo na mesma casa → uma família só (sem ocupação dupla) | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-07 | CON-I-07: BUILD e SET_POLICY paralelos → nenhuma escrita perdida (construção, débito e política gravados) | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-08 | CON-I-08: DEMARCATE_REGION paralelos com ids distintos → as duas regiões são salvas | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-09 | CON-I-09: GET e BUILD paralelos com ticks vencidos (GET primeiro) → ticks aplicados uma vez e o BUILD não é sobrescrito | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-09 | CON-I-09: GET e BUILD paralelos com ticks vencidos (BUILD primeiro) → ticks aplicados uma vez e o BUILD não é sobrescrito | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-10 | CON-I-10: ações paralelas de usuários diferentes não conflitam nem se misturam (isolamento por cidade) | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-11 | CON-I-11: reexecução automática da transação não duplica efeitos (1 construção, 1 débito) | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-12 | CON-I-12: contenção esgotada (5 tentativas) → erro sem escrita parcial | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-13 | CON-I-13: criação de cidade concorrente → um único documento, sem recriar o mundo | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-15 | CON-I-15: criação de cidade com contenção esgotada → 500 controlado, nenhum documento (cities/users) criado | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+| CON-I-14 | CON-I-14 (KD-17): duas renomeações paralelas → exatamente uma 200 e uma 409 | `tests/integration/concurrency.test.ts` | ✅ aprovado |
+
+## Validação de entrada (KD-07..11/18, Sprint 00.1) (81)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| VAL-I-01 | VAL-I-01 (KD-07): BUILD com buildingType inexistente → 400 controlado, sem débito | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-02 | VAL-I-02 (KD-08): coordenadas string são rejeitadas e nada é persistido (sem sobreposição) | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-03 | VAL-I-03 (KD-09): corpo não-JSON → 400 'Requisição inválida.' | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-04 | VAL-I-04 (KD-10): ação sem cidade criada → 404 CITY_NOT_CREATED, sem criar documento | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: x decimal → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: z nulo → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: x booleano → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: x objeto (injeção) → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: x gigante → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: rotação 4 → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: rotação ausente → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: rotação decimal → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: buildingType '__proto__' → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: buildingType 'toString' → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: buildingType numérico → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: DEMOLISH com buildingType inválido → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: MOVE com destino string → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: ROTATE com rotação string → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: OCCUPY sem coordenadas → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: VACATE com x NaN-like → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: CLOSE com x array → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-05 | VAL-I-05: OPEN com z negativo decimal → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-06 | VAL-I-06: Infinity via JSON (1e999) é rejeitado como coordenada inválida | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-07 | VAL-I-07: fronteira do grid — (0,0) e (31,31) passam pela validação; (-1,0) e (32,0) seguem a regra de jogo sem débito | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-08 | VAL-I-08: campos extras no payload são ignorados (não chegam ao documento) | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: terreno desconhecido → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: lote sem lista → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: lote vazio → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: lote acima do grid inteiro → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: tile do lote com coordenada string → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: citizenId objeto → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: citizenId com barra → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: regionId ausente → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: nome da cidade numérico → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-09 | VAL-I-09: nome da cidade enorme → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-10 | VAL-I-10: SET_TERRAIN_BATCH com tiles duplicados conta cada tile uma vez | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-11 | VAL-I-11 (KD-11): tiles fora do grid ou alíquota fora de 0–50 são rejeitados | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com alíquota -1 → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com alíquota string → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com zona desconhecida → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com classe desconhecida → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com id com caracteres de caminho → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com id vazio → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com nome em branco → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com nome não-string → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com tiles vazio → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com tile decimal → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-12 | VAL-I-12: região com createdAt objeto → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-13 | VAL-I-13: fronteira — alíquota 0 e 50 e tiles nos cantos (0,0)/(31,31) são aceitos; campos extras não são persistidos | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-14 | VAL-I-14: tiles duplicados na região são gravados uma vez | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: política ausente → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: política string → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: alíquota de classe string → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: imposto seletivo nulo → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: verba de serviço objeto → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: utilityFunding não-objeto → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: salário acima do teto → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: aluguel string → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: modelo econômico desconhecido → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-15 | VAL-I-15: ideologia desconhecida → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-16 | VAL-I-16: Infinity/NaN não chegam ao documento (1e999 no JSON vira Infinity → 400) | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-17 | VAL-I-17: valores válidos fora da faixa continuam normalizados pelo servidor (regra atual POL-I-02) | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-18 | VAL-I-18 (KD-18): displayName não-string → 400 'Nome inválido.' e nada é gravado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-19 | VAL-I-19: perfil com corpo nulo → 400 sem escrita | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-19 | VAL-I-19: perfil com corpo array → 400 sem escrita | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-19 | VAL-I-19: perfil com nome curto → 400 sem escrita | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-19 | VAL-I-19: perfil com nome longo → 400 sem escrita | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-19 | VAL-I-19: perfil com nome numérico → 400 sem escrita | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-20 | VAL-I-20: criação de cidade com nome numérico → 400 (antes: 500) e nenhum documento criado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-20 | VAL-I-20: criação de cidade com ideologia objeto → 400 (antes: 500) e nenhum documento criado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-20 | VAL-I-20: criação de cidade com corpo nulo → 400 (antes: 500) e nenhum documento criado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-21 | VAL-I-21: criação de cidade com corpo não-JSON (JSON truncado) → 400 e nenhum documento criado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-21 | VAL-I-21: criação de cidade com corpo não-JSON (texto puro) → 400 e nenhum documento criado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-21 | VAL-I-21: criação de cidade com corpo não-JSON (vazio) → 400 e nenhum documento criado | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-01 | VAL-01: corpo não-objeto ou type desconhecido → 'unknown' (contrato API-M-01 preservado) | `tests/unit/validation.test.ts` | ✅ aprovado |
+| VAL-02 | VAL-02: todos os tipos de construção do catálogo são aceitos em BUILD; nenhum outro | `tests/unit/validation.test.ts` | ✅ aprovado |
+| VAL-03 | VAL-03: ação válida é reconstruída só com os campos do contrato (extras descartados) | `tests/unit/validation.test.ts` | ✅ aprovado |
+| VAL-04 | VAL-04: rotação de BUILD 0..3; ROTATE/MOVE aceitam inteiros normalizáveis (\|r\| ≤ 1000) | `tests/unit/validation.test.ts` | ✅ aprovado |
+| VAL-05 | VAL-05: lotes de tiles — limite = grid inteiro; duplicatas removidas; região exige tiles dentro do grid | `tests/unit/validation.test.ts` | ✅ aprovado |
+| VAL-06 | VAL-06: política — números finitos; teto monetário; enums conhecidos; DEFAULT_POLICY é válida | `tests/unit/validation.test.ts` | ✅ aprovado |
+| VAL-07 | VAL-07: a lista de tipos conhecidos cobre exatamente as 17 ações do contrato | `tests/unit/validation.test.ts` | ✅ aprovado |
+
+## Perfil e renomeação (KD-17/20, Sprint 00.1) (5)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| PRF-I-01 | PRF-I-01 (KD-20): a renomeação única continua valendo depois de criar a cidade (2ª renomeação → 409) | `tests/integration/profile.test.ts` | ✅ aprovado |
+| PRF-I-02 | PRF-I-02: isRenamed, nome escolhido e anonymousExpiresAt sobrevivem à criação; campos da cidade são acrescentados | `tests/integration/profile.test.ts` | ✅ aprovado |
+| PRF-I-03 | PRF-I-03: sem perfil prévio, a criação grava o nome derivado do token e isRenamed continua ausente (renomeação ainda permitida) | `tests/integration/profile.test.ts` | ✅ aprovado |
+| PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
+| PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
+
+## UI e navegador (4)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| UI-01 | UI-01: mostra os valores autoritativos do servidor formatados em pt-BR | `tests/unit/components/hud.dom.test.tsx` | ✅ aprovado |
+| UI-02 | UI-02: não renderiza sem mensagem e auto-dispensa após 3,2 s | `tests/unit/components/hud.dom.test.tsx` | ✅ aprovado |
+| UI-10 | UI-10 (KD-21): useGame é chamado em todo render, inclusive sem tile selecionado (regra dos hooks) | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
+| UI-11 | UI-11 (KD-21): aberto → fechado → aberto no mesmo componente não quebra a ordem dos hooks | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
+
+## Defeitos conhecidos (expected-failure) (18)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| KD-01 | KD-01 evidência: em t = 21.000 ms o relógio mostra 20 min decorridos (esperado 21) | `tests/regression/pending/pure-logic.test.ts` | ✅ aprovado |
+| KD-01 | KD-01 regra desejada: 1 s real = 1 min exato em toda fronteira de segundo (3 dias) | `tests/regression/pending/pure-logic.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-03 | KD-03 evidência: casa sem utilidades é listada como destino de spawn | `tests/regression/pending/pure-logic.test.ts` | ✅ aprovado |
+| KD-03 | KD-03 regra desejada: spawn só escolhe casas que o servidor aceitaria (energia e água ativas) | `tests/regression/pending/pure-logic.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-04 | KD-04 evidência: apenas 6 de 12 dimensões são devolvidas (também é erro TS2740 no typecheck) | `tests/regression/pending/pure-logic.test.ts` | ✅ aprovado |
+| KD-04 | KD-04 regra desejada: todas as dimensões declaradas em CitizenOpinion existem e são numéricas | `tests/regression/pending/pure-logic.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-06 | KD-06 evidência: com uma ação no dia 10 o desgaste no dia 20 é 20, sem ela é 40 | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-06 | KD-06 regra desejada: o desgaste após o mesmo tempo independe de quantas ações/leituras houve | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-12 | KD-12 evidência | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-12 | KD-12 regra desejada: MOVE aplica as mesmas restrições de terreno do BUILD | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-14 | KD-14 evidência: GET responde 500 (TypeError em policy.prices.salary) | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-14 | KD-14 regra desejada: carregamento aplica defaults explícitos e responde 200 sem perder dados | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-19 | KD-19 evidência: a mensagem contém o caractere de substituição U+FFFD | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-19 | KD-19 regra desejada: 'Nenhuma construção encontrada aqui.' em UTF-8 correto | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-02 | KD-02 evidência: servidor diz $18 (pop 4) e o gabinete mostra $36 (pop 8) | `tests/regression/pending/ui.dom.test.tsx` | ✅ aprovado |
+| KD-02 | KD-02 regra desejada: a previsão do gabinete usa a mesma base do servidor | `tests/regression/pending/ui.dom.test.tsx` | 🟠 falha esperada (defeito presente) |
+| KD-13 | KD-13 evidência: erro 500 abre o modal de criação de cidade | `tests/regression/pending/ui.dom.test.tsx` | ✅ aprovado |
+| KD-13 | KD-13 regra desejada: só 404 CITY_NOT_CREATED abre a criação; outros erros mostram falha | `tests/regression/pending/ui.dom.test.tsx` | 🟠 falha esperada (defeito presente) |
+
+## Distribuição dos defeitos remanescentes (consolidação da baseline)
+
+| KD | Sprint de destino | Regra desejada (`it.fails`) nesta execução |
+|---|---|---|
+| KD-01 | 02 | 🟠 falha esperada (defeito presente) |
+| KD-02 | 01 | 🟠 falha esperada (defeito presente) |
+| KD-03 | 03 | 🟠 falha esperada (defeito presente) |
+| KD-04 | 13 | 🟠 falha esperada (defeito presente) |
+| KD-06 | 07 | 🟠 falha esperada (defeito presente) |
+| KD-12 | 03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8) | 🟠 falha esperada (defeito presente) |
+| KD-13 | 01 | 🟠 falha esperada (defeito presente) |
+| KD-14 | 01 | 🟠 falha esperada (defeito presente) |
+| KD-19 | 03 | 🟠 falha esperada (defeito presente) |
+
+## Fora do `pnpm test:matrix` — dependem de infraestrutura
+
+> Casos **escritos**; o resultado abaixo é o último registro manual de execução real, não deste comando.
+
+| ID | Cenário / regra | Arquivo | Comando | Último resultado registrado |
+|---|---|---|---|---|
+| AEM-01 | AEM-01: convidado anônimo pelo SDK cliente real (via ponte) obtém token aceito pela API e cria a cidade | `tests/emulator-auth/auth-bridge.test.ts` | `pnpm test:emulator:auth` (Auth Emulator, sem Java) | ✅ 4/4 aprovados (validação final da Sprint 00.1, sandbox) |
+| AEM-02 | AEM-02: identidade vem do token — usuário B não altera a cidade de A, mesmo informando o cityId de A | `tests/emulator-auth/auth-bridge.test.ts` | `pnpm test:emulator:auth` (Auth Emulator, sem Java) | ✅ 4/4 aprovados (validação final da Sprint 00.1, sandbox) |
+| AEM-03 | AEM-03: token malformado ou ausente → 401 (o emulador não abre bypass para lixo) | `tests/emulator-auth/auth-bridge.test.ts` | `pnpm test:emulator:auth` (Auth Emulator, sem Java) | ✅ 4/4 aprovados (validação final da Sprint 00.1, sandbox) |
+| AEM-04 | AEM-04: renomeação única + criação de cidade com token real (KD-20 de ponta a ponta) | `tests/emulator-auth/auth-bridge.test.ts` | `pnpm test:emulator:auth` (Auth Emulator, sem Java) | ✅ 4/4 aprovados (validação final da Sprint 00.1, sandbox) |
+| EMU-01 | EMU-01: criar cidade grava cities/{uid} e o GET devolve os mesmos dados após nova leitura | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-02 | EMU-02: ação BUILD persiste e debita o tesouro no Firestore real | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-03 | EMU-03: token inválido → 401 e nada é gravado | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-04 | EMU-04: usuário B não lê nem altera a cidade de A | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-05 | EMU-05: cliente autenticado NÃO lê o próprio documento direto no Firestore (todo acesso via API) | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-06 | EMU-06: cliente anônimo NÃO lê users/ nem cities/ | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-07 | EMU-07: dono autenticado NÃO altera o próprio dinheiro direto no Firestore; documento intacto | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-08 | EMU-08: usuário B NÃO lê, escreve nem apaga a cidade de A direto no Firestore | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-09 | EMU-09: cliente sem autenticação NÃO cria documentos em cities/ nem users/ | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-10 | EMU-10: dono NÃO burla a regra de renomeação gravando users/{uid}.isRenamed direto | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-11 | EMU-11: listagem de coleções (cities, users) negada para anônimo e autenticado | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-12 | EMU-12: operação legítima continua funcionando pela API (Admin SDK) com as regras deny-all | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-13 | EMU-13: duas construções paralelas em tiles distintos persistem ambas, com dois débitos | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-14 | EMU-14: duas construções paralelas no MESMO tile → exatamente uma aceita e um único débito | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-15 | EMU-15: demolições paralelas da mesma construção → um único reembolso | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| EMU-16 | EMU-16 (KD-17): duas renomeações de perfil paralelas → exatamente uma 200 e uma 409 | `tests/emulator/api-firestore.test.ts` | `pnpm test:emulator` (Auth + Firestore Emulator, Java 21) | ⏳ NÃO EXECUTADO (sem Java no sandbox) — docs/VALIDACAO_LOCAL.md §8.2 |
+| E2E-01 | E2E-01: landing carrega com marca e ação principal, sem erros inesperados | `tests/e2e/smoke.spec.ts` | `pnpm test:e2e` (Chromium ×3 viewports) / `pnpm test:e2e:webkit` | ✅ Chromium 12/12 (execução da Sprint 00.1); ⏳ WebKit NÃO EXECUTADO |
+| E2E-02 | E2E-02: /login carrega | `tests/e2e/smoke.spec.ts` | `pnpm test:e2e` (Chromium ×3 viewports) / `pnpm test:e2e:webkit` | ✅ Chromium 12/12 (execução da Sprint 00.1); ⏳ WebKit NÃO EXECUTADO |
+| E2E-03 | E2E-03: /game e /game/mayor sem sessão redirecionam para /login | `tests/e2e/smoke.spec.ts` | `pnpm test:e2e` (Chromium ×3 viewports) / `pnpm test:e2e:webkit` | ✅ Chromium 12/12 (execução da Sprint 00.1); ⏳ WebKit NÃO EXECUTADO |
+| E2E-04 | E2E-04: convidado local entra em /game; sem backend autenticado a UI não quebra | `tests/e2e/smoke.spec.ts` | `pnpm test:e2e` (Chromium ×3 viewports) / `pnpm test:e2e:webkit` | ✅ Chromium 12/12 (execução da Sprint 00.1); ⏳ WebKit NÃO EXECUTADO |
+| E2E-10 | E2E-10: convidado cria cidade, vê HUD, abre gabinete e a cidade persiste após recarga | `tests/e2e/full-flow.emulator.spec.ts` | E2E com emulador completo (docs/VALIDACAO_LOCAL.md §8.3) | ⏳ NÃO EXECUTADO (depende do Firestore Emulator) |

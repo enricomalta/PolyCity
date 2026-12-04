@@ -1,0 +1,205 @@
+# PROPOSTA de CI do PolyCity (Sprint 00, revisada na Sprint 00.1). NÃO publicada.
+# Ver docs/TESTES.md, seção "CI".
+#
+# - Sem deploy, sem secrets, sem acesso a projetos Firebase reais.
+# - Permissão mínima (contents: read).
+# - Cada etapa é um job separado para que um vermelho não esconda os outros.
+#   Nenhum job usa continue-on-error: qualquer falha real reprova.
+# - Sprint 00.1: KD-15 (typecheck) e KD-16 (lint) corrigidos — os dois jobs
+#   devem passar. Os 9 `it.fails` restantes (KD-01..04, 06, 12..14, 19) passam
+#   como "expected fail"; se um defeito for corrigido sem promover o teste, o
+#   job `tests` fica VERMELHO ("Expect test to fail").
+# - Sprint 00.1 (P-02): `ignoreBuildErrors` removido — o job `build` e o
+#   webServer dos jobs E2E executam a checagem de tipos do Next.
+# - O job `ci-ok` agrega todos os outros: é o único check que precisa ser
+#   marcado como obrigatório na proteção do branch. Ele reprova se QUALQUER job
+#   falhar, for cancelado ou pulado.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # Garante que nenhum teste/E2E encontre configuração Firebase real.
+  NEXT_PUBLIC_FIREBASE_API_KEY: ""
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: ""
+
+jobs:
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # ESLint 9 flat config (eslint.config.mjs). Sprint 00.1: 0 problemas.
+      - run: pnpm lint
+
+  tests:
+    name: Unit + integração + regressões pendentes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:coverage
+      - run: pnpm test:regression
+      - run: pnpm test:runner-canary
+      - name: Publicar relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+
+  build:
+    name: Build de produção
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      # Build convencional (com rede para Google Fonts). Desde a Sprint 00.1
+      # (P-02) o `next build` também valida tipos e falha com qualquer erro TS.
+      - run: pnpm build
+
+  e2e-chromium:
+    name: E2E smoke (Chromium desktop + mobile emulado)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-chromium
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  e2e-webkit:
+    name: E2E smoke (WebKit / iPhone 12 Pro)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps webkit
+      - run: pnpm test:e2e:webkit
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-webkit
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  auth-emulator:
+    # Sprint 00.1 (P-03). Só o Auth Emulator (Node; não exige Java). SDK cliente
+    # real → ponte connectAuthEmulator → rotas reais → Admin SDK verifyIdToken.
+    # Firestore em memória. Validado localmente: 4/4 (AEM-01..04).
+    name: Auth Emulator (P-03, demo-polycity)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:emulator:auth
+
+  emulator:
+    name: Firebase Emulator (projeto demo-polycity)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with: { version: 9.15.9 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      # firebase-tools 15.38.1 exige Java >= 21 (MIN_SUPPORTED_JAVA_MAJOR_VERSION).
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: java -version
+      # Jar do Firestore Emulator (v1.22.0 nesta versão do firebase-tools).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-15.38.1
+      - run: pnpm install --frozen-lockfile
+      # Sem credenciais: emulators:exec define FIRESTORE_EMULATOR_HOST,
+      # FIREBASE_AUTH_EMULATOR_HOST e GCLOUD_PROJECT=demo-polycity.
+      # EMU-01..04 persistência/Auth, EMU-05..12 regras (deny-all), EMU-13..16
+      # concorrência com transações reais. NUNCA executado no sandbox das
+      # Sprints 00/00.1 (sem Java): o primeiro resultado virá daqui ou do
+      # roteiro docs/VALIDACAO_LOCAL.md.
+      - run: pnpm test:emulator
+
+  ci-ok:
+    name: CI aprovada (agregador)
+    if: always()
+    needs: [typecheck, lint, tests, build, e2e-chromium, e2e-webkit, auth-emulator, emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Exigir sucesso de todos os jobs
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "Resultados: $RESULTS"
+          if echo "$RESULTS" | grep -oE '"[a-z_]+"' | grep -qvx '"success"'; then
+            echo "::error::Há job que não terminou com sucesso (failure/cancelled/skipped)."
+            exit 1
+          fi
