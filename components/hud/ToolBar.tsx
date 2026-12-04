@@ -144,9 +144,8 @@ export function ToolBar({
         title="Editar terreno"
         className={cn(
           "flex size-11 shrink-0 items-center justify-center rounded-xl transition-all duration-150",
-          tool === "TERRAIN_EDIT"
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
+          // Botão só é renderizado quando este modo NÃO está ativo (ver condição acima).
+          "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
         )}
       >
         <Shovel className="size-5" />
@@ -161,9 +160,8 @@ export function ToolBar({
         title="Demarcar região"
         className={cn(
           "flex size-11 shrink-0 items-center justify-center rounded-xl transition-all duration-150",
-          tool === "ZONING"
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
+          // Botão só é renderizado quando este modo NÃO está ativo (ver condição acima).
+          "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
         )}
       >
         <Grid3X3 className="size-5" />
@@ -178,9 +176,8 @@ export function ToolBar({
         title="Editar construção"
         className={cn(
           "flex size-11 shrink-0 items-center justify-center rounded-xl transition-all duration-150",
-          tool === "EDIT"
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
+          // Botão só é renderizado quando este modo NÃO está ativo (ver condição acima).
+          "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
         )}
       >
         <Pencil className="size-5" />
@@ -195,9 +192,8 @@ export function ToolBar({
         title="Demolir"
         className={cn(
           "flex size-11 shrink-0 items-center justify-center rounded-xl transition-all duration-150",
-          tool === "DEMOLISH"
-            ? "bg-primary text-primary-foreground"
-            : "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
+          // Botão só é renderizado quando este modo NÃO está ativo (ver condição acima).
+          "text-muted-foreground hover:bg-secondary hover:text-card-foreground",
         )}
       >
         <Trash2 className="size-5" />

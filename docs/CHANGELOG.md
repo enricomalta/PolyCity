@@ -1,0 +1,156 @@
+# Changelog
+
+Formato: entradas por sprint e por release. Datas só quando verificáveis.
+
+## [Não lançado] — Ajuste do fluxo de desenvolvimento
+
+Sem alteração de código, gameplay ou versão (continua 0.6.0.2).
+
+### Alterado
+- `PROMPT_MESTRE.md`: nova seção permanente "Fluxo de branches":
+  - `newArena` é a branch oficial;
+  - branch de sessão serve só de transporte, com PR e merge commit;
+  - conflitos são apresentados antes de prosseguir;
+  - sem criar ou excluir branches, sem merge na `main` e sem deploy;
+  - divisão de responsabilidades: testes automatizados pelo agente, validação manual
+    pelo proprietário;
+  - verificações indisponíveis documentadas como não executadas;
+  - evidência de CI só quando conferida.
+- `VALIDACAO_LOCAL.md` §4: checkout em `newArena`; nova §9.1 com o resultado real do
+  CI.
+- `CHECKPOINT_00_00.1.md` e `BASELINE_0.6.0.2.md`: branch oficial `newArena`.
+  Corrigido o "workflow não publicado": o workflow de CI roda no GitHub Actions a
+  cada push (só leitura, sem secrets e sem deploy).
+
+### Corrigido
+- Intermitência do EMU-14 no Firestore Emulator (timeout de 5 s sob disputa real de
+  transações): `testTimeout`/`hookTimeout` de 30 s só no projeto `emulator` do
+  Vitest. Asserções inalteradas.
+
+### Verificado
+- CI do GitHub Actions (run `47436870777`, commit `7749829`): todos os jobs
+  aprovados (typecheck, lint, testes, build com rede, Auth Emulator, Firestore
+  Emulator, E2E Chromium, E2E WebKit). Contagens não conferidas: logs inacessíveis
+  do sandbox.
+
+## [Não lançado] — Consolidação da baseline (Sprints 00 + 00.1)
+
+Commit `v0.6.0.3: establish documentation, automated tests and technical baseline`. O
+rótulo foi definido pelo proprietário. **A versão do jogo continua 0.6.0.2**
+(`package.json` 0.1.0, sem alteração). Sem merge, sem deploy e sem alteração de
+regras do Firebase.
+
+### Alterado
+- Sprint de destino dos KD remanescentes:
+  - KD-01 → 02;
+  - KD-02, KD-13 e KD-14 → 01;
+  - KD-03, KD-12 e KD-19 → 03. O KD-12 cobre todas as construções: terreno,
+    ocupação e conectividade, sem relevo;
+  - KD-06 → 07;
+  - KD-04 → 13.
+
+  Registrada em ROADMAP, BASELINE, MATRIZ (`scripts/test-matrix.mjs` gera a tabela de
+  distribuição com o estado real), `SPRINT_01/02/03/07/13.md` e nos rótulos dos
+  `describe` de `tests/regression/pending/`. Só os rótulos mudaram; nenhuma asserção.
+- `docs/PROMPT_MESTRE.md`: ao fim de cada sprint, com os testes automatizados
+  aprovados, commit e push na branch de desenvolvimento. O avanço depende de
+  aprovação. `SPRINT_01..20.md` e `LEIA_ME.md` foram alinhados a essa regra.
+- `docs/VALIDACAO_LOCAL.md`: atualização do checkout, roteiro de jogo manual no
+  emulador e modo só interface.
+
+### Adicionado
+- `docs/sprints/CHECKPOINT_00_00.1.md` (resumo consolidado).
+
+## [Não lançado] — Sprint 00.1, validação final (aguardando validação final da baseline)
+
+Sem mudança de gameplay, de versão (`package.json` 0.1.0 / baseline 0.6.0.2), de
+esquema ou de dados. Nada foi commitado ou publicado, e as regras de produção não
+foram alteradas.
+
+### Alterado
+- **P-02**: `next.config.mjs` sem `typescript.ignoreBuildErrors`. O `next build` passa
+  a reprovar erros de tipo.
+- `firestore.rules`: só o cabeçalho de comentário mudou. Ele agora diz que o arquivo é
+  idêntico às regras de produção (deny-all) e que o acesso é feito só pelo backend. O
+  código das regras não mudou.
+- `.github/workflows/ci.yml` (não publicado):
+  - novo job agregador `ci-ok`, que reprova em failure, cancelled ou skipped;
+  - pnpm fixado em 9.15.9;
+  - `java -version` e cache do jar do Firestore Emulator;
+  - comentários atualizados (P-02, EMU-13..16).
+- `scripts/ci-gate.mjs`, `build-offline.mjs`, `test-matrix.mjs` e
+  `verify-runner-fails.mjs`: iniciam `pnpm` com `shell` só em Windows (`pnpm.cmd`).
+  No Linux o comportamento é idêntico.
+- `tests/unit/firestore-rules.test.ts`: a normalização aceita CRLF (checkout Windows).
+- `scripts/test-matrix.mjs`: nova seção final com os casos de emulador e E2E que o
+  comando não executa. Os IDs são extraídos dos arquivos, ao lado do último resultado
+  real registrado (pendentes marcados como NÃO EXECUTADO).
+- `tests/integration/concurrency.test.ts`: o bloco CON-I-15 foi movido para depois do
+  CON-I-13 (só a ordem; conteúdo idêntico).
+
+### Adicionado
+- **RUL-07**: o código de `firestore.rules` é idêntico às regras de produção.
+- **EMU-13..16**: concorrência com transações reais do Firestore Emulator (escritos;
+  pendentes de Java).
+- `docs/VALIDACAO_LOCAL.md`: roteiro Windows/PowerShell para o proprietário, só com
+  emulador e `demo-polycity`.
+
+### Corrigido (testes)
+- **AEM-02** era instável (~9%): construía em (15,15) fixo, mas o terreno deriva do uid
+  aleatório do Auth Emulator. O mesmo risco existia no **EMU-02**. Novo
+  `tests/support/buildable.ts` escolhe tiles construíveis pela regra do servidor.
+  Asserções inalteradas. Ver `docs/sprints/SPRINT_00.1.md` §7.11.
+
+### Registrado (sem correção)
+- **KD-12** e **KD-13**: análise completa em `docs/sprints/SPRINT_00.1.md` §7.3–7.4.
+  Sprint de destino proposta: 01.
+- **P-04** encerrada como desnecessária (produção = repositório).
+- Recontagem da concorrência: 15 IDs em 16 casos; 13/16 falham contra o HEAD.
+
+## [Não lançado] — Sprint 00.1 (aguardando validação)
+
+Sem mudança de gameplay, versão (`package.json` 0.1.0 / baseline 0.6.0.2), esquema de dados ou dados de produção. Nada publicado.
+
+### Corrigido
+- **KD-15**: 22 erros de TypeScript → 0 (tabela por erro em `docs/sprints/SPRINT_00.1.md` §5).
+- **KD-16**: `pnpm lint` agora executa ESLint de verdade e termina com 0 problemas.
+- **KD-05 / KD-17**: escrita transacional em `lib/game/server.ts` (GET, criação, todas as ações) e em `/api/profile`. Sem *lost update*, ocupação ou cobrança duplicadas; reexecução segura.
+- **KD-07, KD-08, KD-09, KD-10, KD-11, KD-18**: validação de entrada (`lib/game/validation.ts` + rotas). Payload inválido → 400; cidade inexistente → 404; nada é gravado nem cobrado.
+- **KD-20**: criar a cidade preserva o perfil (`merge`) e a renomeação única.
+- **KD-21** (novo, encontrado pelo lint): `TileInspector` chamava `useGame` condicionalmente.
+
+### Adicionado
+- `eslint.config.mjs`; dependências de desenvolvimento `eslint` 9.39.5, `@eslint/js` 9.39.5, `eslint-config-next` 16.3.0, `typescript-eslint` 8.74.0, `globals` 16.4.0.
+- `lib/firebase/emulator.ts` (P-03): ponte opcional para o Auth Emulator com guarda fail-closed (só `demo-*` e localhost); `lib/firebase/auth.ts` e `admin.ts` passam por ela.
+- Script `test:emulator:auth` e projeto Vitest `auth-emulator` (AEM-01..04, executados contra o Auth Emulator real).
+- Testes: `concurrency` (CON-I-01..15), `validation` (VAL-01..07, VAL-I-01..21), `profile` (PRF-I-01..05), `emulator-guard` (API-I-20..23), `firebase-emulator` (API-20..25), `tile-inspector.dom` (UI-10/11), `firestore-rules` (RUL-01..06), EMU-07..12 (auditoria P-04, pendentes de Java).
+- `runTransaction` no Firestore em memória dos testes.
+- Job `auth-emulator` na proposta de CI.
+
+### Alterado
+- Rotas `app/api/**`: códigos 400/404 explícitos (ver `docs/API_E_SEGURANCA.md` §1).
+- E2E-10 ampliado (alteração de política + persistência após recarga); continua pulado sem emulador completo.
+- `scripts/test-matrix.mjs`: áreas CON, VAL, PRF, AEM, EMU, RUL.
+- Documentação: ARQUITETURA, MODELO_DE_DADOS, API_E_SEGURANCA, TESTES, BASELINE (§9), MATRIZ, ROADMAP, PROGRESSO, README.
+
+### Removido
+- Os 9 pares evidência/`it.fails` de KD corrigidos em `tests/regression/pending/server.test.ts` (regras promovidas para testes normais).
+
+## [Não lançado] — Sprint 00 (aguardando validação)
+
+Sem mudança de gameplay, versão (`package.json` 0.1.0 / baseline 0.6.0.2) ou dados.
+
+### Adicionado
+- Documentação técnica em `docs/`: `ARQUITETURA.md`, `MODELO_DE_DADOS.md`, `SIMULACAO.md`, `API_E_SEGURANCA.md`, `TESTES.md`, `BASELINE_0.6.0.2.md`, `MATRIZ_DE_TESTES.md` (gerado), `PROGRESSO.md`, `CHANGELOG.md`; `README.md` na raiz.
+- Infraestrutura de testes: `vitest.config.mts` (projetos unit, integration, regression-pending, emulator), `playwright.config.ts`, `tests/**`, `scripts/{build-offline,ci-gate,verify-runner-fails,test-matrix}.mjs`.
+- Scripts npm: `typecheck`, `test`, `test:watch`, `test:unit`, `test:integration`, `test:regression`, `test:coverage`, `test:emulator`, `test:e2e`, `test:e2e:webkit`, `test:e2e:emulator`, `test:runner-canary`, `test:matrix`, `test:ci`, `build:offline`.
+- Dependências de desenvolvimento: `vitest` 5.1.2, `@vitest/coverage-v8` 5.1.2, `@testing-library/react` 16.3.3, `@testing-library/dom` 10.4.2, `jsdom` 31.0.1, `@playwright/test` 1.65.2.
+- Proposta de CI `.github/workflows/ci.yml` (sem deploy e sem secrets).
+- Proposta para o emulador: `firebase.json` e `firestore.rules` (deny-all de cliente; sem deploy).
+- `.gitignore`: artefatos de teste (`coverage/`, `test-results/`, `playwright-report/`, logs do emulador).
+
+### Registrado (sem correção)
+- 20 defeitos conhecidos (KD-01..KD-20) e 20 observações (O-01..O-20) em `docs/BASELINE_0.6.0.2.md`.
+
+## 0.6.0.2 — baseline
+- Commit `986e8cb` ("v0.6.0.2 baseline with initial sprints and roadmap + docs"). Histórico anterior não disponível no repositório.

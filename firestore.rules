@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Regras do Firestore do PolyCity: deny-all para clientes.
+//
+// Sprint 00.1: o proprietário confirmou (2026-12-04) que estas são EXATAMENTE as
+// regras em produção. O código abaixo é idêntico ao de produção (só os
+// comentários diferem); o teste RUL-07 (tests/unit/firestore-rules.test.ts)
+// falha se divergir. Não há o que publicar (P-04 encerrada como desnecessária)
+// e este repositório NÃO tem deploy de regras configurado.
+//
+// Controle de acesso = responsabilidade do BACKEND: o cliente web nunca acessa
+// o Firestore. Toda leitura/escrita passa pelas rotas /api do Next, que validam
+// o ID token (verifyBearer) e usam o Admin SDK (que ignora estas regras),
+// sempre restrito a cities/{uid} e users/{uid} do próprio token.
+// NÃO adicionar permissões de leitura/escrita direta pelo frontend, nem para
+// usuários autenticados. Ver docs/API_E_SEGURANCA.md §5.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

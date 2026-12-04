@@ -10,7 +10,7 @@ import {
   useState,
 } from "react"
 
-import { Canvas, useFrame, useThree } from "@react-three/fiber"
+import { Canvas, useFrame } from "@react-three/fiber"
 import { createGameClock, DEFAULT_GAME_CLOCK_CONFIG } from "@/lib/game/clock"
 import { getUtilityNetwork, utilityKey } from "@/lib/game/utilityNetwork"
 
@@ -23,12 +23,12 @@ import {
   Color,
   PCFShadowMap,
   MOUSE,
-  AmbientLight,
-  DirectionalLight,
-  HemisphereLight,
+  type AmbientLight,
+  type DirectionalLight,
+  type HemisphereLight,
   Fog,
-  Group,
-  InstancedMesh,
+  type Group,
+  type InstancedMesh,
   MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
@@ -56,6 +56,8 @@ import { createRoadSet } from "@/lib/game/roadAutoTile"
 
 import type {
   Building,
+  CityRegion,
+  CityState,
 } from "@/types/city"
 
 import type {
@@ -63,7 +65,6 @@ import type {
 } from "./SelectionIndicator"
 
 function LiveDayNightController({ clockStartedAt }: { clockStartedAt?: number | null }) {
-  const { scene } = useThree()
   const ambient = useRef<AmbientLight | null>(null)
   const hemisphere = useRef<HemisphereLight | null>(null)
   const directional = useRef<DirectionalLight | null>(null)
@@ -75,7 +76,7 @@ function LiveDayNightController({ clockStartedAt }: { clockStartedAt?: number | 
   const currentSky = useMemo(() => new Color(), [])
   const currentGround = useMemo(() => new Color(), [])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock, scene }) => {
     if (!clockStartedAt) return
     const startedAt = typeof clockStartedAt === "number" ? clockStartedAt : Date.parse(String(clockStartedAt))
     if (!Number.isFinite(startedAt)) return
@@ -101,16 +102,14 @@ function LiveDayNightController({ clockStartedAt }: { clockStartedAt?: number | 
   return <><ambientLight ref={ambient} intensity={0.28} /><hemisphereLight ref={hemisphere} args={["#445b92", "#111827", 0.16]} /><directionalLight ref={directional} position={[18, 28, 12]} intensity={0.35} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-24} shadow-camera-right={24} shadow-camera-top={24} shadow-camera-bottom={-24} shadow-bias={-0.0004} /></>
 }
 
-function regionColor(region: { zone: string; citizenClass?: string }) {
+function regionColor(region: { zone: string; citizenClass?: string } | null) {
+  // `null` = seleção limpa (polycity:clear-selection); usa a cor residencial padrão.
+  if (!region) return "#4ade80"
   if (region.zone === "COMMERCIAL") return "#2563eb"
   if (region.zone === "INDUSTRIAL") return "#eab308"
   if (region.citizenClass === "LOW") return "#166534"
   if (region.citizenClass === "HIGH") return "#bbf7d0"
   return "#4ade80"
-}
-
-function zoneTypeColor(mode: string) {
-  return mode === "ZONING" ? "#4ade80" : "#64748b"
 }
 
 function roadStatus(building: { maintenance?: { status: "REGULAR" | "IRREGULAR" | "CLOSED" }; roadCondition?: "REGULAR" | "IRREGULAR" | "CLOSED"; closed?: boolean }) {
@@ -126,15 +125,15 @@ function heatColor(value: number) {
 
 type HeatMetric = "happiness" | "employment" | "services" | "roads" | "energy" | "sewer"
 
-function HeatmapOverlay({ state, metric }: { state: any; metric: HeatMetric }) {
+function HeatmapOverlay({ state, metric }: { state: CityState | null; metric: HeatMetric }) {
   const dummy = useMemo(() => new Object3D(), [])
   const geometry = useMemo(() => new PlaneGeometry(TILE_SIZE * 0.94, TILE_SIZE * 0.94), [])
   const colors = useMemo(() => {
     const buildings = state?.buildings ?? []
     const regions = state?.regions ?? []
     const citizens = state?.citizens ?? []
-    const buildingById = new Map<string, any>(buildings.map((building: any) => [building.id, building]))
-    const regionByTile = new Map<string, any>()
+    const buildingById = new Map<string, Building>(buildings.map((building) => [building.id, building]))
+    const regionByTile = new Map<string, CityRegion>()
 
     for (const region of regions) {
       for (const tile of region.tiles) regionByTile.set(`${tile.x}:${tile.z}`, region)
@@ -153,7 +152,7 @@ function HeatmapOverlay({ state, metric }: { state: any; metric: HeatMetric }) {
       citizensByRegion.set(region.id, stats)
     }
 
-    const roadsByTile = new Map<string, any>()
+    const roadsByTile = new Map<string, Building>()
     const electricNetworkTiles = new Set<string>()
     const sewerNetworkTiles = new Set<string>()
     for (const building of buildings) {
@@ -163,7 +162,7 @@ function HeatmapOverlay({ state, metric }: { state: any; metric: HeatMetric }) {
       if (building.type === "SEWER_NETWORK") sewerNetworkTiles.add(tileKey)
     }
 
-    const serviceValues = Object.values(state?.services ?? {}) as number[]
+    const serviceValues: number[] = Object.values(state?.services ?? {})
     const serviceValue = Math.round(serviceValues.reduce((sum, value) => sum + Number(value), 0) / Math.max(1, serviceValues.length))
 
     return Array.from({ length: GRID_SIZE * GRID_SIZE }, (_, index) => {
@@ -307,13 +306,12 @@ export function CityScene() {
 
     rotateBuilding,
     moveBuilding,
-    setTerrain,
   } = useGame()
 
   const [zoningStart, setZoningStart] = useState<[number, number] | null>(null)
   const [zoningEnd, setZoningEnd] = useState<[number, number] | null>(null)
   const [zoningSelectionComplete, setZoningSelectionComplete] = useState(false)
-  const [previewZone, setPreviewZone] = useState({ zone: "RESIDENTIAL", citizenClass: "MIDDLE" })
+  const [previewZone, setPreviewZone] = useState<{ zone: string; citizenClass: string } | null>({ zone: "RESIDENTIAL", citizenClass: "MIDDLE" })
   const [previewTiles, setPreviewTiles] = useState<Array<{ x: number; z: number }>>([])
   const [terrainSelection, setTerrainSelection] = useState<Array<{ x: number; z: number }>>([])
   const [terrainStart, setTerrainStart] = useState<[number, number] | null>(null)
@@ -390,15 +388,13 @@ export function CityScene() {
     return () => window.removeEventListener("polycity:heatmap", handleHeatmap)
   }, [])
 
-  const buildings = state?.buildings ?? []
+  const buildings = useMemo(() => state?.buildings ?? [], [state?.buildings])
   const visualStage = state?.timeStage === "NIGHT" ? "NIGHT" : "DAY"
   const isNight = visualStage === "NIGHT"
-  const minuteOfDay = isNight ? 0 : 720
 
   const visualNight = isNight
   const nightIntensity = isNight ? 1 : 0
   const skyColor = new Color(isNight ? "#18243d" : "#9fc9e8")
-  const groundColor = new Color(isNight ? "#111827" : "#4a6b3a")
 
   const citizens =
     state?.citizens ?? []
@@ -675,7 +671,6 @@ export function CityScene() {
       build,
       demolish,
       selectTile,
-      terrainSelection,
       terrainStart,
       terrainEnd,
       terrainPreview,
@@ -725,7 +720,7 @@ export function CityScene() {
         {tool === "TERRAIN_EDIT" && terrainSelection.map((tile) => <mesh key={`terrain-preview-${tile.x}-${tile.z}`} rotation={[-Math.PI / 2, 0, 0]} position={[tileToWorld(tile.x), 0.055, tileToWorld(tile.z)]}><planeGeometry args={[TILE_SIZE * 0.94, TILE_SIZE * 0.94]} /><meshBasicMaterial color={terrainPreview === "WATER" ? "#38bdf8" : terrainPreview === "SAND" ? "#facc15" : terrainPreview === "ROCK" ? "#78716c" : terrainPreview === "FOREST" ? "#16a34a" : "#4ade80"} transparent opacity={0.78} /></mesh>)}
         {tool === "ZONING" && state?.regions?.flatMap((region) => region.tiles.map((tile) => <mesh key={`region-${region.id}-${tile.x}-${tile.z}`} rotation={[-Math.PI / 2, 0, 0]} position={[tileToWorld(tile.x), 0.04, tileToWorld(tile.z)]}><planeGeometry args={[TILE_SIZE * 0.92, TILE_SIZE * 0.92]} /><meshBasicMaterial color={regionColor(region)} transparent opacity={0.68} /></mesh>))}
         {tool === "ZONING" && previewTiles.length > 0 && previewTiles.map((tile) => <mesh key={`selected-preview-${tile.x}-${tile.z}`} rotation={[-Math.PI / 2, 0, 0]} position={[tileToWorld(tile.x), 0.045, tileToWorld(tile.z)]}><planeGeometry args={[TILE_SIZE * 0.94, TILE_SIZE * 0.94]} /><meshBasicMaterial color={regionColor(previewZone)} transparent opacity={0.84} /></mesh>)}
-        {tool === "ZONING" && previewTiles.length === 0 && zoningStart && zoningEnd && Array.from({ length: Math.abs(zoningEnd[0] - zoningStart[0]) + 1 }, (_, ix) => ix).flatMap((ix) => Array.from({ length: Math.abs(zoningEnd[1] - zoningStart[1]) + 1 }, (_, iz) => iz)).map((_, index) => {
+        {tool === "ZONING" && previewTiles.length === 0 && zoningStart && zoningEnd && Array.from({ length: Math.abs(zoningEnd[0] - zoningStart[0]) + 1 }, (_, ix) => ix).flatMap(() => Array.from({ length: Math.abs(zoningEnd[1] - zoningStart[1]) + 1 }, (_, iz) => iz)).map((_, index) => {
           const minX = Math.min(zoningStart[0], zoningEnd[0])
           const minZ = Math.min(zoningStart[1], zoningEnd[1])
           const width = Math.abs(zoningEnd[1] - zoningStart[1]) + 1

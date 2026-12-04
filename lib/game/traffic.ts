@@ -1,4 +1,4 @@
-import type { Building } from "@/types/city"
+import type { Building, Citizen } from "@/types/city"
 import { getBuilding } from "./buildings"
 import {
   createRoadSet,
@@ -10,7 +10,6 @@ import {
   ROAD_W,
 } from "./roadAutoTile"
 import { GRID_SIZE } from "./constants"
-import type { Citizen } from "@/types/city"
 
 // ---------------------------------------------------------------------------
 // Rede viária: pontos de entrada/saída da cidade (rodovias END que tocam a

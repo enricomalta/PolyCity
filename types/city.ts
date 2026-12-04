@@ -96,12 +96,15 @@ export interface CitizenOpinion {
   services: number
   taxes: number
   housing: number
-  education: number
-  health: number
-  security: number
-  prevention: number
-  waste: number
-  transit: number
+  // KD-04 (Sprint 13): as dimensões abaixo são declaradas, mas ainda NÃO são
+  // calculadas por calculateCitizenOpinion. Opcionais para o tipo refletir o
+  // contrato real; ver tests/regression/pending (KD-04).
+  education?: number
+  health?: number
+  security?: number
+  prevention?: number
+  waste?: number
+  transit?: number
 }
 
 export interface CitizenPost {

@@ -3,7 +3,8 @@
 | Sprint | Entrega | Dependência |
 |---|---|---|
 | 00 | Documentação, testes automatizados, CI e baseline | Baseline 0.6.0.2 |
-| 01 | Economia, arrecadação, base temporal e orçamento | 00 aprovada |
+| 00.1 | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 (aprovação parcial) |
+| 01 | Economia, arrecadação, base temporal e orçamento | 00 e 00.1 aprovadas |
 | 02 | Dia/noite, céu, iluminação e sincronização | 01 |
 | 03 | Imigração válida e emigração animada | 01–02 |
 | 04 | Primeiro clique de demarcação de bairros | 03 |
@@ -24,7 +25,36 @@
 | 19 | Edificações, fundações, overlays e tráfego em relevo | 18 |
 | 20 | Integração e release 0.8.0 | 17–19 aprovadas |
 
-A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou versão. Todas as demais sprints devem manter a suíte cumulativa e a documentação técnica estabelecidas nela.
+A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou versão. A Sprint 00.1 (inserida após a aprovação parcial da 00) resolve os bloqueios técnicos do relatório da 00, também sem alterar gameplay ou versão; ver `docs/sprints/SPRINT_00.1.md`. Os defeitos remanescentes foram distribuídos entre as sprints na consolidação da baseline (tabela abaixo e `docs/BASELINE_0.6.0.2.md` §9.4). Todas as demais sprints devem manter a suíte cumulativa e a documentação técnica estabelecidas nela.
+
+## Defeitos conhecidos remanescentes (consolidação da baseline 0.6.0.2)
+
+Distribuição definida pelo proprietário. Cada KD tem um par evidência + `it.fails` em
+`tests/regression/pending/`. A sprint de destino corrige o defeito e **promove** o teste
+para o gate (protocolo em `docs/TESTES.md`). Nenhum deles foi corrigido nas Sprints
+00/00.1.
+
+| KD | Defeito | Sprint |
+|---|---|---|
+| KD-01 | Relógio perde 1 min em fronteiras exatas de segundo | **02** |
+| KD-02 | Gabinete prevê arrecadação contando casas vagas | **01** |
+| KD-03 | Spawn de moradores ignora energia/água | **03** |
+| KD-04 | `calculateCitizenOpinion` devolve 6 de 12 dimensões | **13** |
+| KD-06 | Desgaste das vias depende do padrão de acesso | **07** |
+| KD-12 | `MOVE` ignora a regra de terreno no servidor | **03** |
+| KD-13 | `/game` trata qualquer erro de carga como "cidade não criada" | **01** |
+| KD-14 | Save sem `prices` + cidadãos → 500 no carregamento | **01** |
+| KD-19 | Mensagem do `MOVE` com texto corrompido (U+FFFD) | **03** |
+
+Na **Sprint 03**, a correção do KD-12:
+
+- deve valer para **todas as construções** e para as ações que posicionam
+  construções (BUILD e MOVE);
+- deve cobrir validação de terreno, ocupação e conectividade (vias e utilidades);
+- deve vir de uma regra única no servidor;
+- **não** pode antecipar o relevo da 0.8 (Sprints 17–20).
+
+O KD-19 acompanha o KD-12, porque é a mensagem do mesmo ramo `MOVE`.
 
 Todos os status iniciais: PENDENTE. Nenhum código alterado por este planejamento. A ordem mantém as seis correções inicialmente discutidas e adia a antiga Sprint 7 de relevo para depois da 0.7. A divisão adicional de serviços é uma decisão de planejamento para facilitar validação e reduzir regressões.
 

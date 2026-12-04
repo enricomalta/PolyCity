@@ -13,3 +13,11 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+# Testes (Sprint 00) — artefatos gerados, nunca versionar
+/coverage/
+/test-results/
+/playwright-report/
+/blob-report/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log

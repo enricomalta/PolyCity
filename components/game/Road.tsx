@@ -728,7 +728,6 @@ export function RoadCurbs({
 }
 
 function StraightMarkings({
-  size,
   height,
   horizontal,
 }: {

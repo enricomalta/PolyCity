@@ -14,9 +14,24 @@ Estenda `Citizen` com gender masculino/feminino conforme especificação, nomes 
 ## Critérios de aceite e validação
 Migração repetida mantém nome/ID e pronomes; dois bairros com experiências diferentes geram opiniões diferentes. Corte, restauração, imposto e poluição geram posts pertinentes; sem evento não inventa problema. Reload e múltiplas abas não duplicam; histórico limitado, acessível e toast não bloqueia mobile. Verificar ausência de posts novos de cidadão falecido/emigrado.
 
+## Defeitos conhecidos atribuídos a esta sprint (consolidação da baseline 0.6.0.2)
+
+Os defeitos abaixo estão reproduzidos em `tests/regression/pending/` com um par
+evidência + `it.fails`. Ao corrigi-los, o `it.fails` passa a falhar ("Expect test to
+fail"). Mova a regra desejada para `tests/unit` ou `tests/integration` como teste
+normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
+`docs/MATRIZ_DE_TESTES.md` (`pnpm test:matrix`) e `docs/PROGRESSO.md`. Nunca use
+`it.skip` nem apague sem promover. Detalhes de cada KD em `docs/BASELINE_0.6.0.2.md`.
+
+| KD | Defeito | Teste atual |
+|---|---|---|
+| KD-04 | `calculateCitizenOpinion` devolve 6 das 12 dimensões declaradas em `CitizenOpinion`. Na 00.1, as 6 não calculadas foram tipadas como opcionais (decisão C-2), sem nova regra | `tests/regression/pending/pure-logic.test.ts` |
+
+Ao calcular as 12 dimensões, volte a torná-las obrigatórias no tipo.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
 - Roteiro de validação manual passo a passo, resultado esperado e evidência visual quando aplicável.
 - Diff resumido, riscos e decisões de balanceamento pendentes; não declarar aprovado por conta própria.
-- Aguardar aprovação humana para commit e próxima sprint; sem push/deploy.
+- Após a aprovação dos testes automatizados: commit e push na branch de desenvolvimento (`docs/PROMPT_MESTRE.md`, "Encerramento de sprint"). Sem merge na `main` e sem deploy. Aguardar aprovação humana para a próxima sprint.

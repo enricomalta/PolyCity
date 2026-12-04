@@ -83,7 +83,6 @@ const listeners = new Set<Listener>()
 let started = false
 
 let frameCount = 0
-let frameElapsed = 0
 let frameMax = 0
 let sampleStartedAt = 0
 
@@ -248,7 +247,7 @@ function publish(
       textures: number
     }
 
-    programs?: unknown[]
+    programs?: readonly unknown[] | null
   },
 ) {
   const now = performance.now()
@@ -322,7 +321,6 @@ function publish(
   }
 
   frameCount = 0
-  frameElapsed = 0
   frameMax = 0
   sampleStartedAt = now
 
@@ -429,7 +427,7 @@ export function recordFrame(
       textures: number
     }
 
-    programs?: unknown[]
+    programs?: readonly unknown[] | null
   },
 ) {
   if (!started) {
@@ -440,8 +438,6 @@ export function recordFrame(
     deltaSeconds * 1000
 
   frameCount++
-
-  frameElapsed += deltaMs
 
   if (deltaMs > frameMax) {
     frameMax = deltaMs
@@ -485,7 +481,6 @@ export function resetPerformanceStats() {
   }
 
   frameCount = 0
-  frameElapsed = 0
   frameMax = 0
 
   longTaskCount = 0

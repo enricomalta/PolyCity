@@ -96,7 +96,7 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
       byType.set(key, current)
     }
     return Array.from(byType.values())
-  }, [state?.buildings, state?.citizens, policy?.prices.salary.MIDDLE])
+  }, [state?.buildings, state?.citizens, policy?.prices.salary])
 
   const preview = useMemo(() => {
     if (!policy) return null
@@ -112,7 +112,7 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
 
   const dirty = draft !== null
   const { budget, services } = preview
-  const utilityFunding = policy.utilityFunding ?? { energy: 2 as FundingLevel, sewage: 2 as FundingLevel }
+  const utilityFunding = policy.utilityFunding ?? { energy: 2, sewage: 2 }
 
   const individualTaxes = [
     ...Object.values(policy.classTaxRates),
@@ -271,7 +271,7 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
                   icon={SERVICE_META[service].icon}
                   label={SERVICE_LABELS[service]}
                   description={service === "sewage" ? `${importingSewage ? "Importando tratamento" : "Exportando excedente de tratamento"} · Excedente exportável: ${state.waterExport ?? 0} · ${importingSewage ? "Verba fixa em 50%" : SERVICE_META[service].description}` : SERVICE_META[service].description}
-                  level={service === "sewage" && importingSewage ? 2 : (policy.services[service] ?? 0) as FundingLevel}
+                  level={service === "sewage" && importingSewage ? 2 : (policy.services[service] ?? 0)}
                   index={service === "sewage" && importingSewage ? 50 : services[service] ?? (FUNDING_PERCENTAGES[policy.services[service] ?? 0] ?? 0)}
                   locked={service === "sewage" && importingSewage}
                   onChange={(lvl) => setServiceFunding(service, lvl)}
@@ -338,10 +338,6 @@ function SummaryCard({
       <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
     </div>
   )
-}
-
-function UtilityFundingRow({ label, description, level, locked, onChange }: { label: string; description: string; level: FundingLevel; locked: boolean; onChange: (level: FundingLevel) => void }) {
-  return <div className="rounded-2xl border border-border bg-secondary/40 p-4"><div className="flex items-start justify-between gap-3"><div><div className="font-display text-sm font-semibold text-card-foreground">{label}</div><div className="text-xs text-muted-foreground">{description}</div></div><span className="rounded-lg bg-card px-2 py-1 text-xs font-medium text-muted-foreground">{FUNDING_LABELS[level]}</span></div><div className="mt-3 grid grid-cols-4 gap-1.5">{([0, 1, 2, 3] as FundingLevel[]).map((item) => <button key={item} type="button" disabled={locked} onClick={() => onChange(item)} className={cn("rounded-lg px-2 py-1.5 text-xs font-medium", item === level ? "bg-primary text-primary-foreground" : "bg-card text-muted-foreground", locked && "cursor-not-allowed opacity-60")}>{FUNDING_LABELS[item]}</button>)}</div></div>
 }
 
 function ServiceRow({

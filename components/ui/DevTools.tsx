@@ -187,9 +187,6 @@ export function DevTools() {
   const frameDanger =
     snapshot.frameTime > 33.3
 
-  const frameWarning =
-    snapshot.frameTime > 16.7
-
   return (
     <div className="pointer-events-none fixed inset-0 z-[100]">
       <div className="pointer-events-auto absolute bottom-4 right-4 w-[310px] overflow-hidden rounded-2xl border border-border/70 bg-card/95 shadow-2xl backdrop-blur-xl">

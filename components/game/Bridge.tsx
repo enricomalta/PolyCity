@@ -15,7 +15,6 @@ interface BridgeProps {
 
 const BRIDGE_HEIGHT = 0.32
 const ROAD_HEIGHT = 0.06
-const BRIDGE_WIDTH = TILE_SIZE * 0.52
 const BRIDGE_THICKNESS = 0.05
 const RAMP_ANGLE = Math.atan2(BRIDGE_HEIGHT - ROAD_HEIGHT, TILE_SIZE)
 

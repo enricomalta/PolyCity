@@ -1,0 +1,190 @@
+# Progresso das sprints
+
+> Atualizar ao fim de cada sprint. Status possíveis: **PENDENTE**, **EM EXECUÇÃO**, **AGUARDANDO VALIDAÇÃO**, **APROVADA**.
+> Uma sprint só fica APROVADA depois da validação humana (teste manual, `docs/TESTES.md` §7). Compilar não basta.
+
+| Sprint | Entrega (ROADMAP) | Status | Hash base | Hash final | Evidências | Bloqueios / decisões |
+|---|---|---|---|---|---|---|
+| 00 | Documentação, testes automatizados, CI e baseline | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | commit da consolidação (`v0.6.0.3: establish documentation, automated tests and technical baseline`; hash no `git log`) | `docs/BASELINE_0.6.0.2.md` §1–8, `docs/MATRIZ_DE_TESTES.md`, `docs/TESTES.md` | Bloqueios do relatório → Sprint 00.1 |
+| 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
+| 01 | Economia, arrecadação, base temporal e orçamento | PENDENTE | | | | Depende da aprovação da 00 e da 00.1. KD atribuídos: KD-02, KD-13, KD-14 |
+| 02 | Dia/noite, céu, iluminação e sincronização | PENDENTE | | | | KD-01 |
+| 03 | Imigração válida e emigração animada | PENDENTE | | | | KD-03, KD-12 (todas as construções; sem relevo), KD-19 |
+| 04 | Primeiro clique de demarcação de bairros | PENDENTE | | | | |
+| 05 | Mobile: câmera, gestos e HUD responsiva | PENDENTE | | | | |
+| 06 | Pontes contínuas e altura dos veículos | PENDENTE | | | | |
+| 07 | Fundação operacional dos serviços, verbas e manutenção | PENDENTE | | | | KD-06 |
+| 08 | Resíduos, aterro, incineração e reciclagem | PENDENTE | | | | |
+| 09 | Saúde, doenças, poluição e cemitérios | PENDENTE | | | | |
+| 10 | Educação, segurança, prevenção e comunidade | PENDENTE | | | | |
+| 11 | Indústria, comércio, importações e construção | PENDENTE | | | | |
+| 12 | Transporte urbano e pontos sobre a estrada | PENDENTE | | | | |
+| 13 | Identidade, opinião e rede social | PENDENTE | | | | KD-04 |
+| 14 | Bancos e empréstimos | PENDENTE | | | | |
+| 15 | Eleições semanais reais | PENDENTE | | | | |
+| 16 | Integração, balanceamento e release 0.7.0 | PENDENTE | | | | |
+| 17 | Dados e ferramentas de relevo | PENDENTE | | | | |
+| 18 | Estradas, pontes e redes em elevação | PENDENTE | | | | |
+| 19 | Edificações, fundações, overlays e tráfego em relevo | PENDENTE | | | | |
+| 20 | Integração e release 0.8.0 | PENDENTE | | | | |
+
+## Sprint 00 — registro
+
+- **Data**: 2026-12-04.
+- **Escopo executado**: inventário do repositório, 9 documentos técnicos + `README.md`, infraestrutura Vitest/RTL/Playwright/Emulator, 205 testes + 18 regressões pendentes, 12 E2E executados no Chromium, CI proposta (`.github/workflows/ci.yml`, não publicada), cobertura baseline.
+- **Sem alterações** em código de produção, gameplay, versão ou dados.
+- **Decisões pendentes do responsável**:
+  1. KD-15: corrigir os 22 erros de typecheck (e depois remover `ignoreBuildErrors`) na Sprint 01 ou aceitar o gate vermelho temporariamente?
+  2. KD-16: adotar ESLint (P-01) e com qual conjunto de regras?
+  3. Sprint de destino para os KD transversais (KD-05, 07, 08, 09, 10, 12, 13, 18).
+  4. Ponte do Auth Emulator no cliente (P-03), para habilitar o E2E completo.
+  5. Publicação de `firestore.rules` (P-04).
+  6. Autorização para commit/push do branch e para publicar o workflow de CI.
+- **Não executado neste ambiente**: emulador (sem Java), WebKit, E2E completo, build com Google Fonts real, cena 3D (validação manual).
+
+## Sprint 00.1 — registro
+
+- **Data**: 2026-12-04. **HEAD inicial e final**: `986e8cbd448412105d475e947b73c0e4a5a5c802` (nenhum commit; árvore com as alterações das Sprints 00 e 00.1). Hash do planejamento `6e7936e3…` continua ausente (O-19); referência = HEAD real.
+- **Escopo executado**: KD-15 (22 → 0 erros), KD-16 (ESLint 9, 0 problemas), KD-05/KD-17 (transações), KD-07..11 e KD-18 (validação), KD-20 (perfil com merge), KD-21 (novo, hook condicional), P-03 (Auth Emulator com guarda fail-closed, **executado**), P-04 (auditoria estática executada; casos de emulador escritos), CI revisada, documentação.
+- **Testes**: 9 `it.fails` promovidos para testes normais (KD-05, 07, 08, 09, 10, 11, 17, 18, 20); 9 continuam como expected-fail (KD-01, 02, 03, 04, 06, 12, 13, 14, 19). Números finais em `docs/BASELINE_0.6.0.2.md` §9.
+- **Sem alteração** de versão (`package.json` 0.1.0 / baseline 0.6.0.2), dados de produção, regras publicadas ou workflow publicado. Sem nova funcionalidade de gameplay.
+- **Decisões pendentes do responsável**:
+  1. Validar a sprint (roteiro manual em `docs/BASELINE_0.6.0.2.md` §9.6).
+  2. P-02: remover `ignoreBuildErrors` (build com tipos medido: exit 0).
+  3. P-04: publicar `firestore.rules` depois de rodar o job `emulator` com Java.
+  4. Sprint de destino para KD-12 e KD-13 (triagem).
+  5. Autorização para commit/push e para publicar o workflow.
+- **Não executado neste ambiente**: Firestore Emulator (sem Java; downloads bloqueados), E2E-10, WebKit, Safari real, build com Google Fonts real, cena 3D.
+
+## Sprint 00.1 — validação final
+
+- **Data**: 2026-12-04.
+- **Resultado da sprint**: aprovação técnica parcial pelo proprietário. A validação
+  final foi executada sem commit; HEAD continua `986e8cb`.
+
+**Executado** (sandbox Linux; detalhes em `docs/sprints/SPRINT_00.1.md` §7.1):
+
+| Comando | Resultado |
+|---|---|
+| `pnpm typecheck` | 0 |
+| `pnpm lint` | 0 |
+| `pnpm test` | 324 aprovados + 9 expected fail = **333** |
+| `pnpm test:coverage` | 315/315; linhas 39,79%, branches 37,48% |
+| `pnpm build:offline` | 0, com checagem de tipos |
+| gate offline | APROVADO |
+| `pnpm test:matrix` | 333 |
+| canário | OK |
+| `pnpm test:emulator:auth` | 4/4 |
+
+**Decisões e entregas:**
+
+- **P-02 aplicada.** `ignoreBuildErrors` removido, sem alternativa que ignore tipos.
+- **P-04 encerrada como desnecessária.** `firestore.rules` é idêntico às regras de
+  produção (deny-all). O novo RUL-07 protege contra divergência. O controle de acesso
+  é do backend.
+- **KD-12 e KD-13** analisados individualmente e **não corrigidos** (sem
+  autorização). Severidade média nos dois; sprint de destino proposta: **01** (o KD-13
+  junto com o KD-14).
+- **Concorrência:** 15 IDs em 16 casos; 13/16 falham contra o HEAD (corrige o registro
+  "11/14").
+- **Novos testes:**
+  - EMU-13..16, concorrência com transações reais (escritos, pendentes de Java);
+  - RUL-07.
+- **CI:**
+  - Temurin 21;
+  - pnpm 9.15.9;
+  - job agregador `ci-ok`;
+  - sem `continue-on-error`;
+  - não publicada.
+- **Validação local:**
+  - `docs/VALIDACAO_LOCAL.md` (Windows/PowerShell, só emulador e `demo-polycity`);
+  - scripts de infraestrutura compatíveis com Windows (`shell` em win32);
+  - RUL-* aceitam CRLF.
+
+**Decisões pendentes do responsável:**
+
+1. Executar `docs/VALIDACAO_LOCAL.md` no Windows e registrar os resultados:
+   `test:emulator` (EMU-01..16), E2E-10, WebKit.
+2. Validar a baseline (roteiro manual em `docs/BASELINE_0.6.0.2.md` §9.6, agora só
+   com o emulador).
+3. ~~Confirmar a sprint de destino de KD-12 e KD-13.~~ Definida na consolidação.
+4. ~~Autorizar commit/push.~~ Autorizado na consolidação. A publicação do workflow
+   continua pendente de autorização.
+
+## Consolidação da baseline (Sprints 00 + 00.1)
+
+- **Data**: 2026-12-04.
+- **Aprovação técnica** dos itens executados:
+  - remoção do `ignoreBuildErrors`;
+  - TypeScript e ESLint sem erros;
+  - 324 aprovados + 9 falhas esperadas;
+  - gate local offline;
+  - correções para Windows;
+  - correção dos testes instáveis;
+  - deny-all preservado;
+  - P-04 encerrada.
+- **Distribuição dos KD remanescentes:**
+  - Sprint 01: KD-02, KD-13, KD-14;
+  - Sprint 02: KD-01;
+  - Sprint 03: KD-03, KD-12 e KD-19. O KD-12 cobre todas as construções (terreno,
+    ocupação e conectividade), sem antecipar o relevo da 0.8;
+  - Sprint 07: KD-06;
+  - Sprint 13: KD-04.
+
+  Registrada em ROADMAP, BASELINE §9.4/§10, MATRIZ, sprints 01/02/03/07/13 e nos
+  rótulos dos testes pendentes. **Nenhuma correção foi implementada.**
+- **Processo:** o `PROMPT_MESTRE.md` passou a exigir commit e push na branch de
+  desenvolvimento ao fim de cada sprint, depois da aprovação dos testes
+  automatizados. O avanço continua condicionado à aprovação do proprietário.
+- **Commit e push** autorizados na branch `arena/f632fb0c-polycity`, com a mensagem
+  `v0.6.0.3: establish documentation, automated tests and technical baseline`. A
+  versão continua 0.6.0.2.
+- **Pendente:** validação local do proprietário (`docs/VALIDACAO_LOCAL.md`). Os
+  resultados não executados ficam pendentes até serem apresentados.
+- **Sprint 01:** não iniciada.
+
+## Ajuste do fluxo de desenvolvimento (branch `newArena`)
+
+- **Data**: 2026-12-04.
+- **Decisão do proprietário:** toda implementação se destina à branch oficial
+  **`newArena`** (nome exato no Git). Regra permanente no `PROMPT_MESTRE.md`, seção
+  "Fluxo de branches":
+  - sem criar ou excluir branches;
+  - sem merge na `main`;
+  - sem deploy;
+  - conflitos são apresentados antes de prosseguir.
+- **Responsabilidades:** os testes automatizados são do agente; a validação manual
+  de funcionamento e mecânicas é do proprietário. Verificações indisponíveis ficam
+  documentadas como não executadas.
+- **Diferença antes da transferência:** `newArena` = `main` = `986e8cb` (base da
+  sessão). A branch de transporte `arena/f632fb0c-polycity` tinha 1 commit à
+  frente (`7749829`) e 0 atrás, portanto **sem conflitos**.
+- **Transferência:** PR `arena/f632fb0c-polycity → newArena` com merge commit
+  (histórico preservado). Nenhuma branch criada ou excluída.
+- **CI real no GitHub Actions** (disparado pelo push de `7749829`): todos os jobs
+  foram aprovados, inclusive os que o sandbox não consegue rodar.
+
+| Job (run `47436870777`, commit `7749829`) | Comando | Conclusão |
+|---|---|---|
+| Typecheck | `pnpm typecheck` | aprovado |
+| Lint | `pnpm lint` | aprovado |
+| Unit + integração + regressões pendentes | `pnpm test:coverage`, `test:regression`, `test:runner-canary` | aprovado |
+| Build de produção | `pnpm build` (com rede, Google Fonts) | aprovado |
+| Auth Emulator | `pnpm test:emulator:auth` | aprovado |
+| Firebase Emulator (Java 21) | `pnpm test:emulator` (EMU-01..16) | aprovado |
+| E2E smoke Chromium | `pnpm test:e2e` | aprovado |
+| E2E smoke WebKit | `pnpm test:e2e:webkit` | aprovado |
+| Agregador `ci-ok` | todos os anteriores | aprovado |
+
+  Os logs dos jobs não puderam ser baixados do sandbox (domínio de armazenamento
+  bloqueado). Por isso estão registradas só as **conclusões**, sem contagem de
+  testes. O E2E-10 **não** roda no CI (exige `E2E_FIREBASE_EMULATOR=1`) e continua
+  pendente, assim como Safari real, o jogo manual e a validação visual 3D.
+- **Falha intermitente encontrada pelo CI e corrigida:** no run do PR
+  (`47439282391`), EMU-14 (duas construções paralelas no mesmo tile) estourou o
+  limite padrão de 5 s do Vitest. Nos runs `47436870777` e `47439260092`, com o
+  mesmo código, passou. Causa: espera de lock e repetição da transação perdedora
+  no Firestore Emulator. Correção: `testTimeout`/`hookTimeout` de 30 s **só** no
+  projeto `emulator` do Vitest. Nenhuma asserção alterada. O merge em `newArena`
+  só foi feito depois de o CI ficar verde de novo.
+- **Sprint 01:** não iniciada; aguarda aprovação do proprietário.

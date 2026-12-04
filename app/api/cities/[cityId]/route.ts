@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { UnauthenticatedError, verifyBearer } from "@/lib/firebase/admin"
-import { CityNotCreatedError, getOrCreateCity } from "@/lib/game/server"
+import { CityNotCreatedError, getOrCreateCity, type CityCreationOptions } from "@/lib/game/server"
 
 // GET /api/cities/:cityId
 // The :cityId segment is always "me" — the city is resolved from the
@@ -9,14 +9,27 @@ import { CityNotCreatedError, getOrCreateCity } from "@/lib/game/server"
 export async function POST(request: Request) {
   try {
     const user = await verifyBearer(request.headers.get("authorization"))
-    const body = (await request.json()) as { name?: string; economicModel?: string; ideology?: string }
-    const name = body.name?.trim() ?? ""
+    let body: { name?: unknown; economicModel?: unknown; ideology?: unknown }
+    try {
+      const parsed: unknown = await request.json()
+      body = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {}
+    } catch {
+      return NextResponse.json({ message: "Requisição inválida." }, { status: 400 })
+    }
+    // Sprint 00.1: campos não-string respondem 400 (antes: TypeError → 500).
+    const name = typeof body.name === "string" ? body.name.trim() : ""
+    const economicModel = typeof body.economicModel === "string" ? body.economicModel : ""
+    const ideology = typeof body.ideology === "string" ? body.ideology : ""
     const allowedModels = ["SANDBOX", "SOCIAL_MARKET", "FREE_MARKET", "PLANNED_ECONOMY", "WELFARE_STATE"]
     const allowed = ["SOCIAL_DEMOCRACY", "LIBERALISM", "CONSERVATISM", "ECOLOGISM", "LIBERTARIANISM", "SOCIALISM", "NEOLIBERALISM", "WELFARE_STATE", "FISCAL_AUSTERITY", "DEVELOPMENTALISM", "ECO_SOCIALISM", "STATE_CAPITALISM", "PROGRESSIVISM", "TECHNOCRACY"]
-    if (name.length < 2 || name.length > 40 || !allowedModels.includes(body.economicModel ?? "") || !allowed.includes(body.ideology ?? "")) {
+    if (name.length < 2 || name.length > 40 || !allowedModels.includes(economicModel) || !allowed.includes(ideology)) {
       return NextResponse.json({ message: "Nome ou ideologia inválidos." }, { status: 400 })
     }
-    const result = await getOrCreateCity(user, { name, economicModel: body.economicModel as never, ideology: body.ideology as never })
+    const result = await getOrCreateCity(user, {
+      name,
+      economicModel: economicModel as CityCreationOptions["economicModel"],
+      ideology: ideology as CityCreationOptions["ideology"],
+    })
     return NextResponse.json(result, { status: 201 })
   } catch (err) {
     if (err instanceof UnauthenticatedError) return NextResponse.json({ message: err.message }, { status: 401 })

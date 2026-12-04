@@ -291,6 +291,11 @@ export function GameProvider({
   }, [cityId])
 
   useEffect(() => {
+    // Justificativa (KD-16, docs/TESTES.md#lint): busca inicial da cidade no
+    // servidor (sistema externo). `load` também é usado por `reload`, por isso
+    // marca "loading" de forma síncrona; reescrever o fluxo de carregamento
+    // (ex.: Suspense/use) está fora do escopo da Sprint 00.1.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load()
   }, [load])
 
@@ -938,6 +943,8 @@ export function GameProvider({
         tiles,
         status,
         error,
+        deleteRegion,
+        renameCity,
         pending,
         lastMessage,
 

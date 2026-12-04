@@ -1,8 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { X } from "lucide-react"
-import { LogOut, ChevronDown, UserRound, Link2 } from "lucide-react"
+import { X, LogOut, ChevronDown, UserRound, Link2 } from "lucide-react"
 import type { User } from "@/types/auth"
 import { Logo } from "@/components/brand/Logo"
 import { cn } from "@/lib/utils"

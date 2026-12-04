@@ -1,9 +1,10 @@
 "use client"
 
+import type * as THREE from "three"
+
 import {
   forwardRef,
   useImperativeHandle,
-  useMemo,
   useRef,
 } from "react"
 
@@ -311,6 +312,8 @@ export const SelectionIndicator =
           tool,
           editingBuilding,
           building,
+          buildings,
+          selectedBuilding,
         ],
       )
 
