@@ -32,6 +32,7 @@ const AREAS = [
   ["Concorrência e transações (KD-05, Sprint 00.1)", /^CON/],
   ["Validação de entrada (KD-07..11/18, Sprint 00.1)", /^VAL/],
   ["Perfil e renomeação (KD-17/20, Sprint 00.1)", /^PRF/],
+  ["Desempenho (equivalência e regressão, Sprint 00.2)", /^PERF/],
   ["UI e navegador", /^(UI|E2E)/],
   ["Defeitos conhecidos (expected-failure)", /^KD/],
 ]
