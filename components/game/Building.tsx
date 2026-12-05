@@ -4,9 +4,13 @@ import { memo } from "react"
 import type { BuildingType } from "@/types/game"
 import { getBuilding } from "@/lib/game/buildings"
 import { tileToWorld } from "@/lib/game/constants"
+import { windowGlow } from "@/lib/game/nightLights"
 import { Tree } from "./Tree"
 
 const WINDOW = "#7fd0ff"
+// Janela acesa de residência ocupada à noite (Sprint 00.2 / P1). Só muda
+// cor/intensidade do material (uniforms): não recompila shaders.
+const WARM_WINDOW = "#ffc46b"
 const DOOR = "#5b3a26"
 
 // A thin plot slab so every building visually "sits" on the tile.
@@ -39,14 +43,13 @@ function Foundation({
 // Low-poly building models composed from primitive geometry.
 function Model({
   type,
+  glow = 0,
 }: {
-  // isNight/nightIntensity/occupied são repassados por <Building>, mas o
-  // modelo atual não os usa (iluminação noturna = Sprint 08).
   type: BuildingType
-  isNight?: boolean
-  nightIntensity?: number
-  occupied?: boolean
+  // 0..1 — brilho das janelas de residência ocupada à noite.
+  glow?: number
 }) {
+  const windowColor = glow > 0 ? WARM_WINDOW : WINDOW
   const def = getBuilding(type)
 
   const c = def.color
@@ -162,10 +165,10 @@ function Model({
                 />
 
                 <meshStandardMaterial
-                  color={WINDOW}
-                  emissive={WINDOW}
+                  color={windowColor}
+                  emissive={windowColor}
                   emissiveIntensity={
-                    0.15
+                    glow > 0 ? 0.9 * glow : 0.15
                   }
                   flatShading
                 />
@@ -225,10 +228,10 @@ function Model({
                     />
 
                     <meshStandardMaterial
-                      color={WINDOW}
-                      emissive={WINDOW}
+                      color={windowColor}
+                      emissive={windowColor}
                       emissiveIntensity={
-                        0.12
+                        glow > 0 ? 0.9 * glow : 0.12
                       }
                       flatShading
                     />
@@ -1206,10 +1209,10 @@ export const BuildingMesh = memo(
           0,
         ]}
       >
-        <Model type={type} isNight={isNight} nightIntensity={nightIntensity} occupied={occupied} />
-        {occupied && ["HOUSE", "LOW_INCOME_HOUSE", "MIDDLE_INCOME_HOUSE", "HIGH_INCOME_HOUSE", "SMALL_APARTMENT", "LOW_INCOME_APARTMENT", "MIDDLE_INCOME_APARTMENT", "HIGH_INCOME_APARTMENT"].includes(type) && nightIntensity > 0.01 && (
-          <pointLight position={[0, 0.7, 0.25]} color="#ffc46b" intensity={0.7 * nightIntensity} distance={2.2} decay={2} />
-        )}
+        {/* Sprint 00.2 / P1: sem PointLight por casa (mudava a contagem de
+            luzes e recompilava todos os shaders). A luz das casas vem do
+            pool fixo (HouseLightPool) e das janelas acesas. */}
+        <Model type={type} glow={windowGlow(type, occupied, isNight, nightIntensity)} />
       </group>
     )
   },

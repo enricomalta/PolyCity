@@ -51,6 +51,7 @@ import { SelectionIndicator } from "./SelectionIndicator"
 import { CameraController } from "./CameraController"
 import { PerformanceMonitor } from "./PerformanceMonitor"
 import { TrafficSystem } from "./TrafficSystem"
+import { HouseLightPool } from "./HouseLightPool"
 
 import { bridgeMasksAt, createRoadRenderIndex, roadMaskAt } from "@/lib/game/roadRender"
 
@@ -782,6 +783,8 @@ export function CityScene() {
             />
           )
         })}
+
+        <HouseLightPool buildings={buildings} isNight={visualNight} />
 
         <TrafficSystem
           buildings={buildings}
