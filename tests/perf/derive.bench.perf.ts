@@ -8,11 +8,20 @@ import { writeFileSync } from "node:fs"
 import { it } from "vitest"
 import { createRoadSet } from "@/lib/game/roadAutoTile"
 import { applyOccupancy, generateTerrain } from "@/lib/game/grid"
+import * as traffic from "@/lib/game/traffic"
 import { findReturnTripRoutes, findSpawnPoints, findVacantConnectedHouses, findWorkTripRoutes } from "@/lib/game/traffic"
+import { deriveState } from "@/lib/game/economy"
 import type { CityState } from "@/types/city"
 import { fakeDb, registerTestUser } from "../support/firebaseAdminFake"
 import { createCity, getCity, postAction } from "../support/api"
 import { buildScenario, type ScenarioSize } from "./scenario"
+
+// clearRoadNetworkCache só existe a partir da Sprint 00.2; em versões
+// anteriores não há cache e a chamada é dispensável.
+function clearNetwork() {
+  const clear = (traffic as Record<string, unknown>).clearRoadNetworkCache
+  if (typeof clear === "function") clear()
+}
 
 function time(fn: () => unknown, runs = 15) {
   fn()
@@ -72,6 +81,19 @@ it("custo por atualização de estado no cliente", async () => {
       findWorkTripRoutes: time(() => findWorkTripRoutes(buildings, toWork), 5),
       findReturnTripRoutes: time(() => findReturnTripRoutes(buildings, toHome), 5),
       workRoutes: findWorkTripRoutes(buildings, toWork).length,
+      // Sprint 00.2: desde o cache de malha (P5) as linhas acima medem o caso
+      // comum (malha inalterada entre respostas). As de baixo medem o pior
+      // caso — malha nova a cada chamada (via construída/demolida/fechada).
+      // Em versões sem cache as duas são equivalentes.
+      findWorkTripRoutes_malhaNova: time(() => {
+        clearNetwork()
+        findWorkTripRoutes(buildings, toWork)
+      }, 5),
+      findReturnTripRoutes_malhaNova: time(() => {
+        clearNetwork()
+        findReturnTripRoutes(buildings, toHome)
+      }, 5),
+      deriveState: time(() => deriveState(buildings, state.money, state.policy, Date.now()), 5),
     })
   }
   writeFileSync(process.env.PERF_BENCH_OUT ?? "/tmp/perf-derive.json", JSON.stringify(results, null, 2))

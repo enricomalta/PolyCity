@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-04T22:33:31.562Z · Vitest: 333 aprovados, 0 falhos, 0 pulados, 333 no total.
+> Gerado em 2026-12-05T01:20:18.896Z · Vitest: 365 aprovados, 0 falhos, 0 pulados, 365 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -188,6 +188,43 @@
 | POL-I-04 | POL-I-04: [atual] campos ausentes/inválidos voltam ao padrão (modelo e ideologia inclusive) | `tests/integration/economy-time.test.ts` | ✅ aprovado |
 | POL-01 | POL-01: constantes globais da baseline | `tests/unit/catalog.test.ts` | ✅ aprovado |
 | POL-02 | POL-02: política padrão dentro das faixas (alíquotas 0–50, serviços 0–3) | `tests/unit/catalog.test.ts` | ✅ aprovado |
+
+## Desempenho (equivalência e regressão, Sprint 00.2) (32)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| PERF-15 | PERF-15: âncoras só de residências ocupadas, no mesmo ponto da antiga luz por casa | `tests/unit/nightLights.test.ts` | ✅ aprovado |
+| PERF-16 | PERF-16: pool escolhe as N casas mais próximas do foco, de forma estável | `tests/unit/nightLights.test.ts` | ✅ aprovado |
+| PERF-17 | PERF-17: janelas acesas só em residência ocupada à noite | `tests/unit/nightLights.test.ts` | ✅ aprovado |
+| PERF-18 | PERF-18: ocupar casas à noite NÃO muda o estado de luzes (sem recompilação) | `tests/unit/nightLights.test.ts` | ✅ aprovado |
+| PERF-19 | PERF-19: referência — a regra antiga (uma luz por casa) mudava o estado a cada ocupação | `tests/unit/nightLights.test.ts` | ✅ aprovado |
+| PERF-22 | PERF-22: antes do primeiro quadro é 'aguardando' (null), nunca 0 | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-23 | PERF-23: FPS, frame time, p95/p99 e máximo corretos em ritmo estável | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-24 | PERF-24: leitura sem quadros novos é 'sem amostras', e o histórico continua | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-25 | PERF-25: congelamento real vira evento que sobrevive às leituras de 250 ms | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-26 | PERF-26: congelamento com Long Task sobreposta é marcado como da thread principal | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-27 | PERF-27: correlação com atualização do estado da cidade | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-28 | PERF-28: aba oculta é identificada (pausa não é do jogo) | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-29 | PERF-29: descrição das mudanças de estado | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-30 | PERF-30: histórico limitado a 60 s (memória constante) | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-05 | PERF-05: resultados idênticos ao algoritmo sem cache em cidades fixas e aleatórias | `tests/unit/traffic-cache.test.ts` | ✅ aprovado |
+| PERF-06 | PERF-06: construir, demolir, fechar e reabrir vias invalida o cache (sem rota obsoleta) | `tests/unit/traffic-cache.test.ts` | ✅ aprovado |
+| PERF-07 | PERF-07: ocupação e cidadãos mudam sem invalidar a malha, e o resultado acompanha | `tests/unit/traffic-cache.test.ts` | ✅ aprovado |
+| PERF-08 | PERF-08: alterar um caminho devolvido não contamina o cache | `tests/unit/traffic-cache.test.ts` | ✅ aprovado |
+| PERF-09 | PERF-09: cenário L — rotas de trabalho idênticas e mais rápidas que sem cache | `tests/unit/traffic-cache.test.ts` | ✅ aprovado |
+| PERF-01 | PERF-01: fluxo (tiles, borda, fontes) idêntico ao algoritmo anterior | `tests/unit/utility-equivalence.test.ts` | ✅ aprovado |
+| PERF-02 | PERF-02: hasBuildingUtility, ToEdge e componente idênticos para toda construção | `tests/unit/utility-equivalence.test.ts` | ✅ aprovado |
+| PERF-03 | PERF-03: deriveState idêntico (valores econômicos, energia, água, exportação) | `tests/unit/utility-equivalence.test.ts` | ✅ aprovado |
+| PERF-04 | PERF-04: cenário L (1.647 construções) idêntico e mais rápido que o anterior | `tests/unit/utility-equivalence.test.ts` | ✅ aprovado |
+| PERF-31 | PERF-31: sem quadros mostra '—' e o estado, não FPS 0 | `tests/unit/components/devtools.dom.test.tsx` | ✅ aprovado |
+| PERF-32 | PERF-32: congelamento continua listado após várias atualizações de 250 ms | `tests/unit/components/devtools.dom.test.tsx` | ✅ aprovado |
+| PERF-20 | PERF-20: casa ocupada à noite não cria PointLight e acende as janelas | `tests/unit/components/night-lights.dom.test.tsx` | ✅ aprovado |
+| PERF-21 | PERF-21: de dia, ou vaga, ou não residencial: janelas como na baseline | `tests/unit/components/night-lights.dom.test.tsx` | ✅ aprovado |
+| PERF-10 | PERF-10: nova resposta da API só com economia diferente não re-renderiza nada | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
+| PERF-11 | PERF-11: ocupar uma casa re-renderiza só aquela casa | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
+| PERF-12 | PERF-12: construir/demolir via re-renderiza só as vias cuja máscara mudou | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
+| PERF-13 | PERF-13: anoitecer re-renderiza os prédios (mudança legítima), não as vias | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
+| PERF-14 | PERF-14: máscaras da ponte idênticas à lógica anterior (Set + buscas lineares) | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
 
 ## API/persistência (53)
 

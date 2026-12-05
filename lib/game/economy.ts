@@ -3,7 +3,7 @@ import {
   createGameClock,
 } from "@/lib/game/clock"
 import { getBuilding } from "./buildings"
-import { hasBuildingUtility, hasBuildingUtilityToEdge } from "./utilityNetwork"
+import { createUtilityConnectivity } from "./utilityNetwork"
 
 // IMPORTANT: economy math here is the SAME code the backend runs. The server
 // imports these helpers so the authoritative economy and the optimistic
@@ -135,8 +135,13 @@ export function deriveState(buildings: Building[], money: number, policy: CityPo
   let edgeWaterProduction = 0
   let waterConsumption = 0
 
-  const hasElectricUtility = (building: Building) => hasBuildingUtility(buildings, building, "ELECTRIC_GRID")
-  const hasSewerUtility = (building: Building) => hasBuildingUtility(buildings, building, "SEWER_NETWORK")
+  // Cada rede é calculada UMA vez por chamada (antes: um fluxo completo por
+  // construção consultada, O(construções × rede)). Mesmas regras de
+  // conectividade; equivalência em tests/unit/utility-equivalence.test.ts.
+  const electric = createUtilityConnectivity(buildings, "ELECTRIC_GRID")
+  const sewer = createUtilityConnectivity(buildings, "SEWER_NETWORK")
+  const hasElectricUtility = (building: Building) => electric.hasUtility(building)
+  const hasSewerUtility = (building: Building) => sewer.hasUtility(building)
   const connectedTowers = buildings.filter((building) => building.type === "WATER_TOWER" && hasSewerUtility(building))
 
   for (const b of buildings) {
@@ -155,13 +160,13 @@ export function deriveState(buildings: Building[], money: number, policy: CityPo
     }
     if (b.type === "POWER_PLANT" && hasElectricUtility(b)) {
       energyProduction += def.energyProduction
-      if (hasBuildingUtilityToEdge(buildings, b, "ELECTRIC_GRID")) {
+      if (electric.hasUtilityToEdge(b)) {
         edgeEnergyProduction += def.energyProduction
       }
     }
     if (b.type === "WATER_TOWER" && hasSewerUtility(b)) {
       waterProduction += def.waterProduction
-      if (hasBuildingUtilityToEdge(buildings, b, "SEWER_NETWORK")) {
+      if (sewer.hasUtilityToEdge(b)) {
         edgeWaterProduction += def.waterProduction
       }
     }

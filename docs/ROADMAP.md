@@ -4,7 +4,8 @@
 |---|---|---|
 | 00 | Documentação, testes automatizados, CI e baseline | Baseline 0.6.0.2 |
 | 00.1 | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 (aprovação parcial) |
-| 01 | Economia, arrecadação, base temporal e orçamento | 00 e 00.1 aprovadas |
+| 00.2 | Otimização de desempenho: luzes noturnas sem recompilar shaders (P1), memo da cena (P4), cache de rotas (P5), `deriveState`/redes (P6), painel F3 | Diagnóstico de desempenho |
+| 01 | Economia, arrecadação, base temporal e orçamento | 00, 00.1 e 00.2 aprovadas |
 | 02 | Dia/noite, céu, iluminação e sincronização | 01 |
 | 03 | Imigração válida e emigração animada | 01–02 |
 | 04 | Primeiro clique de demarcação de bairros | 03 |
@@ -25,7 +26,7 @@
 | 19 | Edificações, fundações, overlays e tráfego em relevo | 18 |
 | 20 | Integração e release 0.8.0 | 17–19 aprovadas |
 
-A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou versão. A Sprint 00.1 (inserida após a aprovação parcial da 00) resolve os bloqueios técnicos do relatório da 00, também sem alterar gameplay ou versão; ver `docs/sprints/SPRINT_00.1.md`. Os defeitos remanescentes foram distribuídos entre as sprints na consolidação da baseline (tabela abaixo e `docs/BASELINE_0.6.0.2.md` §9.4). Todas as demais sprints devem manter a suíte cumulativa e a documentação técnica estabelecidas nela.
+A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou versão. A Sprint 00.1 (inserida após a aprovação parcial da 00) resolve os bloqueios técnicos do relatório da 00, também sem alterar gameplay ou versão; ver `docs/sprints/SPRINT_00.1.md`. A Sprint 00.2 (inserida após `docs/DIAGNOSTICO_DESEMPENHO.md`) aplica só as otimizações autorizadas P1, P4, P5 e P6 e corrige o painel F3, sem mudar gameplay, visual ou versão; P2 (instancing), P3 (sombras) e P7 (respostas parciais) ficam como propostas, ver `docs/sprints/SPRINT_00.2.md` §5. Os defeitos remanescentes foram distribuídos entre as sprints na consolidação da baseline (tabela abaixo e `docs/BASELINE_0.6.0.2.md` §9.4). Todas as demais sprints devem manter a suíte cumulativa e a documentação técnica estabelecidas nela.
 
 ## Defeitos conhecidos remanescentes (consolidação da baseline 0.6.0.2)
 

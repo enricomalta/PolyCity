@@ -2,6 +2,8 @@
 
 **Data:** 2026-12-04. **Escopo:** só diagnóstico. **Nenhum código do jogo foi alterado**, e nenhuma correção foi implementada. Não houve redução de qualidade gráfica, veículos, distância de renderização ou resolução.
 
+> **Atualização (Sprint 00.2):** P1, P4, P5 e P6 foram implementados e medidos em `docs/sprints/SPRINT_00.2.md`. Este documento continua sendo o registro do estado anterior.
+
 **Sintoma relatado pelo proprietário:** durante a validação manual da `newArena`, o FPS cai momentaneamente para zero e a renderização congela.
 
 ## 1. Resumo

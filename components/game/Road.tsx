@@ -1,16 +1,19 @@
 "use client"
 
-import { useMemo } from "react"
+import { memo, useMemo } from "react"
 import * as THREE from "three"
-import { TILE_SIZE } from "@/lib/game/constants"
+import { TILE_SIZE, tileToWorld } from "@/lib/game/constants"
 import { getBuilding } from "@/lib/game/buildings"
-import { getRoadAutoTile } from "@/lib/game/roadAutoTile"
+import { getRoadShape } from "@/lib/game/roadAutoTile"
 
+// Sprint 00.2 / P4: a via recebe a máscara de conexões já calculada (um
+// número) em vez do Set de todas as ruas, que era recriado a cada resposta
+// da API e invalidava todas as vias. Com props primitivas e `memo`, só as
+// vias cuja máscara mudou (vizinha construída/demolida/fechada) re-renderizam.
 interface RoadProps {
-  position: [number, number, number]
   x: number
   z: number
-  roads: Set<string>
+  mask: number
   buildingType?: "ROAD" | "BRIDGE"
 }
 
@@ -779,11 +782,10 @@ function StraightMarkings({
   )
 }
 
-export function Road({
-  position,
+export const Road = memo(function Road({
   x,
   z,
-  roads,
+  mask,
   buildingType = "ROAD",
 }: RoadProps) {
   const def = getBuilding(buildingType)
@@ -791,16 +793,8 @@ export function Road({
 
   const size = TILE_SIZE * 0.98
 
-  const autoTile = getRoadAutoTile(
-    x,
-    z,
-    roads,
-  )
-
-  const {
-    mask,
-    shape,
-  } = autoTile
+  const shape = getRoadShape(mask)
+  const position: [number, number, number] = [tileToWorld(x), 0, tileToWorld(z)]
 
   const isVertical =
     mask === ROAD_N ||
@@ -1064,4 +1058,4 @@ export function Road({
       )}
     </group>
   )
-}
+})

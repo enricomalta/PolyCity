@@ -7,17 +7,26 @@ const key = (x: number, z: number) => `${x}:${z}`
 
 const DIRECTIONS = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const
 
+// Busca em largura sobre os tiles de rede. A fila é percorrida por índice
+// (`queue.shift()` era O(n) por item, tornando a inundação O(n²)); o conjunto
+// resultante é o mesmo, pois a ordem de visita não altera a conectividade.
 function flood(utilities: Set<string>, seeds: Iterable<string>) {
   const connected = new Set<string>()
   const queue = [...seeds]
-  while (queue.length) {
-    const current = queue.shift()!
+  for (let head = 0; head < queue.length; head += 1) {
+    const current = queue[head]
     if (!utilities.has(current) || connected.has(current)) continue
     connected.add(current)
-    const [x, z] = current.split(":").map(Number)
+    const separator = current.indexOf(":")
+    const x = Number(current.slice(0, separator))
+    const z = Number(current.slice(separator + 1))
     for (const [dx, dz] of DIRECTIONS) queue.push(key(x + dx, z + dz))
   }
   return connected
+}
+
+function touchesTiles(tiles: Set<string>, building: Pick<Building, "x" | "z">) {
+  return DIRECTIONS.some(([dx, dz]) => tiles.has(key(building.x + dx, building.z + dz)))
 }
 
 export interface UtilityFlow {
@@ -80,13 +89,37 @@ export function getBuildingSourceComponent(buildings: Building[], building: Buil
   return getBuildingUtilityComponent(buildings, building, type)
 }
 
+// Conectividade de UMA rede, calculada uma única vez e consultada por
+// construção em O(1). Use quando várias construções são avaliadas contra o
+// mesmo conjunto de construções (ex.: deriveState), em vez de chamar
+// hasBuildingUtility/hasBuildingUtilityToEdge por construção — cada uma
+// dessas chamadas refaz o fluxo inteiro da rede.
+export interface UtilityConnectivity {
+  readonly flow: UtilityFlow
+  hasUtility(building: Pick<Building, "x" | "z">): boolean
+  hasUtilityToEdge(building: Pick<Building, "x" | "z">): boolean
+}
+
+export function createUtilityConnectivity(buildings: Building[], type: UtilityType): UtilityConnectivity {
+  const flow = getUtilityFlow(buildings, type)
+  return {
+    flow,
+    hasUtility: (building) => touchesTiles(flow.tiles, building),
+    hasUtilityToEdge: (building) => touchesTiles(flow.edgeTiles, building),
+  }
+}
+
+// Equivalente a `getBuildingUtilityComponent(...) !== null`: a componente só
+// é nula quando nenhum vizinho do prédio pertence ao fluxo ativo (os tiles do
+// fluxo já são tiles de rede); havendo vizinho, a inundação sempre o contém.
+// Evita a inundação extra da componente. Equivalência coberta por
+// tests/unit/utility-equivalence.test.ts.
 export function hasBuildingUtility(buildings: Building[], building: Building, type: UtilityType) {
-  return getBuildingUtilityComponent(buildings, building, type) !== null
+  return touchesTiles(getUtilityFlow(buildings, type).tiles, building)
 }
 
 export function hasBuildingUtilityToEdge(buildings: Building[], building: Building, type: UtilityType) {
-  const edgeTiles = getUtilityFlow(buildings, type).edgeTiles
-  return DIRECTIONS.some(([dx, dz]) => edgeTiles.has(key(building.x + dx, building.z + dz)))
+  return touchesTiles(getUtilityFlow(buildings, type).edgeTiles, building)
 }
 
 export function isUtilityConnected(buildings: Building[], x: number, z: number, type: UtilityType) {

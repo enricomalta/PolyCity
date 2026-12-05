@@ -1,22 +1,28 @@
 "use client"
 
+import {
+  type CityStateSummary,
+  describeCityStateChange,
+  PerformanceTracker,
+  type RendererSample,
+  type TrackerSnapshot,
+} from "./tracker"
+
+// Fachada do monitor de desempenho usada pelo DevTools (F3) e pela cena.
+// Sprint 00.2: o cálculo vive em ./tracker.ts (testável); aqui ficam só as
+// fontes do navegador (Long Task API, memória, recursos, visibilidade).
+//
+// Custo: cada quadro faz O(1) (grava instante/intervalo num buffer). O
+// snapshot (percentis, histórico) só é calculado a cada 250 ms e só
+// enquanto o painel está aberto (há assinantes). Nenhum render extra da cena.
+
 export interface PerformanceSnapshot {
-  fps: number
-  frameTime: number
-  maxFrameTime: number
-
-  drawCalls: number
-  triangles: number
-  points: number
-  lines: number
-
-  geometries: number
-  textures: number
-  programs: number
+  tracker: TrackerSnapshot | null
 
   jsHeapUsed: number | null
   jsHeapTotal: number | null
   jsHeapLimit: number | null
+  jsHeapPeak: number | null
 
   resources: {
     total: number
@@ -29,9 +35,6 @@ export interface PerformanceSnapshot {
     fetchTime: number
   }
 
-  longTasks: number
-  lastLongTask: number
-
   navigationTime: number
 
   timestamp: number
@@ -39,75 +42,50 @@ export interface PerformanceSnapshot {
 
 type Listener = () => void
 
+export const PUBLISH_INTERVAL_MS = 250
+
 const EMPTY_SNAPSHOT: PerformanceSnapshot = {
-  fps: 0,
-  frameTime: 0,
-  maxFrameTime: 0,
-
-  drawCalls: 0,
-  triangles: 0,
-  points: 0,
-  lines: 0,
-
-  geometries: 0,
-  textures: 0,
-  programs: 0,
-
+  tracker: null,
   jsHeapUsed: null,
   jsHeapTotal: null,
   jsHeapLimit: null,
-
+  jsHeapPeak: null,
   resources: {
     total: 0,
     scripts: 0,
     images: 0,
     fetches: 0,
-
     scriptTime: 0,
     imageTime: 0,
     fetchTime: 0,
   },
-
-  longTasks: 0,
-  lastLongTask: 0,
-
   navigationTime: 0,
-
   timestamp: 0,
 }
 
 let snapshot: PerformanceSnapshot = EMPTY_SNAPSHOT
-
 const listeners = new Set<Listener>()
 
+let tracker: PerformanceTracker | null = null
 let started = false
-
-let frameCount = 0
-let frameMax = 0
-let sampleStartedAt = 0
-
-let longTaskCount = 0
-let lastLongTask = 0
-
-let resourceBaseline = 0
-
 let publishTimer: number | null = null
+let resourceBaseline = 0
+let heapPeak: number | null = null
+let lastStateSummary: CityStateSummary | null = null
+
+function getTracker() {
+  tracker ??= new PerformanceTracker({
+    now: () => performance.now(),
+    isHidden: () => typeof document !== "undefined" && document.visibilityState === "hidden",
+  })
+  return tracker
+}
 
 function notify() {
-  for (const listener of listeners) {
-    listener()
-  }
+  for (const listener of listeners) listener()
 }
 
 function getMemoryStats() {
-  if (typeof performance === "undefined") {
-    return {
-      jsHeapUsed: null,
-      jsHeapTotal: null,
-      jsHeapLimit: null,
-    }
-  }
-
   const memory = (
     performance as Performance & {
       memory?: {
@@ -119,11 +97,7 @@ function getMemoryStats() {
   ).memory
 
   if (!memory) {
-    return {
-      jsHeapUsed: null,
-      jsHeapTotal: null,
-      jsHeapLimit: null,
-    }
+    return { jsHeapUsed: null, jsHeapTotal: null, jsHeapLimit: null }
   }
 
   return {
@@ -134,333 +108,103 @@ function getMemoryStats() {
 }
 
 function getResourceStats() {
-  if (typeof performance === "undefined") {
-    return {
-      total: 0,
-      scripts: 0,
-      images: 0,
-      fetches: 0,
-
-      scriptTime: 0,
-      imageTime: 0,
-      fetchTime: 0,
-    }
-  }
-
-  const entries =
-    performance.getEntriesByType(
-      "resource",
-    ) as PerformanceResourceTiming[]
-
-  let total = 0
-
-  let scripts = 0
-  let images = 0
-  let fetches = 0
-
-  let scriptTime = 0
-  let imageTime = 0
-  let fetchTime = 0
+  const entries = performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+  const stats = { ...EMPTY_SNAPSHOT.resources }
 
   for (const entry of entries) {
-    if (
-      entry.startTime <
-      resourceBaseline
-    ) {
-      continue
-    }
-
-    total++
-
-    const type =
-      entry.initiatorType.toLowerCase()
-
+    if (entry.startTime < resourceBaseline) continue
+    stats.total++
+    const type = entry.initiatorType.toLowerCase()
     if (type === "script") {
-      scripts++
-      scriptTime += entry.duration
-      continue
-    }
-
-    if (
-      type === "img" ||
-      type === "image"
-    ) {
-      images++
-      imageTime += entry.duration
-      continue
-    }
-
-    if (
-      type === "fetch" ||
-      type === "xmlhttprequest"
-    ) {
-      fetches++
-      fetchTime += entry.duration
+      stats.scripts++
+      stats.scriptTime += entry.duration
+    } else if (type === "img" || type === "image") {
+      stats.images++
+      stats.imageTime += entry.duration
+    } else if (type === "fetch" || type === "xmlhttprequest") {
+      stats.fetches++
+      stats.fetchTime += entry.duration
     }
   }
 
-  return {
-    total,
-    scripts,
-    images,
-    fetches,
-
-    scriptTime,
-    imageTime,
-    fetchTime,
-  }
+  return stats
 }
 
 function getNavigationTime() {
-  if (
-    typeof performance ===
-    "undefined"
-  ) {
-    return 0
-  }
-
-  const navigation =
-    performance.getEntriesByType(
-      "navigation",
-    )[0] as
-      | PerformanceNavigationTiming
-      | undefined
-
-  if (!navigation) {
-    return 0
-  }
-
-  return navigation.duration
+  const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
+  return navigation?.duration ?? 0
 }
 
-function publish(
-  rendererInfo?: {
-    render?: {
-      calls: number
-      triangles: number
-      points: number
-      lines: number
-    }
-
-    memory?: {
-      geometries: number
-      textures: number
-    }
-
-    programs?: readonly unknown[] | null
-  },
-) {
-  const now = performance.now()
-
-  const elapsed =
-    now - sampleStartedAt
-
-  const fps =
-    elapsed > 0
-      ? (frameCount / elapsed) *
-        1000
-      : 0
-
-  const frameTime =
-    frameCount > 0
-      ? elapsed / frameCount
-      : 0
-
-  const memory =
-    getMemoryStats()
-
-  const resources =
-    getResourceStats()
-
+function publish() {
+  const memory = getMemoryStats()
+  if (memory.jsHeapUsed !== null) heapPeak = Math.max(heapPeak ?? 0, memory.jsHeapUsed)
   snapshot = {
-    fps,
-    frameTime,
-    maxFrameTime: frameMax,
-
-    drawCalls:
-      rendererInfo?.render
-        ?.calls ?? 0,
-
-    triangles:
-      rendererInfo?.render
-        ?.triangles ?? 0,
-
-    points:
-      rendererInfo?.render
-        ?.points ?? 0,
-
-    lines:
-      rendererInfo?.render
-        ?.lines ?? 0,
-
-    geometries:
-      rendererInfo?.memory
-        ?.geometries ?? 0,
-
-    textures:
-      rendererInfo?.memory
-        ?.textures ?? 0,
-
-    programs:
-      rendererInfo?.programs
-        ?.length ?? 0,
-
+    tracker: getTracker().snapshot(),
     ...memory,
-
-    resources,
-
-    longTasks:
-      longTaskCount,
-
-    lastLongTask,
-
-    navigationTime:
-      getNavigationTime(),
-
-    timestamp: now,
+    jsHeapPeak: heapPeak,
+    resources: getResourceStats(),
+    navigationTime: getNavigationTime(),
+    timestamp: performance.now(),
   }
-
-  frameCount = 0
-  frameMax = 0
-  sampleStartedAt = now
-
   notify()
 }
 
 function startLongTaskObserver() {
-  if (
-    typeof PerformanceObserver ===
-    "undefined"
-  ) {
-    return
-  }
-
+  if (typeof PerformanceObserver === "undefined") return
   try {
-    const supported =
-      PerformanceObserver.supportedEntryTypes
-
-    if (
-      !supported.includes(
-        "longtask",
-      )
-    ) {
-      return
-    }
-
-    const observer =
-      new PerformanceObserver(
-        (list) => {
-          for (const entry of list.getEntries()) {
-            longTaskCount++
-
-            lastLongTask =
-              entry.duration
-          }
-        },
-      )
-
-    observer.observe({
-      entryTypes: ["longtask"],
+    if (!PerformanceObserver.supportedEntryTypes.includes("longtask")) return
+    const observer = new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        getTracker().recordLongTask(entry.startTime, entry.duration)
+      }
     })
+    observer.observe({ type: "longtask", buffered: true })
   } catch {
-    // Long Task API is not available
-    // in every browser.
+    // Long Task API não existe em todos os navegadores (ex.: Safari).
   }
 }
 
 export function startPerformanceMonitor() {
-  if (started) {
-    return
-  }
-
-  if (
-    typeof window ===
-    "undefined"
-  ) {
-    return
-  }
-
+  if (started || typeof window === "undefined") return
   started = true
-
-  resourceBaseline =
-    performance.now()
-
-  sampleStartedAt =
-    performance.now()
-
+  resourceBaseline = performance.now()
+  getTracker()
   startLongTaskObserver()
-
-  publishTimer = window.setInterval(
-    () => {
-      publish()
-    },
-    250,
-  )
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") getTracker().markHidden()
+  })
 }
 
-export function stopPerformanceMonitor() {
-  if (
-    publishTimer !== null
-  ) {
-    window.clearInterval(
-      publishTimer,
-    )
-
-    publishTimer = null
-  }
-
-  started = false
+function ensurePublishing() {
+  if (publishTimer !== null || typeof window === "undefined") return
+  publishTimer = window.setInterval(publish, PUBLISH_INTERVAL_MS)
+  publish()
 }
 
-export function recordFrame(
-  deltaSeconds: number,
-  rendererInfo: {
-    render: {
-      calls: number
-      triangles: number
-      points: number
-      lines: number
-    }
-
-    memory: {
-      geometries: number
-      textures: number
-    }
-
-    programs?: readonly unknown[] | null
-  },
-) {
-  if (!started) {
-    startPerformanceMonitor()
-  }
-
-  const deltaMs =
-    deltaSeconds * 1000
-
-  frameCount++
-
-  if (deltaMs > frameMax) {
-    frameMax = deltaMs
-  }
-
-  const now =
-    performance.now()
-
-  if (
-    now - sampleStartedAt >=
-    250
-  ) {
-    publish(rendererInfo)
-  }
+function stopPublishing() {
+  if (publishTimer === null) return
+  window.clearInterval(publishTimer)
+  publishTimer = null
 }
 
-export function subscribePerformance(
-  listener: Listener,
-) {
+// Chamado pela cena uma vez por quadro com os totais do quadro anterior.
+export function recordFrame(renderer: RendererSample | null) {
+  if (!started) startPerformanceMonitor()
+  getTracker().recordFrame(renderer)
+}
+
+// Chamado pela cena a cada novo estado da cidade (resposta da API).
+export function recordCityStateUpdate(summary: CityStateSummary) {
+  getTracker().recordStateUpdate(describeCityStateChange(lastStateSummary, summary))
+  lastStateSummary = summary
+}
+
+export function subscribePerformance(listener: Listener) {
   listeners.add(listener)
-
+  ensurePublishing()
   return () => {
     listeners.delete(listener)
+    if (listeners.size === 0) stopPublishing()
   }
 }
 
@@ -473,66 +217,27 @@ export function getServerPerformanceSnapshot() {
 }
 
 export function resetPerformanceStats() {
-  if (
-    typeof performance ===
-    "undefined"
-  ) {
-    return
-  }
-
-  frameCount = 0
-  frameMax = 0
-
-  longTaskCount = 0
-  lastLongTask = 0
-
-  resourceBaseline =
-    performance.now()
-
-  sampleStartedAt =
-    performance.now()
-
-  snapshot = {
-    ...EMPTY_SNAPSHOT,
-    timestamp:
-      performance.now(),
-  }
-
-  notify()
+  if (typeof performance === "undefined") return
+  getTracker().reset()
+  resourceBaseline = performance.now()
+  heapPeak = null
+  publish()
 }
 
-export function formatBytes(
-  bytes: number | null,
-) {
-  if (
-    bytes === null ||
-    !Number.isFinite(bytes)
-  ) {
-    return "—"
-  }
-
-  if (bytes < 1024) {
-    return `${bytes} B`
-  }
-
-  if (bytes < 1024 * 1024) {
-    return `${(
-      bytes / 1024
-    ).toFixed(1)} KB`
-  }
-
-  return `${(
-    bytes /
-    (1024 * 1024)
-  ).toFixed(1)} MB`
+export function formatBytes(bytes: number | null) {
+  if (bytes === null || !Number.isFinite(bytes)) return "—"
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function formatMs(
-  value: number,
-) {
-  if (!Number.isFinite(value)) {
-    return "0.0 ms"
-  }
-
+// `null` = sem amostras (exibido como "—", nunca como 0).
+export function formatMs(value: number | null) {
+  if (value === null || !Number.isFinite(value)) return "—"
   return `${value.toFixed(1)} ms`
+}
+
+export function formatCount(value: number | null, digits = 0) {
+  if (value === null || !Number.isFinite(value)) return "—"
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: digits, minimumFractionDigits: digits })
 }

@@ -2,6 +2,31 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Sprint 00.2: otimização de desempenho
+
+Sem alteração de gameplay, regras, dados, dependências ou versão (continua 0.6.0.2). Detalhes e medições em `docs/sprints/SPRINT_00.2.md`.
+
+### Corrigido
+- **Congelamentos ao anoitecer, ao amanhecer e ao ocupar casas à noite (P1).** Cada casa ocupada criava uma `PointLight`, e cada mudança no número de luzes recompilava os shaders de todos os materiais. Agora há um pool fixo de 8 luzes reposicionadas perto da câmera, e todas as casas ocupadas acendem as janelas à noite. Nas medições: relinks 51–87 → 0 e pausas >250 ms 31–41 → 0–1.
+- **Painel F3:** FPS, frame time e frame máximo não zeram mais juntos a cada 250 ms. "Sem amostras", "aguardando" e "aba oculta" agora aparecem como estados explícitos ("—"), e os congelamentos ficam registrados até o reset. Draw calls e triângulos mostram o total do quadro (antes, só a última chamada de render).
+
+### Melhorado
+- **P6:** `deriveState` calcula a conectividade de energia e água/esgoto uma vez por chamada (L: 832 → 1,4 ms; ação OCCUPY L: 942 → 17 ms).
+- **P5:** o cache da malha viária e das rotas é invalidado por assinatura das ruas. Rotas com a malha inalterada (L): 191 → 0,85 ms.
+- **P4:** props primitivas e `memo` em `BuildingMesh`, `Road` e `Bridge`. Uma resposta só econômica não re-renderiza nenhuma construção.
+
+### Adicionado
+- Painel F3:
+  - FPS mínimo/médio/máximo, frame p95/p99/máximo em 60 s e engasgos;
+  - congelamentos com causa provável (long task, shaders, atualização de estado);
+  - histórico de long tasks, pico de heap, total de shaders compilados.
+- Testes PERF-01..32: equivalência com os algoritmos antigos, contagem de renders, estado de luzes do three.js e rastreador do painel.
+- `docs/sprints/SPRINT_00.2.md`, que inclui:
+  - medições antes/depois por otimização;
+  - o risco do limite de 1 MiB do Firestore;
+  - o Node mínimo;
+  - a proposta separada de atualização de segurança do `next`.
+
 ## [Não lançado] — Investigação de desempenho da baseline
 
 Só diagnóstico. Sem alteração de código do jogo, gameplay ou versão (continua 0.6.0.2).

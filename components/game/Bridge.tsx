@@ -1,16 +1,22 @@
 "use client"
 
-import { useMemo } from "react"
-import { TILE_SIZE } from "@/lib/game/constants"
+import { memo, useMemo } from "react"
+import { TILE_SIZE, tileToWorld } from "@/lib/game/constants"
 import { createRoadShape, RoadCurbs } from "./Road"
-import { getRoadConnectionMask, getRoadShape, ROAD_E, ROAD_N, ROAD_S, ROAD_W } from "@/lib/game/roadAutoTile"
-import type { Building } from "@/types/city"
+import { getRoadShape, ROAD_E, ROAD_N, ROAD_S, ROAD_W } from "@/lib/game/roadAutoTile"
 
+// Sprint 00.2 / P4: a ponte recebe máscaras pré-calculadas (números) em vez
+// da lista inteira de construções. Antes, cada ponte refazia um Set de ruas e
+// 8 buscas lineares em `buildings` a cada resposta da API.
+//   mask          — conexões com ruas/pontes abertas (getRoadConnectionMask)
+//   bridgeMask    — vizinhos N/E/S/W que são BRIDGE (abertas ou fechadas)
+//   roadMask      — vizinhos N/E/S/W que são ROAD (abertas ou fechadas)
 interface BridgeProps {
-  position: [number, number, number]
   x: number
   z: number
-  buildings: Building[]
+  mask: number
+  bridgeMask: number
+  roadMask: number
 }
 
 const BRIDGE_HEIGHT = 0.32
@@ -18,41 +24,19 @@ const ROAD_HEIGHT = 0.06
 const BRIDGE_THICKNESS = 0.05
 const RAMP_ANGLE = Math.atan2(BRIDGE_HEIGHT - ROAD_HEIGHT, TILE_SIZE)
 
-function tileKey(x: number, z: number) {
-  return `${x}:${z}`
-}
+export const Bridge = memo(function Bridge({ x, z, mask, bridgeMask, roadMask }: BridgeProps) {
+  const position: [number, number, number] = [tileToWorld(x), 0, tileToWorld(z)]
+  const neighbors = {
+    n: (bridgeMask & ROAD_N) !== 0,
+    e: (bridgeMask & ROAD_E) !== 0,
+    s: (bridgeMask & ROAD_S) !== 0,
+    w: (bridgeMask & ROAD_W) !== 0,
+    roadN: (roadMask & ROAD_N) !== 0,
+    roadE: (roadMask & ROAD_E) !== 0,
+    roadS: (roadMask & ROAD_S) !== 0,
+    roadW: (roadMask & ROAD_W) !== 0,
+  }
 
-function isBridgeAt(buildings: Building[], x: number, z: number) {
-  return buildings.some((building) => building.type === "BRIDGE" && building.x === x && building.z === z)
-}
-
-function isRoadAt(buildings: Building[], x: number, z: number) {
-  return buildings.some((building) => building.type === "ROAD" && building.x === x && building.z === z)
-}
-
-export function Bridge({ position, x, z, buildings }: BridgeProps) {
-  const roads = useMemo(() => {
-    const set = new Set<string>()
-    for (const building of buildings) {
-      if ((building.type === "ROAD" || building.type === "BRIDGE") && !building.closed && building.roadCondition !== "CLOSED") {
-        set.add(tileKey(building.x, building.z))
-      }
-    }
-    return set
-  }, [buildings])
-
-  const neighbors = useMemo(() => ({
-    n: isBridgeAt(buildings, x, z - 1),
-    e: isBridgeAt(buildings, x + 1, z),
-    s: isBridgeAt(buildings, x, z + 1),
-    w: isBridgeAt(buildings, x - 1, z),
-    roadN: isRoadAt(buildings, x, z - 1),
-    roadE: isRoadAt(buildings, x + 1, z),
-    roadS: isRoadAt(buildings, x, z + 1),
-    roadW: isRoadAt(buildings, x - 1, z),
-  }), [buildings, x, z])
-
-  const mask = getRoadConnectionMask(x, z, roads)
   const vertical = mask === (ROAD_N | ROAD_S) || mask === ROAD_N || mask === ROAD_S
   const horizontal = mask === (ROAD_E | ROAD_W) || mask === ROAD_E || mask === ROAD_W
   const bridgeNeighborCount = Number(neighbors.n) + Number(neighbors.e) + Number(neighbors.s) + Number(neighbors.w)
@@ -86,4 +70,4 @@ export function Bridge({ position, x, z, buildings }: BridgeProps) {
       </group>
     </group>
   )
-}
+})

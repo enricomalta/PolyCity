@@ -50,9 +50,11 @@ import { GroundTiles } from "./GroundTiles"
 import { SelectionIndicator } from "./SelectionIndicator"
 import { CameraController } from "./CameraController"
 import { PerformanceMonitor } from "./PerformanceMonitor"
+import { recordCityStateUpdate } from "@/lib/game/performance/performance"
 import { TrafficSystem } from "./TrafficSystem"
+import { HouseLightPool } from "./HouseLightPool"
 
-import { createRoadSet } from "@/lib/game/roadAutoTile"
+import { bridgeMasksAt, createRoadRenderIndex, roadMaskAt } from "@/lib/game/roadRender"
 
 import type {
   Building,
@@ -389,6 +391,21 @@ export function CityScene() {
   }, [])
 
   const buildings = useMemo(() => state?.buildings ?? [], [state?.buildings])
+
+  // DevTools (F3): registra cada novo estado da cidade para correlacionar
+  // congelamentos com respostas da API (Sprint 00.2).
+  useEffect(() => {
+    if (!state) return
+    let occupied = 0
+    for (const building of state.buildings) if (building.occupied) occupied += 1
+    recordCityStateUpdate({
+      buildings: state.buildings.length,
+      occupied,
+      citizens: state.citizens?.length ?? 0,
+      timeStage: state.timeStage ?? "DAY",
+      money: state.money,
+    })
+  }, [state])
   const visualStage = state?.timeStage === "NIGHT" ? "NIGHT" : "DAY"
   const isNight = visualStage === "NIGHT"
 
@@ -414,8 +431,8 @@ export function CityScene() {
       null,
     )
 
-  const roadSet = useMemo(
-    () => createRoadSet(buildings),
+  const roadIndex = useMemo(
+    () => createRoadRenderIndex(buildings),
     [buildings],
   )
   // ---------------------------------------------------------------------------
@@ -748,37 +765,31 @@ export function CityScene() {
         {/* Placed buildings */}
 
         {buildings.filter((b) => b.type !== "ELECTRIC_GRID" && b.type !== "SEWER_NETWORK").map((b) => {
-          const position: [
-            number,
-            number,
-            number,
-          ] = [
-            tileToWorld(b.x),
-            0,
-            tileToWorld(b.z),
-          ]
-
+          // Sprint 00.2 / P4: só props primitivas — os componentes são `memo`
+          // e não re-renderizam quando a resposta da API muda apenas a
+          // economia ou outras construções.
           if (b.type === "ROAD") {
             return (
               <Road
                 key={b.id}
-                position={position}
                 x={b.x}
                 z={b.z}
-                roads={roadSet}
+                mask={roadMaskAt(roadIndex, b.x, b.z)}
               />
             )
           }
 
           if (b.type === "BRIDGE") {
-            return <Bridge key={b.id} position={position} x={b.x} z={b.z} buildings={buildings} />
+            const masks = bridgeMasksAt(roadIndex, b.x, b.z)
+            return <Bridge key={b.id} x={b.x} z={b.z} mask={masks.mask} bridgeMask={masks.bridgeMask} roadMask={masks.roadMask} />
           }
 
           return (
             <BuildingMesh
               key={b.id}
               type={b.type}
-              position={position}
+              x={b.x}
+              z={b.z}
               rotation={
                 b.rotation
               }
@@ -788,6 +799,8 @@ export function CityScene() {
             />
           )
         })}
+
+        <HouseLightPool buildings={buildings} isNight={visualNight} />
 
         <TrafficSystem
           buildings={buildings}
