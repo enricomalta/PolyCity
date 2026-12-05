@@ -50,6 +50,7 @@ import { GroundTiles } from "./GroundTiles"
 import { SelectionIndicator } from "./SelectionIndicator"
 import { CameraController } from "./CameraController"
 import { PerformanceMonitor } from "./PerformanceMonitor"
+import { recordCityStateUpdate } from "@/lib/game/performance/performance"
 import { TrafficSystem } from "./TrafficSystem"
 import { HouseLightPool } from "./HouseLightPool"
 
@@ -390,6 +391,21 @@ export function CityScene() {
   }, [])
 
   const buildings = useMemo(() => state?.buildings ?? [], [state?.buildings])
+
+  // DevTools (F3): registra cada novo estado da cidade para correlacionar
+  // congelamentos com respostas da API (Sprint 00.2).
+  useEffect(() => {
+    if (!state) return
+    let occupied = 0
+    for (const building of state.buildings) if (building.occupied) occupied += 1
+    recordCityStateUpdate({
+      buildings: state.buildings.length,
+      occupied,
+      citizens: state.citizens?.length ?? 0,
+      timeStage: state.timeStage ?? "DAY",
+      money: state.money,
+    })
+  }, [state])
   const visualStage = state?.timeStage === "NIGHT" ? "NIGHT" : "DAY"
   const isNight = visualStage === "NIGHT"
 
