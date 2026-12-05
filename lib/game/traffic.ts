@@ -71,12 +71,100 @@ function openNeighbor(
   return null
 }
 
+function isMapEdge(x: number, z: number) {
+  return x === 0 || x === GRID_SIZE - 1 || z === 0 || z === GRID_SIZE - 1
+}
+
+// ---------------------------------------------------------------------------
+// Cache da rede viária (Sprint 00.2 / P5).
+//
+// Tudo o que é derivado da malha — conjunto de ruas abertas, pontos de
+// entrada, tiles alcançáveis e os menores caminhos já calculados — depende
+// SOMENTE de:
+//   1. o conjunto de tiles de rua abertos (createRoadSet: ROAD/BRIDGE não
+//      fechadas), e
+//   2. a lista, em ordem, das ROADs que tocam a borda (inclusive fechadas),
+//      que é de onde findSpawnPoints parte.
+// A assinatura abaixo codifica exatamente esses dois itens. Construir,
+// demolir, fechar ou reabrir uma via muda a assinatura e descarta o cache
+// inteiro, então nenhuma rota obsoleta sobrevive. Ocupação, cidadãos e
+// prédios não viários não fazem parte da malha: mudam sem invalidar as rotas,
+// e os destinos continuam sendo resolvidos a cada chamada.
+// ---------------------------------------------------------------------------
+
+interface RoadNetwork {
+  signature: string
+  roads: Set<string>
+  spawns: SpawnPoint[] | null
+  reachable: Set<string> | null
+  paths: Map<string, Coord[] | null>
+}
+
+// Limite de caminhos memorizados por malha (memória limitada mesmo em
+// cidades grandes com muitos pares origem/destino).
+const MAX_CACHED_PATHS = 4096
+
+let cachedNetwork: RoadNetwork | null = null
+
+function roadNetworkSignature(buildings: Building[], roads: Set<string>) {
+  const edgeRoads: string[] = []
+  for (const b of buildings) {
+    if (b.type === "ROAD" && isMapEdge(b.x, b.z)) edgeRoads.push(tileKey(b.x, b.z))
+  }
+  return `${[...roads].sort().join(",")}|${edgeRoads.join(",")}`
+}
+
+function getRoadNetwork(buildings: Building[]): RoadNetwork {
+  const roads = createRoadSet(buildings)
+  const signature = roadNetworkSignature(buildings, roads)
+  if (cachedNetwork?.signature === signature) return cachedNetwork
+  cachedNetwork = { signature, roads, spawns: null, reachable: null, paths: new Map() }
+  return cachedNetwork
+}
+
+function networkSpawns(network: RoadNetwork, buildings: Building[]) {
+  network.spawns ??= computeSpawnPoints(buildings, network.roads)
+  return network.spawns
+}
+
+function networkReachable(network: RoadNetwork, buildings: Building[]) {
+  network.reachable ??= computeReachable(network.roads, networkSpawns(network, buildings))
+  return network.reachable
+}
+
+function copyPath(path: Coord[] | null): Coord[] | null {
+  return path ? path.map(({ x, z }) => ({ x, z })) : null
+}
+
+function networkPath(network: RoadNetwork, fromX: number, fromZ: number, toX: number, toZ: number): Coord[] | null {
+  const cacheKey = `${fromX}:${fromZ}>${toX}:${toZ}`
+  let path = network.paths.get(cacheKey)
+  if (path === undefined) {
+    path = computeRoadPath(network.roads, fromX, fromZ, toX, toZ)
+    if (network.paths.size >= MAX_CACHED_PATHS) network.paths.clear()
+    network.paths.set(cacheKey, path)
+  }
+  // Cópia: quem chama pode guardar/alterar o caminho sem contaminar o cache.
+  return copyPath(path)
+}
+
+// Apenas para testes: força o recálculo completo da malha.
+export function clearRoadNetworkCache() {
+  cachedNetwork = null
+}
+
 // Toda rodovia (shape END, edgeExit) que toca a borda do mapa — é por ali
 // que os NPCs vão "entrar dirigindo" na cidade.
 export function findSpawnPoints(
   buildings: Building[],
 ): SpawnPoint[] {
-  const roads = createRoadSet(buildings)
+  return networkSpawns(getRoadNetwork(buildings), buildings).map((point) => ({ ...point }))
+}
+
+function computeSpawnPoints(
+  buildings: Building[],
+  roads: Set<string>,
+): SpawnPoint[] {
   const points: SpawnPoint[] = []
 
   for (const b of buildings) {
@@ -92,13 +180,7 @@ export function findSpawnPoints(
       continue
     }
 
-    const isMapEdge =
-      b.x === 0 ||
-      b.x === GRID_SIZE - 1 ||
-      b.z === 0 ||
-      b.z === GRID_SIZE - 1
-
-    if (!isMapEdge) {
+    if (!isMapEdge(b.x, b.z)) {
       continue
     }
 
@@ -126,9 +208,13 @@ export function findSpawnPoints(
 export function reachableRoadTiles(
   buildings: Building[],
 ): Set<string> {
-  const roads = createRoadSet(buildings)
-  const spawns = findSpawnPoints(buildings)
+  return new Set(networkReachable(getRoadNetwork(buildings), buildings))
+}
 
+function computeReachable(
+  roads: Set<string>,
+  spawns: SpawnPoint[],
+): Set<string> {
   const visited = new Set<string>()
   const queue: Coord[] = []
 
@@ -165,7 +251,7 @@ export function reachableRoadTiles(
 export function findVacantConnectedHouses(
   buildings: Building[],
 ): VacantHouse[] {
-  const reachable = reachableRoadTiles(buildings)
+  const reachable = networkReachable(getRoadNetwork(buildings), buildings)
   const result: VacantHouse[] = []
 
   for (const b of buildings) {
@@ -216,7 +302,16 @@ export function findRoadPath(
   toZ: number,
   buildings: Building[],
 ): Coord[] | null {
-  const roads = createRoadSet(buildings)
+  return networkPath(getRoadNetwork(buildings), fromX, fromZ, toX, toZ)
+}
+
+function computeRoadPath(
+  roads: Set<string>,
+  fromX: number,
+  fromZ: number,
+  toX: number,
+  toZ: number,
+): Coord[] | null {
   const startKey = tileKey(fromX, fromZ)
   const goalKey = tileKey(toX, toZ)
 
@@ -298,12 +393,35 @@ export interface WorkTripRoute {
   path: Coord[]
 }
 
+// Índices montados uma vez por chamada (antes: `buildings.find` e
+// `buildings.some` por cidadão, O(cidadãos × construções)).
+interface TripIndex {
+  network: RoadNetwork
+  reachable: Set<string>
+  // Primeira construção com cada id — mesmo resultado de `buildings.find`.
+  byId: Map<string, Building>
+  // Tiles com ROAD/BRIDGE, inclusive fechadas — mesmo critério do antigo
+  // `buildings.some(isRoadLike)` usado para escolher a rua do trabalho.
+  roadLike: Set<string>
+}
+
+function createTripIndex(buildings: Building[]): TripIndex {
+  const network = getRoadNetwork(buildings)
+  const byId = new Map<string, Building>()
+  const roadLike = new Set<string>()
+  for (const b of buildings) {
+    if (!byId.has(b.id)) byId.set(b.id, b)
+    if (isRoadLike(b)) roadLike.add(tileKey(b.x, b.z))
+  }
+  return { network, reachable: networkReachable(network, buildings), byId, roadLike }
+}
+
 export function findWorkTripRoutes(
   buildings: Building[],
   citizens: Citizen[],
 ): WorkTripRoute[] {
-  const reachable =
-    reachableRoadTiles(buildings)
+  const index = createTripIndex(buildings)
+  const reachable = index.reachable
 
   const result: WorkTripRoute[] = []
 
@@ -321,18 +439,10 @@ export function findWorkTripRoutes(
     }
 
     const home =
-      buildings.find(
-        (b) =>
-          b.id ===
-          citizen.homeBuildingId,
-      )
+      index.byId.get(citizen.homeBuildingId)
 
     const workplace =
-      buildings.find(
-        (b) =>
-          b.id ===
-          citizen.workplaceBuildingId,
-      )
+      index.byId.get(citizen.workplaceBuildingId)
 
     if (!home || !workplace) {
       continue
@@ -387,14 +497,7 @@ export function findWorkTripRoutes(
       workplace.x,
       workplace.z,
     )) {
-      if (
-        buildings.some(
-          (b) =>
-            isRoadLike(b) &&
-            b.x === n.x &&
-            b.z === n.z,
-        )
-      ) {
+      if (index.roadLike.has(tileKey(n.x, n.z))) {
         workplaceRoad = n
         break
       }
@@ -405,12 +508,12 @@ export function findWorkTripRoutes(
     }
 
     const path =
-      findRoadPath(
+      networkPath(
+        index.network,
         homeRoad.x,
         homeRoad.z,
         workplaceRoad.x,
         workplaceRoad.z,
-        buildings,
       )
 
     if (!path) {
@@ -438,8 +541,8 @@ export function findReturnTripRoutes(
   buildings: Building[],
   citizens: Citizen[],
 ): WorkTripRoute[] {
-  const reachable =
-    reachableRoadTiles(buildings)
+  const index = createTripIndex(buildings)
+  const reachable = index.reachable
 
   const result: WorkTripRoute[] = []
 
@@ -452,16 +555,10 @@ export function findReturnTripRoutes(
     }
 
     const home =
-      buildings.find(
-        (b) =>
-          b.id === citizen.homeBuildingId,
-      )
+      index.byId.get(citizen.homeBuildingId)
 
     const workplace =
-      buildings.find(
-        (b) =>
-          b.id === citizen.workplaceBuildingId,
-      )
+      index.byId.get(citizen.workplaceBuildingId)
 
     if (!home || !workplace) {
       continue
@@ -479,14 +576,7 @@ export function findReturnTripRoutes(
       workplace.x,
       workplace.z,
     )) {
-      if (
-        buildings.some(
-          (b) =>
-            isRoadLike(b) &&
-            b.x === n.x &&
-            b.z === n.z,
-        )
-      ) {
+      if (index.roadLike.has(tileKey(n.x, n.z))) {
         workplaceRoad = n
         break
       }
@@ -519,12 +609,12 @@ export function findReturnTripRoutes(
     }
 
     const path =
-      findRoadPath(
+      networkPath(
+        index.network,
         workplaceRoad.x,
         workplaceRoad.z,
         homeRoad.x,
         homeRoad.z,
-        buildings,
       )
 
     if (!path) {
