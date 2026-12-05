@@ -188,3 +188,23 @@
   projeto `emulator` do Vitest. Nenhuma asserção alterada. O merge em `newArena`
   só foi feito depois de o CI ficar verde de novo.
 - **Sprint 01:** não iniciada; aguarda aprovação do proprietário.
+
+## Investigação de desempenho da baseline (antes da Sprint 01)
+
+- **Pedido:** o FPS cai momentaneamente a zero durante a validação manual da `newArena`.
+- **Resultado:** diagnóstico concluído, sem correção implementada. Ver `docs/DIAGNOSTICO_DESEMPENHO.md`.
+  - **Não é regressão:** a baseline `986e8cb` e a `newArena` `4724982` medem igual.
+  - **Causa do congelamento:** `<pointLight>` por residência ocupada à noite. A troca do número de luzes recompila os shaders e reavalia o programa de todos os materiais. Medido: 35–38 s com zero quadros em 100 s após as 18:00 (cidade M, GPU por software).
+  - **Fatores agravantes:**
+    - draw calls por malha sem instancing;
+    - `ContactShadows` renderizando a cena a cada quadro;
+    - estado completo a cada ação, com `memo` anulado e rotas recalculadas;
+    - `deriveState` O(B × rede) no servidor.
+- **Correções propostas** (P1–P7) aguardam autorização do proprietário.
+- **Auditoria de dependências:**
+  - `next` 16.3.0 tem avisos críticos; atualização na mesma major (≥ 16.4.5) recomendada, sujeita a autorização.
+  - Demais avisos majoritariamente fora do runtime.
+  - Node mínimo: 22.22.2 ou 24.15.0.
+- **Sprint 06:** defeito das rampas de ponte registrado, sem correção.
+- **Ferramentas:** `tests/perf/`, fora do `pnpm test` e do CI.
+

@@ -2,6 +2,20 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Investigação de desempenho da baseline
+
+Só diagnóstico. Sem alteração de código do jogo, gameplay ou versão (continua 0.6.0.2).
+
+### Adicionado
+- `docs/DIAGNOSTICO_DESEMPENHO.md`: medição da baseline `986e8cb` contra a `newArena` `4724982` em builds de produção. Não é regressão. Causas medidas:
+  - congelamento por luzes pontuais dinâmicas que recompilam shaders;
+  - ~7.100–15.000 draw calls por quadro;
+  - estado inteiro substituído e rotas recalculadas a cada ação;
+  - `deriveState` O(construções × rede) no servidor.
+  Inclui a auditoria de dependências e o Node mínimo (22.22.2 / 24.15.0).
+- `tests/perf/`: ferramentas de diagnóstico (cenários S/M/L, API real sobre `fakeDb`, medidor em Chromium, microbenchmarks). Ficam fora de `pnpm test` e do CI.
+- `SPRINT_06.md`: defeito registrado, "veículos não acompanham a inclinação das rampas das pontes". Correção futura, não implementada.
+
 ## [Não lançado] — Ajuste do fluxo de desenvolvimento
 
 Sem alteração de código, gameplay ou versão (continua 0.6.0.2).
