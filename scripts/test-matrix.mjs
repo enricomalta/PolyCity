@@ -27,12 +27,13 @@ const AREAS = [
   ["Água/energia", /^UTL/],
   ["Cidadãos e tráfego", /^CID/],
   ["Política e serviços", /^POL/],
+  // Antes de "PER" (perfil), que também casaria com "PERF".
+  ["Desempenho (equivalência e regressão, Sprint 00.2)", /^PERF/],
   ["API/persistência", /^(API|PER|AEM|EMU)/],
   ["Regras do Firestore (P-04, Sprint 00.1)", /^RUL/],
   ["Concorrência e transações (KD-05, Sprint 00.1)", /^CON/],
   ["Validação de entrada (KD-07..11/18, Sprint 00.1)", /^VAL/],
   ["Perfil e renomeação (KD-17/20, Sprint 00.1)", /^PRF/],
-  ["Desempenho (equivalência e regressão, Sprint 00.2)", /^PERF/],
   ["UI e navegador", /^(UI|E2E)/],
   ["Defeitos conhecidos (expected-failure)", /^KD/],
 ]

@@ -7,7 +7,8 @@
 |---|---|---|---|---|---|---|
 | 00 | Documentação, testes automatizados, CI e baseline | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | commit da consolidação (`v0.6.0.3: establish documentation, automated tests and technical baseline`; hash no `git log`) | `docs/BASELINE_0.6.0.2.md` §1–8, `docs/MATRIZ_DE_TESTES.md`, `docs/TESTES.md` | Bloqueios do relatório → Sprint 00.1 |
 | 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
-| 01 | Economia, arrecadação, base temporal e orçamento | PENDENTE | | | | Depende da aprovação da 00 e da 00.1. KD atribuídos: KD-02, KD-13, KD-14 |
+| 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **AGUARDANDO VALIDAÇÃO** | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
+| 01 | Economia, arrecadação, base temporal e orçamento | PENDENTE | | | | Depende da aprovação da 00, da 00.1 e da 00.2. KD atribuídos: KD-02, KD-13, KD-14 |
 | 02 | Dia/noite, céu, iluminação e sincronização | PENDENTE | | | | KD-01 |
 | 03 | Imigração válida e emigração animada | PENDENTE | | | | KD-03, KD-12 (todas as construções; sem relevo), KD-19 |
 | 04 | Primeiro clique de demarcação de bairros | PENDENTE | | | | |
@@ -27,6 +28,14 @@
 | 18 | Estradas, pontes e redes em elevação | PENDENTE | | | | |
 | 19 | Edificações, fundações, overlays e tráfego em relevo | PENDENTE | | | | |
 | 20 | Integração e release 0.8.0 | PENDENTE | | | | |
+
+## Sprint 00.2 — registro
+
+- **Data**: 2026-12-04/05.
+- **Escopo executado**: P6 (`deriveState` calcula a conectividade das redes uma vez), P5 (cache da malha viária e das rotas com invalidação por assinatura), P4 (props primitivas e `memo` em `BuildingMesh`/`Road`/`Bridge`), P1 (pool fixo de 8 luzes noturnas + janelas acesas em todas as casas ocupadas + pré-compilação), painel F3 (histórico de 60 s, congelamentos persistentes, correlação com long tasks, shaders e estado da cidade).
+- **Resultado principal** (SwiftShader null-draw, M): relinks de shader ao anoitecer 51 → 0, à noite 87 → 0, ao amanhecer 54 → 0; pausas >250 ms ao anoitecer 31 → 1; `deriveState` L 832 → 1,4 ms; ação do servidor L 942 → 17 ms. Tabelas completas em `docs/sprints/SPRINT_00.2.md` §3.
+- **Não implementado (sem autorização)**: P2, P3, P7; atualização do `next` (proposta em §6.3).
+- **Riscos registrados**: documento da cidade ≈ 770 KB no cenário L, perto do limite de 1 MiB do Firestore (§4).
 
 ## Sprint 00 — registro
 

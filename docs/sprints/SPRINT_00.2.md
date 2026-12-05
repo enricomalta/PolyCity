@@ -1,0 +1,247 @@
+# Sprint 00.2 — Otimização de desempenho
+
+Inserida antes da Sprint 01, a partir de `docs/DIAGNOSTICO_DESEMPENHO.md`. Base: `newArena` `1f78189`.
+A sprint não muda gameplay, regras, versão (0.6.0.2; `package.json` 0.1.0), regras do Firebase nem dependências.
+
+## 1. Escopo autorizado
+
+| Item | Situação |
+|---|---|
+| P1 — luzes noturnas sem recompilar shaders | **feito** (`cd83b72`) |
+| P4 — invalidação de `memo` na cena | **feito** (`db416c4`) |
+| P5 — cache da malha viária e das rotas | **feito** (`4f238e1`) |
+| P6 — `deriveState` e redes de energia/água/esgoto | **feito** (`42199b9`) |
+| Painel F3 (PolyCity DevTools): precisão e histórico | **feito** (`dcb58a5`, commit próprio, não é otimização) |
+| P2 (instancing), P3 (sombras), P7 (respostas parciais) | **não implementados** (fora da autorização); ver §5 |
+
+Um commit por otimização, na ordem P6 → P5 → P4 → P1 → F3. Cada um passou por typecheck, lint e `pnpm test` isoladamente.
+
+## 2. O que mudou
+
+### P6 — servidor (`lib/game/utilityNetwork.ts`, `lib/game/economy.ts`)
+- `deriveState` calculava a conectividade de energia e de água/esgoto **uma vez por construção** (O(construções × rede)). Agora calcula `getUtilityFlow` uma vez por `deriveState` e consulta o resultado por construção (`hasBuildingUtility` ≡ `touchesTiles(flow.tiles)`).
+- A busca em largura usa fila com índice (sem `queue.shift()`).
+- Regras de componente/borda, valores econômicos, validação de construção, atomicidade (transações), segurança e autoridade do servidor: **inalterados**.
+- Equivalência: `tests/support/legacyUtility.ts` guarda o algoritmo antigo; `tests/unit/utility-equivalence.test.ts` (PERF-01..04) compara os dois em corpus aleatório com semente (rng) e em cenários de borda.
+
+### P5 — tráfego (`lib/game/traffic.ts`)
+- O conjunto de ruas era recriado em cada BFS, e as rotas recalculadas a cada resposta do servidor.
+- Agora há um índice da malha viária identificado por uma **assinatura** (tiles de rua abertos, ordenados, mais as ruas de borda, incluindo as fechadas). Qualquer mudança na assinatura descarta **todo** o cache: construir, demolir, fechar/abrir via, mudar conectividade.
+- Memo de caminhos limitado a 4.096 entradas; os caminhos devolvidos são cópias (o chamador pode mutá-los sem corromper o cache).
+- Ocupação e destinos **não** são cacheados (mudam a cada resposta). Quantidade de veículos: inalterada.
+- Equivalência: `tests/support/legacyTraffic.ts` + `tests/unit/traffic-cache.test.ts` (PERF-05..09), incluindo "rota não fica obsoleta" após construir/demolir/fechar.
+
+### P4 — cena (`Building.tsx`, `Road.tsx`, `Bridge.tsx`, `CityScene.tsx`, `lib/game/roadRender.ts`)
+- `BuildingMesh` recebia `position` como array novo a cada render (anulava o `memo`); `Road`/`Bridge` não tinham `memo`; `Bridge` recebia a lista inteira de construções.
+- Agora as props são primitivas (`x`, `z`, máscaras de conexão calculadas por `roadMaskAt`/`bridgeMasksAt`), com `memo` nos três.
+- `tests/unit/components/scene-memo.dom.test.tsx` (PERF-10..14), contando renders reais:
+  - resposta só econômica → **0** construções re-renderizadas;
+  - ocupar uma casa → só essa casa;
+  - construir uma rua → 2 ruas (a nova e a vizinha); demolir → 1;
+  - anoitecer → só as construções (janelas);
+  - máscaras idênticas à lógica antiga.
+  Remover o `memo` faz 4 desses testes falharem (verificado e restaurado).
+
+### P1 — iluminação noturna (`lib/game/nightLights.ts`, `components/game/HouseLightPool.tsx`, `Building.tsx`)
+- **Causa (C1):** cada residência ocupada montava uma `PointLight` à noite. No three.js o número de luzes faz parte da chave do programa de **todo** material iluminado: cada casa ocupada à noite, o anoitecer e o amanhecer forçavam a recompilação (link) de todos os programas — os congelamentos com 0 FPS e sem Long Task (o link acontece no processo da GPU).
+- **Agora:**
+  - pool **fixo de 8 `PointLight`** (cor `#ffc46b`, intensidade 0,7, alcance 2,2): invisíveis de dia (contagem igual à da baseline, 0) e sempre 8 à noite. A cada 0,3 s são reposicionadas nas residências ocupadas mais próximas do foco da câmera — só uniforms, sem recompilar;
+  - **toda** residência ocupada acende as janelas à noite (emissivo quente `#ffc46b`, intensidade 0,9) — o visual noturno é preservado e passa a valer para todas as casas, não só para as que têm luz;
+  - a variante dia/noite que não está em uso é pré-compilada com `compileAsync` (debounce de 1 s quando o conjunto de materiais muda), então a primeira troca também não trava.
+- **Prova:** `tests/unit/nightLights.test.ts` (PERF-15..19) usa o `WebGLLights` real do three.js: 40 ocupações noturnas mantêm `state.version` constante; a regra antiga gerava 11 estados distintos em 10 ocupações. `tests/unit/components/night-lights.dom.test.tsx` (PERF-20..21) garante as janelas acesas e a ausência de `PointLight` por casa.
+- Ambiente/hemisférica/direcional: inalteradas. A transição contínua dia/noite continua na Sprint 02.
+
+### Painel F3 (`lib/game/performance/tracker.ts`, `performance.ts`, `PerformanceMonitor.ts`, `DevTools.tsx`)
+
+**Por que FPS, frame time e frame máximo zeravam juntos.** O painel publicava a cada 250 ms e zerava a contagem de quadros e o máximo **a cada publicação**. Quando nenhum quadro chegava no intervalo (thread ou GPU parada, aba oculta), os três viravam 0 ao mesmo tempo; quando a pausa terminava, o quadro longo aparecia por uma única publicação e sumia na seguinte. Além disso:
+- os indicadores do three.js vinham de `gl.info` com `autoReset`, que guarda só a **última** chamada de render do quadro (sombra, `ContactShadows` ou a cena), não o total;
+- sem `rendererInfo` naquela janela, os valores do three.js também zeravam;
+- o observador de Long Tasks guardava só a contagem e a última duração.
+
+**Agora:**
+- histórico de 60 s (buffer circular); FPS atual, mínimo, médio e máximo; frame time atual, p95, p99 e máximo em 60 s; engasgos ≥ 50 ms;
+- estados explícitos: **aguardando** (antes do 1º quadro), **sem amostras** (nenhum quadro desde a última leitura), **aba oculta** e **parado há X ms**. Valor ausente aparece como "—", nunca 0;
+- **congelamentos ≥ 200 ms** viram eventos que só o botão de reset apaga, com: duração; Long Task sobreposta (sim/não e duração); shaders criados durante a pausa; atualização do estado da cidade até 1 s antes (por exemplo "ocupação 47→48", "período DAY→NIGHT", "economia");
+- draw calls/triângulos = **total do quadro** (`autoReset` desligado, leitura e reset no início do quadro); geometrias, texturas, programas e total de shaders compilados desde o reset;
+- histórico de Long Tasks (incluindo as anteriores à abertura do painel), heap atual e pico;
+- custo: O(1) por quadro; o snapshot só é calculado com o painel aberto; **nenhum render extra da cena**.
+- Testes: `tests/unit/performance-tracker.test.ts` (PERF-22..30, relógio injetado) e `tests/unit/components/devtools.dom.test.tsx` (PERF-31..32: "—" sem quadros; o congelamento continua listado após várias atualizações de 250 ms).
+
+**Como ler os números do proprietário (69 FPS, 1.168 draws etc.).** Os 1.168 draw calls do painel antigo eram só da última chamada de render. O painel novo mostra o total do quadro, então o número **sobe** sem que a cena tenha mudado.
+
+## 3. Medições antes × depois
+
+### 3.1 Método
+- Mesmas ferramentas e cenários do diagnóstico (`tests/perf/`; ver `docs/DIAGNOSTICO_DESEMPENHO.md` §2).
+- Builds de produção (`scripts/build-offline.mjs`), um por etapa:
+  - **antes** = `1f78189`;
+  - **P5+P6** = `4f238e1`;
+  - **+P4** = `db416c4`;
+  - **final** = `dcb58a5` (P1 + F3).
+- Chromium headless com SwiftShader, 2 vCPU, sem GPU. Modo **null-draw** (desenho no-op; compilação de shader real), 90 s, 1280×720.
+- Relógio de jogo: 1 min de jogo = 1 s real. Horários:
+  - dia 10:00;
+  - anoitecer 17:10 → atravessa 18:00;
+  - noite 19:10, com ocupações noturnas reais (carros chegando e `OCCUPY`);
+  - amanhecer 05:10 do dia 2 → atravessa 06:00.
+- Cenário: M = 621 construções / 480 cidadãos; L = 1.647 / 1.452.
+
+> **FPS de renderização por software nunca representa uma GPU real.** Os números servem para comparar versões na mesma máquina. Os indicadores que transferem para o hardware do proprietário são as recompilações de shader, as pausas e as latências de CPU/servidor.
+
+### 3.2 Consolidado (antes `1f78189` → final)
+
+| Caso (M salvo indicação) | FPS méd. | p95 / p99 / máx (ms) | pausas >250 ms / >500 ms | relinks de shader | draws/quadro | heap mín–máx (MB) |
+|---|---|---|---|---|---|---|
+| Dia | 11,5 → **11,9** | 150/217/333 → **133/167/233** | 3/0 → **0/0** | 0 → 0 | 7.125 → 7.124 | 65–152 → 65–141 |
+| Anoitecer | 7,1 → **12,4** | 250/667/817 → **133/150/367** | 31/16 → **1/0** | **51 → 0** | 7.125 → 7.121 | 67–203 → 65–153 |
+| Noite com ocupações | 6,2 → **13,0** | 433/633/933 → **133/167/200** | 41/20 → **0/0** | **87 → 0** | 7.125 → 7.121 | 71–249 → 65–144 |
+| Amanhecer | 8,8 → **11,8** | 217/567/667 → **133/167/250** | 29/14 → **0/0** | **54 → 0** | 7.125 → 7.125 | 70–204 → 68–139 |
+| L dia | 5,1 → **6,7** | 483/617/733 → **200/283/383** | 46/16 → **7/0** | 0 → 0 | 15.055 → 15.055 | 135–293 → 131–274 |
+
+Outros resultados:
+- `getProgramInfoLog` é onde o Chromium espera o link de programa. O tempo gasto nessa chamada caiu de 1,9 s para 0,02 s no anoitecer, e de 2,8 s para 0 à noite.
+- Programas ao final: 61–100 antes; **16** depois, constante (as variantes dia e noite já pré-compiladas).
+- A única pausa >250 ms do anoitecer final ocorre no 1º quadro (t = 0,1 s), no carregamento.
+- As 7 pausas restantes no L dia (283–333 ms) não coincidem com respostas da API nem com compilação de shader: são o custo de base de ~15 mil draws por quadro (C2) e de GC.
+
+**Anoitecer com rasterização real** (M, 480×270, 100 s; custo de fragmento real em CPU):
+
+| | FPS | p95 / p99 / máx (ms) | pausas >1 s | relinks | tempo em link |
+|---|---|---|---|---|---|
+| antes | 1,6 | 2.633 / 4.417 / 4.450 | 25 | 21 | 14,7 s |
+| final | 2,5 | 667 / 1.183 / 1.617 | 5 | **0** | 0,2 s |
+
+As pausas que restam no modo raster vêm do próprio SwiftShader desenhando ~7 mil draws em CPU, não de compilação.
+
+### 3.3 Por otimização (null-draw)
+
+| Caso | antes | P5+P6 | +P4 | +P1 (final) |
+|---|---|---|---|---|
+| Anoitecer M: FPS · p99 · pausas >250 · relinks | 7,1 · 667 · 31 · 51 | 8,1 · 600 · 24 · 48 | 8,3 · 550 · 19 · 45 | **12,4 · 150 · 1 · 0** |
+| Noite M: FPS · p99 · pausas >250 · relinks | 6,2 · 633 · 41 · 87 | 6,7 · 600 · 38 · 87 | 6,0 · 567 · 38 · 96 | **13,0 · 167 · 0 · 0** |
+| L dia: FPS · p95 · p99 · pausas >250 | 5,1 · 483 · 617 · 46 | 6,5 · 217 · 250 · 7 | 6,8 · 183 · 233 · 3 | 6,7 · 200 · 283 · 7 |
+
+Leitura:
+- **Congelamentos ao anoitecer, à noite e ao amanhecer:** quem resolve é o P1. P4–P6 quase não mudam esses casos, porque a pausa vinha do link de shader.
+- **Pausas diurnas em cidade grande:** P5+P6 resolvem a maior parte, porque tiram o recálculo de rotas e o `deriveState` caro do caminho de cada resposta.
+- A variação entre "+P4" e "final" no L dia está dentro do ruído do ambiente (2 vCPU compartilhadas); o P1 não altera nada de dia.
+- O número de relinks à noite varia de execução para execução (45–96), porque depende de quantas casas são ocupadas durante a janela de medição.
+
+### 3.4 Servidor, rotas e `deriveState` (CPU, `tests/perf/derive.bench.perf.ts` e `server-profile.perf.ts`)
+
+| Métrica (ms) | S | M | L |
+|---|---|---|---|
+| `deriveState` | 11,27 → **0,25** | 104,05 → **0,45** | 832,49 → **1,38** |
+| ação do servidor (OCCUPY, ponta a ponta sobre `fakeDb`) | 12 → **2** | 150 → **6** | 942 → **17** |
+| últimas 10 ocupações | 15 → **5** | 131 → **16** | 962 → **57** |
+| rotas de trabalho, malha inalterada (cache) | 11,03 → **0,17** | 21,12 → **0,78** | 191,21 → **0,85** |
+| rotas de trabalho, malha nova | 4,31 → **2,07** | 17,92 → **7,79** | 192,54 → **52,88** |
+
+Notas:
+- Perfil do servidor L (8 OCCUPY consecutivos): 921–1.083 ms → **60–90 ms**.
+- O `JSON.parse` da resposta no cliente não mudou (L ≈ 2,6 ms).
+- As contagens de rotas variam entre execuções (cenários aleatórios por execução). Não são dados de equivalência; a equivalência está nos testes PERF-01..09.
+
+### 3.5 Não medido
+- GPU real, Safari/WebKit e dispositivos móveis.
+- Firestore real e emulador do Firestore (sem Java no ambiente). As latências do servidor são só CPU, sobre o `fakeDb`.
+- O FPS na máquina do proprietário. O roteiro da §8 pede a leitura do novo F3.
+
+## 4. Risco do tamanho do documento no Firestore (C6)
+- O estado da cidade é um único documento e cada ação devolve o estado inteiro.
+- Tamanho medido da resposta: M ≈ 300–365 KB; **L ≈ 760–790 KB**. O limite de documento do Firestore é **1 MiB** (1.048.576 bytes).
+- Cidades um pouco maiores que a L (≈ 2.100+ construções com a mesma densidade de cidadãos) podem passar a **falhar na gravação**. O erro vem do Firestore, não do jogo, e a ação é recusada inteira.
+- A Sprint 00.2 não muda o modelo de dados (fora do escopo).
+- Recomendações para decisão do proprietário:
+  1. monitorar o tamanho do documento: alerta acima de ~800 KB;
+  2. dividir cidadãos/construções em subcoleções ou documentos por região. É mudança de modelo, exige migração e sprint própria;
+  3. o P7 (respostas parciais) reduz o tráfego e o parse, mas **não** resolve o limite, que é de armazenamento.
+
+## 5. P2, P3 e P7 ainda são necessários?
+
+| Proposta | Ainda necessária? | Motivo |
+|---|---|---|
+| P2 — instancing / geometrias compartilhadas | **Sim, para cidades grandes; não urgente** | Os draws continuam iguais (7.100 no M; 15.000 no L) e são o principal custo restante por quadro: no L as pausas de 283–333 ms não têm outra causa medida. Na cidade do proprietário (menor que o M; 69 FPS em GPU real) o ganho é menor. Recomendo reavaliar com a leitura do F3 novo |
+| P3 — `ContactShadows` estático | **Opcional** | Reduz o custo de base (~2,6 renders da cena por quadro), mas muda o visual (as sombras de contato dos carros deixariam de se mover). Decisão visual do proprietário |
+| P7 — respostas parciais | **Não por desempenho; sim pelo risco C6** | Depois de P4/P5 uma resposta não re-renderiza a cena nem recalcula rotas; o custo restante é o parse (~2,6 ms no L). O motivo para fazê-lo é o tráfego e o caminho até o limite de 1 MiB (§4), não o FPS |
+
+## 6. Dependências e segurança (proposta separada; nada foi alterado)
+
+### 6.1 Node mínimo e npm
+- **Node mínimo para desenvolver e testar: 22.22.2 (linha 22) ou 24.15.0 (linha 24), ou ≥ 26.** A exigência vem de `jsdom` 31, `w3c-xmlserializer` 6 e `undici` 8 (dev).
+- Só a aplicação em produção (`next` 16.3.0) roda a partir de 20.9.0.
+- O Node 22.18.0 local do proprietário **não** atende a toolchain de testes.
+- Nenhum `engines`/`.nvmrc` foi adicionado; é decisão do proprietário.
+- Os dois lockfiles foram mantidos e nenhuma dependência mudou nesta sprint, então o `npm ci` continua funcionando como antes.
+
+### 6.2 Vulnerabilidades críticas do `next` 16.3.0 (`pnpm audit`, 2026-12-04)
+
+| ID | Afetadas | Corrigida em | Aplica-se ao PolyCity? |
+|---|---|---|---|
+| GHSA-2xp9-vwfh-vxw4 — RCE no Image Optimization (AVIF) | ≥16.0.0 <16.3.3 | 16.3.3 | **Mitigada:** `images.unoptimized: true`; `next/image` (login e página inicial) não usa o otimizador |
+| GHSA-2464-fhr4-w9xw — RCE no Image Optimization (SVG) | ≥16.0.0 ≤16.4.0 | 16.4.1 | **Mitigada** (idem) |
+| GHSA-vcvr-r3jv-pc5j — RCE em `next/og` `ImageResponse` | ≥16.2.0 <16.3.6 | 16.3.6 | **Não:** `next/og` não é usado |
+| GHSA-673q-mjm6-r5xr — RCE em funções `use cache` com typed arrays | ≥16.0.0 ≤16.4.0 | 16.4.1 | **Não:** sem `use cache` |
+| GHSA-p293-qw3h-jr36 — RCE em servidores Windows | ≥16.0.0 <16.3.3 | 16.3.3 | **Não:** Vercel/Linux |
+
+Também altas:
+- GHSA-cjq9-62q9-8jv4 (SSRF no Image Optimization, <16.3.8): mitigada pelo `unoptimized`;
+- GHSA-p3m5-59mp-jv5r (DoS com Server Actions, ≤16.4.0): sem `"use server"` no código.
+
+Há ainda 11 moderadas e 1 baixa. A maioria trata de cache/self-hosting/Edge, que o projeto não usa; a mais nova correção exigida é **16.4.5**.
+
+### 6.3 Proposta (não executada; depende de autorização)
+1. Branch/PR próprio, separado das otimizações: `next` 16.3.0 → **16.4.5 ou superior na mesma major** (16.5.0 é a mais recente da linha 16), com `eslint-config-next` alinhado. Atualizar os dois lockfiles com `pnpm install` e `npm install --package-lock-only`; **sem** `npm audit fix --force`.
+2. Gate: typecheck, lint, `pnpm test`, `test:ci` com build, E2E Chromium e uma validação manual curta (login, carregar cidade, construir, noite).
+3. As demais (transitivas de `firebase`, `firebase-admin` e `shadcn`) ficam para uma manutenção de dependências:
+   - **não** aplicar a sugestão `firebase@9.14.0` do `npm audit`, que é um downgrade de 3 majors;
+   - `firebase-admin` 14 é major e precisa de avaliação própria.
+
+## 7. Testes
+- `pnpm test`: 33 arquivos, **356 aprovados + 9 falhas esperadas** (KD pendentes, `it.fails`). Antes da sprint: 324 + 9.
+- Novos testes:
+  - PERF-01..09 (equivalência P6/P5);
+  - PERF-10..14 (memo P4);
+  - PERF-15..21 (P1);
+  - PERF-22..32 (F3).
+- Na matriz, todos ficam na área "Desempenho (equivalência e regressão, Sprint 00.2)".
+- Gates executados no ambiente local:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | exit 0 |
+| `pnpm lint` | exit 0 |
+| `pnpm test` | 356 + 9 falhas esperadas |
+| `pnpm test:matrix` | 365 casos, exit 0. Corrigida a regra da área: o prefixo `PER` (perfil) também capturava `PERF` |
+| `pnpm test:runner-canary` | OK (o Vitest falha quando deve) |
+| `CI_GATE_BUILD=offline pnpm test:ci` | APROVADO (typecheck, lint, unit + integração com cobertura, regressões pendentes, build de produção) |
+| `pnpm test:e2e` (Chromium local) | 12 aprovados, 3 pulados (dependem do Firestore Emulator, como antes) |
+
+- A CI do GitHub roda no PR e no merge (resultado no relatório).
+
+## 8. Roteiro de validação manual (proprietário)
+1. `pnpm install` (ou `npm ci`) com Node ≥ 22.22.2 e `pnpm dev`. Abrir a cidade e pressionar **F3**.
+2. **De dia**, por ~1 min: o painel mostra FPS atual/mín/méd/máx e frame p95/p99/máx. Os valores não zeram juntos a cada atualização, e "Congelamentos" fica em 0.
+3. Esperar o **anoitecer (18:00)**:
+   - as casas ocupadas acendem as janelas;
+   - perto da câmera algumas casas iluminam o entorno;
+   - o jogo **não** congela;
+   - "Shaders compilados" sobe no máximo uma vez, ou não sobe.
+4. **À noite**, ocupar casas (esperar os carros chegarem ou mover a câmera para outras casas):
+   - sem travadas;
+   - "Congelamentos" continua 0;
+   - as luzes acompanham a câmera.
+5. Esperar o **amanhecer (06:00)**: janelas apagam, sem travada.
+6. Construir e demolir ruas e casas: o tráfego segue as ruas novas, desvia das demolidas e não some carro.
+7. Alternar de aba e voltar: o painel mostra "Aba em segundo plano" e o evento é marcado como "aba oculta", não como congelamento do jogo.
+8. Se houver travada:
+   - anotar o que o painel lista (duração, "sem long task"/"long task", "+N shaders", "estado: …");
+   - enviar a captura;
+   - o botão ↺ zera o histórico.
+
+## 9. Pendências e limites
+- **Não executado:**
+  - GPU real, WebKit/Safari, Firestore Emulator (sem Java no ambiente);
+  - `pnpm build` com rede (as fontes do Google exigem rede; usado `scripts/build-offline.mjs`).
+- P2, P3 e P7 não implementados (§5). Atualização do `next`: proposta (§6.3).
+- Nenhuma mudança em regras do Firebase, deploy, `main` ou versão.
