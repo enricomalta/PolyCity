@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-05T01:20:18.896Z · Vitest: 365 aprovados, 0 falhos, 0 pulados, 365 no total.
+> Gerado em 2026-12-05T13:39:15.648Z · Vitest: 375 aprovados, 0 falhos, 0 pulados, 375 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -189,7 +189,7 @@
 | POL-01 | POL-01: constantes globais da baseline | `tests/unit/catalog.test.ts` | ✅ aprovado |
 | POL-02 | POL-02: política padrão dentro das faixas (alíquotas 0–50, serviços 0–3) | `tests/unit/catalog.test.ts` | ✅ aprovado |
 
-## Desempenho (equivalência e regressão, Sprint 00.2) (32)
+## Desempenho (equivalência e regressão, Sprint 00.2) (42)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -198,6 +198,16 @@
 | PERF-17 | PERF-17: janelas acesas só em residência ocupada à noite | `tests/unit/nightLights.test.ts` | ✅ aprovado |
 | PERF-18 | PERF-18: ocupar casas à noite NÃO muda o estado de luzes (sem recompilação) | `tests/unit/nightLights.test.ts` | ✅ aprovado |
 | PERF-19 | PERF-19: referência — a regra antiga (uma luz por casa) mudava o estado a cada ocupação | `tests/unit/nightLights.test.ts` | ✅ aprovado |
+| PERF-33 | PERF-33: 75 FPS estáveis: mínimo, médio, máximo e atual ficam em 75 em todas as leituras de 250 ms | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-34 | PERF-34: FPS e frame time consistentes (FPS médio ≈ 1000 / frame time) | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-35 | PERF-35: monitor recém-iniciado: sem segundo completo é '—'; FPS atual normalizado pela duração real | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-36 | PERF-36: queda real de FPS aparece inteira no mínimo e no médio (sem suavização) | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-37 | PERF-37: pausa curta (< congelamento) derruba o FPS do segundo em que ocorre | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-38 | PERF-38: limite da janela deslizante: a queda sai do mínimo depois de 60 s, nem antes nem depois | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-39 | PERF-39: acima da capacidade do histórico (300 FPS) o segundo mais antigo, truncado, não conta | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-40 | PERF-40: congelamento em andamento conta como segundos com 0 quadros (queda real) | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-41 | PERF-41: aba oculta não é queda de FPS do jogo; a pausa continua registrada como 'aba oculta' | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-42 | PERF-42: 75 FPS com jitter de vsync determinístico (±1,5 ms) não gera mínimo falso | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
 | PERF-22 | PERF-22: antes do primeiro quadro é 'aguardando' (null), nunca 0 | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-23 | PERF-23: FPS, frame time, p95/p99 e máximo corretos em ritmo estável | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-24 | PERF-24: leitura sem quadros novos é 'sem amostras', e o histórico continua | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |

@@ -8,6 +8,7 @@ Sem alteração de gameplay, regras, dados, dependências ou versão (continua 0
 
 ### Corrigido
 - **Congelamentos ao anoitecer, ao amanhecer e ao ocupar casas à noite (P1).** Cada casa ocupada criava uma `PointLight`, e cada mudança no número de luzes recompilava os shaders de todos os materiais. Agora há um pool fixo de 8 luzes reposicionadas perto da câmera, e todas as casas ocupadas acendem as janelas à noite. Nas medições: relinks 51–87 → 0 e pausas >250 ms 31–41 → 0–1.
+- **Painel F3 — FPS mínimo/médio/máximo de 60 s (após a validação manual).** O segundo mais antigo da janela era cortado pelo limite móvel de 60 s e aparecia como "mínimo": a 75 FPS estáveis, o mínimo oscilava entre ~1 e 75. Agora só entram segundos completos, normalizados pela duração real, e os segundos com a aba oculta ficam fora. Quedas reais continuam aparecendo sem suavização. Testes PERF-33..42.
 - **Painel F3:** FPS, frame time e frame máximo não zeram mais juntos a cada 250 ms. "Sem amostras", "aguardando" e "aba oculta" agora aparecem como estados explícitos ("—"), e os congelamentos ficam registrados até o reset. Draw calls e triângulos mostram o total do quadro (antes, só a última chamada de render).
 
 ### Melhorado
