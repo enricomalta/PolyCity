@@ -52,7 +52,7 @@ import { CameraController } from "./CameraController"
 import { PerformanceMonitor } from "./PerformanceMonitor"
 import { TrafficSystem } from "./TrafficSystem"
 
-import { createRoadSet } from "@/lib/game/roadAutoTile"
+import { bridgeMasksAt, createRoadRenderIndex, roadMaskAt } from "@/lib/game/roadRender"
 
 import type {
   Building,
@@ -414,8 +414,8 @@ export function CityScene() {
       null,
     )
 
-  const roadSet = useMemo(
-    () => createRoadSet(buildings),
+  const roadIndex = useMemo(
+    () => createRoadRenderIndex(buildings),
     [buildings],
   )
   // ---------------------------------------------------------------------------
@@ -748,37 +748,31 @@ export function CityScene() {
         {/* Placed buildings */}
 
         {buildings.filter((b) => b.type !== "ELECTRIC_GRID" && b.type !== "SEWER_NETWORK").map((b) => {
-          const position: [
-            number,
-            number,
-            number,
-          ] = [
-            tileToWorld(b.x),
-            0,
-            tileToWorld(b.z),
-          ]
-
+          // Sprint 00.2 / P4: só props primitivas — os componentes são `memo`
+          // e não re-renderizam quando a resposta da API muda apenas a
+          // economia ou outras construções.
           if (b.type === "ROAD") {
             return (
               <Road
                 key={b.id}
-                position={position}
                 x={b.x}
                 z={b.z}
-                roads={roadSet}
+                mask={roadMaskAt(roadIndex, b.x, b.z)}
               />
             )
           }
 
           if (b.type === "BRIDGE") {
-            return <Bridge key={b.id} position={position} x={b.x} z={b.z} buildings={buildings} />
+            const masks = bridgeMasksAt(roadIndex, b.x, b.z)
+            return <Bridge key={b.id} x={b.x} z={b.z} mask={masks.mask} bridgeMask={masks.bridgeMask} roadMask={masks.roadMask} />
           }
 
           return (
             <BuildingMesh
               key={b.id}
               type={b.type}
-              position={position}
+              x={b.x}
+              z={b.z}
               rotation={
                 b.rotation
               }

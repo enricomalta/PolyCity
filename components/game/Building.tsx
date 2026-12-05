@@ -3,6 +3,7 @@
 import { memo } from "react"
 import type { BuildingType } from "@/types/game"
 import { getBuilding } from "@/lib/game/buildings"
+import { tileToWorld } from "@/lib/game/constants"
 import { Tree } from "./Tree"
 
 const WINDOW = "#7fd0ff"
@@ -1171,21 +1172,24 @@ function Model({
 }
 
 // A placed building.
+//
+// Sprint 00.2 / P4: todas as props são primitivas (tile x/z em vez de um
+// array `position` novo a cada render), então o `memo` só re-renderiza o
+// prédio quando algo dele muda de fato (tipo, rotação, ocupação, noite).
+// Uma resposta da API que só altera a economia não reconstrói a cidade.
 export const BuildingMesh = memo(
   function Building({
     type,
-    position,
+    x,
+    z,
     rotation = 0,
     isNight = false,
     nightIntensity = isNight ? 1 : 0,
     occupied = false,
   }: {
     type: BuildingType
-    position: [
-      number,
-      number,
-      number,
-    ]
+    x: number
+    z: number
     rotation?: number
     isNight?: boolean
     nightIntensity?: number
@@ -1193,7 +1197,7 @@ export const BuildingMesh = memo(
   }) {
     return (
       <group
-        position={position}
+        position={[tileToWorld(x), 0, tileToWorld(z)]}
         rotation={[
           0,
           (rotation *
