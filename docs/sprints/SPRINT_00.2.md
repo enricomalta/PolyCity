@@ -67,6 +67,37 @@ Um commit por otimização, na ordem P6 → P5 → P4 → P1 → F3. Cada um pas
 - custo: O(1) por quadro; o snapshot só é calculado com o painel aberto; **nenhum render extra da cena**.
 - Testes: `tests/unit/performance-tracker.test.ts` (PERF-22..30, relógio injetado) e `tests/unit/components/devtools.dom.test.tsx` (PERF-31..32: "—" sem quadros; o congelamento continua listado após várias atualizações de 250 ms).
 
+**Correção após a validação manual — FPS mínimo/médio/máximo de 60 s.**
+- **Sintoma (proprietário):** renderização estável (FPS atual 74–76, frame 13,3 ms, p95 13,6 ms, p99 ~14 ms, 0 engasgos, 0 congelamentos), mas "FPS mínimo" alternando entre 5 e ~42.
+- **Causa confirmada:**
+  - os segundos eram alinhados ao início do monitor, e o mais antigo da janela era **cortado** pelo limite móvel de 60 s (agora − 60 s quase nunca cai numa fronteira de segundo);
+  - esse segundo truncado só tinha parte dos quadros e virava o mínimo;
+  - reprodução determinística a 75 FPS exatos: o mínimo antigo percorria **1 → 18 → 37 → 56 → 74**, conforme a fase da leitura de 250 ms;
+  - o médio também caía um pouco (74,4), por causa desse mesmo segundo.
+- **Também corrigido:**
+  - o primeiro segundo após abrir ou resetar o monitor era incompleto;
+  - acima de 240 FPS o buffer descartava o começo da janela;
+  - logo após iniciar o monitor, o FPS atual contava quadros de menos de 1 s como se fosse 1 s;
+  - os segundos com a aba oculta (o navegador suspende os quadros) entravam como 0 FPS, e o intervalo oculto entrava no p99 e no frame máximo.
+- **Correção (só em `lib/game/performance/tracker.ts`):**
+  - entram apenas **segundos completos**: inteiramente dentro dos 60 s, depois do primeiro quadro e cobertos pelo histórico retido;
+  - FPS do segundo = quadros chegados nele ÷ 1 s;
+  - FPS atual = quadros do último segundo ÷ duração real coberta;
+  - intervalos com aba oculta ficam fora, mas continuam registrados como evento "aba oculta".
+- **Sem filtros nem suavização:** segundos com queda real, inclusive congelamento em andamento (0 quadros), entram com o valor medido.
+- **Testes `tests/unit/performance-fps-window.test.ts` (PERF-33..42)**, com timestamps determinísticos:
+  - 75 FPS estáveis em 236 leituras de 250 ms;
+  - jitter de vsync de ±1,5 ms;
+  - consistência FPS × frame time a 30, 60, 75 e 144 FPS;
+  - monitor recém-iniciado;
+  - queda real de 20 FPS e pausa de 180 ms;
+  - limite exato da janela;
+  - 300 FPS acima da capacidade do buffer;
+  - congelamento em andamento;
+  - aba oculta.
+  O código anterior falha em 4 deles (PERF-33, 35, 41 e 42).
+- Motor de renderização, `PerformanceMonitor` e regras do jogo: inalterados.
+
 **Como ler os números do proprietário (69 FPS, 1.168 draws etc.).** Os 1.168 draw calls do painel antigo eram só da última chamada de render. O painel novo mostra o total do quadro, então o número **sobe** sem que a cena tenha mudado.
 
 ## 3. Medições antes × depois
@@ -198,12 +229,13 @@ Há ainda 11 moderadas e 1 baixa. A maioria trata de cache/self-hosting/Edge, qu
    - `firebase-admin` 14 é major e precisa de avaliação própria.
 
 ## 7. Testes
-- `pnpm test`: 33 arquivos, **356 aprovados + 9 falhas esperadas** (KD pendentes, `it.fails`). Antes da sprint: 324 + 9.
+- `pnpm test`: 34 arquivos, **366 aprovados + 9 falhas esperadas** (KD pendentes, `it.fails`), já com a correção do FPS de 60 s. Na entrega inicial da sprint: 356 + 9. Antes da sprint: 324 + 9.
 - Novos testes:
   - PERF-01..09 (equivalência P6/P5);
   - PERF-10..14 (memo P4);
   - PERF-15..21 (P1);
-  - PERF-22..32 (F3).
+  - PERF-22..32 (F3);
+  - PERF-33..42 (FPS mín/méd/máx de 60 s, correção pós-validação).
 - Na matriz, todos ficam na área "Desempenho (equivalência e regressão, Sprint 00.2)".
 - Gates executados no ambiente local:
 
@@ -211,8 +243,8 @@ Há ainda 11 moderadas e 1 baixa. A maioria trata de cache/self-hosting/Edge, qu
 |---|---|
 | `pnpm typecheck` | exit 0 |
 | `pnpm lint` | exit 0 |
-| `pnpm test` | 356 + 9 falhas esperadas |
-| `pnpm test:matrix` | 365 casos, exit 0. Corrigida a regra da área: o prefixo `PER` (perfil) também capturava `PERF` |
+| `pnpm test` | 366 + 9 falhas esperadas (entrega inicial: 356 + 9) |
+| `pnpm test:matrix` | 375 casos, exit 0 (entrega inicial: 365). Corrigida a regra da área: o prefixo `PER` (perfil) também capturava `PERF` |
 | `pnpm test:runner-canary` | OK (o Vitest falha quando deve) |
 | `CI_GATE_BUILD=offline pnpm test:ci` | APROVADO (typecheck, lint, unit + integração com cobertura, regressões pendentes, build de produção) |
 | `pnpm test:e2e` (Chromium local) | 12 aprovados, 3 pulados (dependem do Firestore Emulator, como antes) |
