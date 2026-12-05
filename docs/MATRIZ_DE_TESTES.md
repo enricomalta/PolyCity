@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-05T13:39:15.648Z · Vitest: 375 aprovados, 0 falhos, 0 pulados, 375 no total.
+> Gerado em 2026-12-05T15:59:28.259Z · Vitest: 397 aprovados, 0 falhos, 0 pulados, 397 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -189,7 +189,7 @@
 | POL-01 | POL-01: constantes globais da baseline | `tests/unit/catalog.test.ts` | ✅ aprovado |
 | POL-02 | POL-02: política padrão dentro das faixas (alíquotas 0–50, serviços 0–3) | `tests/unit/catalog.test.ts` | ✅ aprovado |
 
-## Desempenho (equivalência e regressão, Sprint 00.2) (42)
+## Desempenho (equivalência e regressão, Sprint 00.2) (64)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -206,15 +206,36 @@
 | PERF-38 | PERF-38: limite da janela deslizante: a queda sai do mínimo depois de 60 s, nem antes nem depois | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
 | PERF-39 | PERF-39: acima da capacidade do histórico (300 FPS) o segundo mais antigo, truncado, não conta | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
 | PERF-40 | PERF-40: congelamento em andamento conta como segundos com 0 quadros (queda real) | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
-| PERF-41 | PERF-41: aba oculta não é queda de FPS do jogo; a pausa continua registrada como 'aba oculta' | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-41 | PERF-41: aba oculta não é queda de FPS do jogo; a pausa fica registrada como suspensão | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
 | PERF-42 | PERF-42: 75 FPS com jitter de vsync determinístico (±1,5 ms) não gera mínimo falso | `tests/unit/performance-fps-window.test.ts` | ✅ aprovado |
+| PERF-43 | PERF-43: 75 FPS estáveis por 30 s com variação natural: mín/méd/máx estáveis em todas as leituras | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-43 | PERF-43: 75 FPS estáveis por 60 s com variação natural: mín/méd/máx estáveis em todas as leituras | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-43 | PERF-43: 75 FPS estáveis por 120 s com variação natural: mín/méd/máx estáveis em todas as leituras | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-43 | PERF-43: 75 FPS estáveis por 300 s com variação natural: mín/méd/máx estáveis em todas as leituras | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-44 | PERF-44: monitor de 60 Hz por 150 s (histórico enche e descarta várias vezes a 240 Hz) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-44 | PERF-44: monitor de 75 Hz por 150 s (histórico enche e descarta várias vezes a 240 Hz) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-44 | PERF-44: monitor de 120 Hz por 150 s (histórico enche e descarta várias vezes a 240 Hz) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-44 | PERF-44: monitor de 144 Hz por 150 s (histórico enche e descarta várias vezes a 240 Hz) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-44 | PERF-44: monitor de 240 Hz por 150 s (histórico enche e descarta várias vezes a 240 Hz) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-45 | PERF-45: reprodução do relato 1 — depois de completar 60 s o mínimo continua estável (reset, 75 Hz, 90 s) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-46 | PERF-46: reprodução do relato 2 — aba oculta 11 s antes e depois dos 60 s (events) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-46 | PERF-46: reprodução do relato 2 — aba oculta 11 s antes e depois dos 60 s (last-raf-hidden) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-46 | PERF-46: reprodução do relato 2 — aba oculta 11 s antes e depois dos 60 s (frame-before-visible) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-46 | PERF-46: reprodução do relato 2 — aba oculta 11 s antes e depois dos 60 s (no-events) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-47 | PERF-47: o intervalo entre o último quadro antes de ocultar e o primeiro após voltar não é um quadro real | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-48 | PERF-48: reset do monitor apaga tudo e recomeça sem segundos truncados (inclusive com a aba oculta) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-49 | PERF-49: queda real de FPS (vsync perdido) aparece inteira por exatamente 60 s, sem suavização | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-50 | PERF-50: congelamentos reais com a aba visível entram em tudo (0 FPS, frame máximo, quantidade e duração) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-51 | PERF-51: congelamento real seguido de aba oculta: o congelamento conta, a ocultação não | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-52 | PERF-52: limites da janela: depois de 60 s + 1 s nenhum quadro antigo influencia mín/méd/máx | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
+| PERF-53 | PERF-53: as leituras de 250 ms não alteram os valores (ler mais ou menos vezes dá o mesmo resultado) | `tests/unit/performance-long-run.test.ts` | ✅ aprovado |
 | PERF-22 | PERF-22: antes do primeiro quadro é 'aguardando' (null), nunca 0 | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-23 | PERF-23: FPS, frame time, p95/p99 e máximo corretos em ritmo estável | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-24 | PERF-24: leitura sem quadros novos é 'sem amostras', e o histórico continua | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-25 | PERF-25: congelamento real vira evento que sobrevive às leituras de 250 ms | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-26 | PERF-26: congelamento com Long Task sobreposta é marcado como da thread principal | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-27 | PERF-27: correlação com atualização do estado da cidade | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
-| PERF-28 | PERF-28: aba oculta é identificada (pausa não é do jogo) | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
+| PERF-28 | PERF-28: aba oculta é identificada como suspensão (pausa não é do jogo) | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-29 | PERF-29: descrição das mudanças de estado | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-30 | PERF-30: histórico limitado a 60 s (memória constante) | `tests/unit/performance-tracker.test.ts` | ✅ aprovado |
 | PERF-05 | PERF-05: resultados idênticos ao algoritmo sem cache em cidades fixas e aleatórias | `tests/unit/traffic-cache.test.ts` | ✅ aprovado |
@@ -228,6 +249,7 @@
 | PERF-04 | PERF-04: cenário L (1.647 construções) idêntico e mais rápido que o anterior | `tests/unit/utility-equivalence.test.ts` | ✅ aprovado |
 | PERF-31 | PERF-31: sem quadros mostra '—' e o estado, não FPS 0 | `tests/unit/components/devtools.dom.test.tsx` | ✅ aprovado |
 | PERF-32 | PERF-32: congelamento continua listado após várias atualizações de 250 ms | `tests/unit/components/devtools.dom.test.tsx` | ✅ aprovado |
+| PERF-54 | PERF-54: visibilitychange real: 11 s oculto viram suspensão, não congelamento nem frame de 11 s; revisão visível | `tests/unit/components/devtools.dom.test.tsx` | ✅ aprovado |
 | PERF-20 | PERF-20: casa ocupada à noite não cria PointLight e acende as janelas | `tests/unit/components/night-lights.dom.test.tsx` | ✅ aprovado |
 | PERF-21 | PERF-21: de dia, ou vaga, ou não residencial: janelas como na baseline | `tests/unit/components/night-lights.dom.test.tsx` | ✅ aprovado |
 | PERF-10 | PERF-10: nova resposta da API só com economia diferente não re-renderiza nada | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |

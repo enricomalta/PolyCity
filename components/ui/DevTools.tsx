@@ -14,6 +14,7 @@ import {
   Database,
   Gauge,
   Image as ImageIcon,
+  EyeOff,
   Snowflake,
   RotateCcw,
   X,
@@ -32,6 +33,7 @@ import {
 import {
   FREEZE_THRESHOLD_MS,
   HITCH_THRESHOLD_MS,
+  TRACKER_REVISION,
   type FreezeEvent,
   type SampleStatus,
 } from "@/lib/game/performance/tracker"
@@ -143,7 +145,6 @@ function ago(ms: number) {
 
 function freezeCause(event: FreezeEvent) {
   const parts: string[] = []
-  if (event.hidden) parts.push("aba oculta")
   if (event.programsDelta > 0) parts.push(`+${event.programsDelta} shader${event.programsDelta > 1 ? "s" : ""}`)
   parts.push(event.longTask ? `long task ${event.longTaskMs} ms` : "sem long task")
   if (event.stateUpdateLabel) parts.push(`estado: ${event.stateUpdateLabel}`)
@@ -223,6 +224,7 @@ export function DevToolsPanel({ onClose }: { onClose: () => void }) {
   const renderer = t?.renderer ?? null
   const status: SampleStatus = t?.status ?? "WAITING"
   const recentFreezes = t ? [...t.freezes].reverse().slice(0, 5) : []
+  const recentSuspensions = t ? [...t.suspensions].reverse().slice(0, 3) : []
   const recentLongTasks = t ? [...t.longTasks].reverse().slice(0, 5) : []
 
   return (
@@ -356,6 +358,26 @@ export function DevToolsPanel({ onClose }: { onClose: () => void }) {
                       <span className="font-mono font-semibold text-destructive">{formatMs(event.duration)}</span>
                       <span className="text-muted-foreground"> · {ago(snapshot.timestamp - event.startedAt)}</span>
                       <div className="text-muted-foreground">{freezeCause(event)}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+
+            <Section
+              title="Renderização suspensa (aba oculta)"
+              icon={
+                <EyeOff className="size-3" />
+              }
+            >
+              <Metric label="Suspensões" value={String(t?.suspensionCount ?? 0)} />
+              <Metric label="Tempo suspenso" value={formatMs(t?.suspensionTotalMs ?? 0)} />
+              {recentSuspensions.length > 0 && (
+                <ul data-testid="devtools-suspensions" className="mt-1 space-y-0.5">
+                  {recentSuspensions.map((event) => (
+                    <li key={event.startedAt} className="flex justify-between text-[10px] text-muted-foreground">
+                      <span>{ago(snapshot.timestamp - event.startedAt)} · fora das estatísticas</span>
+                      <span className="font-mono">{formatMs(event.duration)}</span>
                     </li>
                   ))}
                 </ul>
@@ -523,7 +545,8 @@ export function DevToolsPanel({ onClose }: { onClose: () => void }) {
             {/* Footer */}
             <div className="flex items-center justify-between border-t border-border/50 pt-2">
               <span className="text-[9px] text-muted-foreground">
-                Atualização: {PUBLISH_INTERVAL_MS} ms · histórico 60 s
+                Atualização: {PUBLISH_INTERVAL_MS} ms · histórico 60 s · monitor{" "}
+                <span data-testid="devtools-revision">{TRACKER_REVISION}</span>
               </span>
 
               <span className="font-mono text-[9px] text-primary">

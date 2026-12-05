@@ -170,8 +170,15 @@ export function startPerformanceMonitor() {
   resourceBaseline = performance.now()
   getTracker()
   startLongTaskObserver()
+  // Períodos com a aba oculta são suspensões da renderização (o navegador
+  // para o requestAnimationFrame), não quadros nem congelamentos do jogo.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") getTracker().markHidden()
+    else getTracker().markVisible()
+  })
+  window.addEventListener("pagehide", () => getTracker().markHidden())
+  window.addEventListener("pageshow", () => {
+    if (document.visibilityState !== "hidden") getTracker().markVisible()
   })
 }
 

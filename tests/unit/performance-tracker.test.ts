@@ -157,7 +157,7 @@ describe("PERF — DevTools / rastreador de desempenho", () => {
     expect(ctx.tracker.snapshot().freezes[1].stateUpdateLabel).toBeNull()
   })
 
-  it("PERF-28: aba oculta é identificada (pausa não é do jogo)", () => {
+  it("PERF-28: aba oculta é identificada como suspensão (pausa não é do jogo)", () => {
     const ctx = setup()
     ctx.tracker.recordFrame(renderer())
     frames(ctx, 10, 16)
@@ -168,7 +168,12 @@ describe("PERF — DevTools / rastreador de desempenho", () => {
     expect(ctx.tracker.snapshot().ongoingFreezeMs).toBeNull()
     ctx.setHidden(false)
     ctx.tracker.recordFrame(renderer())
-    expect(ctx.tracker.snapshot().freezes[0].hidden).toBe(true)
+    // Sprint 00.2 r3: suspensão registrada à parte, nunca como congelamento.
+    const snap = ctx.tracker.snapshot()
+    expect(snap.freezeCount).toBe(0)
+    expect(snap.freezes).toHaveLength(0)
+    expect(snap.suspensionCount).toBe(1)
+    expect(snap.suspensions[0].hiddenMs).toBe(5_000)
   })
 
   it("PERF-29: descrição das mudanças de estado", () => {
