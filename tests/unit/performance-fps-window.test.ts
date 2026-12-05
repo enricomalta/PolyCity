@@ -173,7 +173,7 @@ describe("PERF — FPS mín/méd/máx dos últimos 60 s", () => {
     expect(snap.ongoingFreezeMs).toBeCloseTo(2_500, 6)
   })
 
-  it("PERF-41: aba oculta não é queda de FPS do jogo; a pausa continua registrada como 'aba oculta'", () => {
+  it("PERF-41: aba oculta não é queda de FPS do jogo; a pausa fica registrada como suspensão", () => {
     const ctx = clock()
     ctx.tracker.recordFrame(null)
     render(ctx, 75, 10_000)
@@ -191,8 +191,10 @@ describe("PERF — FPS mín/méd/máx dos últimos 60 s", () => {
     expect(snap.fpsMin).toBeGreaterThanOrEqual(74)
     expect(snap.frameMax60s).toBeLessThan(HITCH_THRESHOLD_MS)
     expect(snap.frameP99).toBeLessThan(HITCH_THRESHOLD_MS)
-    expect(snap.freezeCount).toBe(1)
-    expect(snap.freezes[0].hidden).toBe(true)
+    // Sprint 00.2 r3: suspensão à parte, fora dos congelamentos reais.
+    expect(snap.freezeCount).toBe(0)
+    expect(snap.freezeTotalMs).toBe(0)
+    expect(snap.suspensionCount).toBe(1)
   })
 
   it("PERF-42: 75 FPS com jitter de vsync determinístico (±1,5 ms) não gera mínimo falso", () => {

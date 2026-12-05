@@ -8,6 +8,13 @@ Sem alteração de gameplay, regras, dados, dependências ou versão (continua 0
 
 ### Corrigido
 - **Congelamentos ao anoitecer, ao amanhecer e ao ocupar casas à noite (P1).** Cada casa ocupada criava uma `PointLight`, e cada mudança no número de luzes recompilava os shaders de todos os materiais. Agora há um pool fixo de 8 luzes reposicionadas perto da câmera, e todas as casas ocupadas acendem as janelas à noite. Nas medições: relinks 51–87 → 0 e pausas >250 ms 31–41 → 0–1.
+- **Painel F3 — aba oculta e verificação final (revisão `00.2-r3`).**
+  - O tempo com a aba oculta não entra mais em FPS mín/méd/máx, frame time, p95/p99, frame máximo, engasgos nem congelamentos; fica registrado à parte como "renderização suspensa".
+  - Antes, um último `requestAnimationFrame` executado já com a aba oculta apagava o sinalizador, e os ~11 s até a volta entravam como um quadro real (mín 0, frame máximo 11 s).
+  - Os períodos ocultos agora são registrados por tempo (`visibilitychange`, `pagehide`/`pageshow` e a leitura do estado como reserva).
+  - O buffer cobre 60 s a 300 Hz.
+  - O rodapé mostra a revisão do monitor. As oscilações do mínimo após 60 s relatadas na validação coincidem exatamente com o código anterior ao PR #4 (reprodução determinística em `docs/sprints/SPRINT_00.2.md`).
+  - Testes de longa duração PERF-43..54 com relógio simulado.
 - **Painel F3 — FPS mínimo/médio/máximo de 60 s (após a validação manual).** O segundo mais antigo da janela era cortado pelo limite móvel de 60 s e aparecia como "mínimo": a 75 FPS estáveis, o mínimo oscilava entre ~1 e 75. Agora só entram segundos completos, normalizados pela duração real, e os segundos com a aba oculta ficam fora. Quedas reais continuam aparecendo sem suavização. Testes PERF-33..42.
 - **Painel F3:** FPS, frame time e frame máximo não zeram mais juntos a cada 250 ms. "Sem amostras", "aguardando" e "aba oculta" agora aparecem como estados explícitos ("—"), e os congelamentos ficam registrados até o reset. Draw calls e triângulos mostram o total do quadro (antes, só a última chamada de render).
 

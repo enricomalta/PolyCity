@@ -98,6 +98,74 @@ Um commit por otimização, na ordem P6 → P5 → P4 → P1 → F3. Cada um pas
   O código anterior falha em 4 deles (PERF-33, 35, 41 e 42).
 - Motor de renderização, `PerformanceMonitor` e regras do jogo: inalterados.
 
+**Ajuste final do DevTools (revisão `00.2-r3`) — após a validação do PR #4.**
+
+*Relatos do proprietário:*
+1. 75 FPS estáveis. Logo após o reset: mín 74, méd 74,9, máx 75. Depois de completar 60 s: mín 58 e oscilando, méd 74,7, máx 76, com 4.499 quadros, p99 15,3 ms, frame máximo 20,1 ms, 0 engasgos, 0 congelamentos e 0 Long Tasks.
+2. Aba oculta ~11 s. Na volta: mín 0, méd 60,2, frame máximo 11.051,7 ms, 1 congelamento "aba oculta · sem long task".
+
+*Investigação (reprodução determinística, relógio simulado):*
+- **Consistência interna do relato 1.** Numa mesma leitura, "4.499 quadros nos últimos 60 s" com "média 74,7" é impossível no código do PR #4. Os segundos completos cobrem pelo menos 59 dos 60 s, então teriam ≥ 4.423 quadros, ou seja, média ≥ 74,97. No código do PR #3 (`dcb58a5`) é exatamente o esperado: (59 × 75 + 58) / 60 = 74,7, com o segundo truncado entrando no mínimo e no médio.
+- **Consistência interna do relato 2.** No código do PR #4, um evento marcado "aba oculta" implica que o mesmo intervalo foi marcado como oculto e excluído do frame máximo e do FPS. Então "aba oculta" com frame máximo de 11 s e mínimo 0 é impossível no PR #4, e é exatamente o comportamento do PR #3.
+- **Replay dos dois cenários nas duas versões:**
+
+| Cenário | PR #3 (`dcb58a5`) | PR #4 (`a1b3557`) | Proprietário |
+|---|---|---|---|
+| 1: mín antes de 60 s | 73, estável | 74, estável | 74 |
+| 1: mín depois de 60 s | **oscila 11–74** (ex.: mín 56, méd 74,7, 4.500 quadros) | 74, estável | **58 oscilando, méd 74,7, 4.499** |
+| 2: aba oculta 11 s | **mín 0, méd 61,1, frame máx 11.055, 1 congel. "aba oculta"** | mín 74, frame máx 13,3; **mas 1 congelamento de 11 s** | **mín 0, méd 60,2, máx 11.051,7, 1 congel. "aba oculta"** |
+| 2 + último rAF já oculto | mín 0, máx 11.053, evento não oculto | **mín 0, máx 11.053, evento não oculto** | — |
+
+*Causa raiz:*
+- **Relato 1:** é o defeito da janela truncada, já corrigido no PR #4. Os números do proprietário coincidem com o código do PR #3, e o código do PR #4 não oscila em nenhum cenário (PERF-43/44/45/49/52 passam nele). O mais provável é que o navegador ainda executava o pacote anterior: cache do navegador, servidor de desenvolvimento não reiniciado ou cópia local não atualizada. Por isso o rodapé do painel passa a mostrar a **revisão do monitor** (`00.2-r3`).
+- **Relato 2:** além do PR #3, o código do PR #4 tinha dois defeitos reais:
+  - a ocultação era um sinalizador por intervalo que o próprio quadro zerava. Se o navegador executasse um último `requestAnimationFrame` depois do `visibilitychange` (já oculto), o sinalizador sumia e os 11 s até a volta entravam como **um quadro real** (mín 0, frame máximo 11 s, congelamento);
+  - mesmo reconhecida, a ocultação contava como congelamento (quantidade e duração acumulada).
+- **Capacidade do buffer:** 240 Hz × 60 s era exatamente o limite. Com variação natural, o início da janela podia sair do histórico a 240 Hz. Esses segundos já eram descartados (nunca entravam truncados), mas a capacidade passou a 60 s a 300 Hz.
+- **Também revisados, sem defeito no PR #4:** limites inicial e final da janela; segundos parciais; alinhamento dos intervalos; FPS × frame time; leituras de 250 ms (ler mais vezes não altera nada, PERF-53).
+
+*Correção (só `tracker.ts`, `performance.ts` e o painel):*
+- **Períodos ocultos registrados por tempo:**
+  - `visibilitychange` hidden/visible, mais `pagehide`/`pageshow`;
+  - como reserva, a leitura de `document.visibilityState` a cada quadro e a cada leitura do painel.
+- **Intervalo que toca um período oculto é suspensão, não quadro.** Inclui o intervalo entre o último quadro antes da ocultação e o primeiro após a volta. Fica fora de:
+  - FPS mín/méd/máx e FPS atual;
+  - frame time, p95/p99 e frame máximo;
+  - engasgos;
+  - congelamentos e sua duração acumulada.
+  Os segundos que tocam a suspensão não entram no FPS de 60 s.
+- **Suspensões registradas à parte:** seção "Renderização suspensa (aba oculta)", com quantidade, tempo e lista.
+- **Congelamento real com a aba visível continua entrando em tudo**, inclusive 0 FPS. Sem suavização, filtro ou mínimo fixo.
+
+*Testes (relógio simulado; 300 s rodam em < 1 s):*
+- `tests/support/perfSim.ts` simula o navegador:
+  - quadros na grade de vsync com atraso de callback reprodutível (semente);
+  - leitura do painel a cada 250 ms com deriva de `setInterval`;
+  - quatro ordens de eventos de troca de aba.
+- `tests/unit/performance-long-run.test.ts` (PERF-43..53):
+  - 75 FPS por 30, 60, 120 e 300 s;
+  - monitores de 60, 75, 120, 144 e 240 Hz por 150 s, com o buffer enchendo e descartando;
+  - replay dos dois relatos;
+  - troca de aba antes e depois dos 60 s nas quatro ordens;
+  - intervalo da volta não conta como quadro;
+  - reset (inclusive com a aba oculta);
+  - queda real por vsync perdido, visível por exatamente 60 s;
+  - congelamentos reais visíveis;
+  - congelamento seguido de ocultação;
+  - limite da janela;
+  - leituras que não alteram valores.
+- `tests/unit/components/devtools.dom.test.tsx` PERF-54: `visibilitychange` real do documento até o painel, mais a revisão exibida.
+- Atualizados para a nova regra (definida pelo proprietário: ocultação não é congelamento): PERF-28 e PERF-41. Agora exigem 0 congelamentos e 1 suspensão.
+
+*Detecção nas versões anteriores (os mesmos 43 testes do monitor; só para compilar, as versões antigas receberam `markVisible` vazio e as constantes novas):*
+
+| Versão | Falhas | Por defeito do algoritmo | Só por falta dos campos novos |
+|---|---|---|---|
+| PR #3 `dcb58a5` | 26 | 22: mínimo a 1–2 FPS em todos os monitores, janela truncada, aba oculta com mín 0 e frame de 11 s, queda real distorcida | 4 (PERF-31, 32, 50, 54) |
+| PR #4 `a1b3557` | 13 | 9: aba oculta contada como congelamento; último rAF oculto apaga a ocultação (mín 0, intervalo de 11 s contado como quadro) | 4 (PERF-31, 32, 50, 54) |
+
+Os testes do relato 1 (PERF-43/44/45/49/52) passam no PR #4 e falham no PR #3.
+
 **Como ler os números do proprietário (69 FPS, 1.168 draws etc.).** Os 1.168 draw calls do painel antigo eram só da última chamada de render. O painel novo mostra o total do quadro, então o número **sobe** sem que a cena tenha mudado.
 
 ## 3. Medições antes × depois
@@ -229,13 +297,14 @@ Há ainda 11 moderadas e 1 baixa. A maioria trata de cache/self-hosting/Edge, qu
    - `firebase-admin` 14 é major e precisa de avaliação própria.
 
 ## 7. Testes
-- `pnpm test`: 34 arquivos, **366 aprovados + 9 falhas esperadas** (KD pendentes, `it.fails`), já com a correção do FPS de 60 s. Na entrega inicial da sprint: 356 + 9. Antes da sprint: 324 + 9.
+- `pnpm test`: 35 arquivos, **388 aprovados + 9 falhas esperadas** (KD pendentes, `it.fails`), já com o ajuste final do DevTools (`00.2-r3`). Correção do PR #4: 366 + 9. Entrega inicial da sprint: 356 + 9. Antes da sprint: 324 + 9.
 - Novos testes:
   - PERF-01..09 (equivalência P6/P5);
   - PERF-10..14 (memo P4);
   - PERF-15..21 (P1);
   - PERF-22..32 (F3);
-  - PERF-33..42 (FPS mín/méd/máx de 60 s, correção pós-validação).
+  - PERF-33..42 (FPS mín/méd/máx de 60 s, correção pós-validação);
+  - PERF-43..54 (execuções longas, monitores de 60–240 Hz, aba oculta, reset; ajuste final).
 - Na matriz, todos ficam na área "Desempenho (equivalência e regressão, Sprint 00.2)".
 - Gates executados no ambiente local:
 
@@ -243,11 +312,11 @@ Há ainda 11 moderadas e 1 baixa. A maioria trata de cache/self-hosting/Edge, qu
 |---|---|
 | `pnpm typecheck` | exit 0 |
 | `pnpm lint` | exit 0 |
-| `pnpm test` | 366 + 9 falhas esperadas (entrega inicial: 356 + 9) |
-| `pnpm test:matrix` | 375 casos, exit 0 (entrega inicial: 365). Corrigida a regra da área: o prefixo `PER` (perfil) também capturava `PERF` |
+| `pnpm test` | 388 + 9 falhas esperadas (PR #4: 366 + 9; entrega inicial: 356 + 9) |
+| `pnpm test:matrix` | 397 casos, exit 0 (PR #4: 375; entrega inicial: 365). Corrigida a regra da área: o prefixo `PER` (perfil) também capturava `PERF` |
 | `pnpm test:runner-canary` | OK (o Vitest falha quando deve) |
 | `CI_GATE_BUILD=offline pnpm test:ci` | APROVADO (typecheck, lint, unit + integração com cobertura, regressões pendentes, build de produção) |
-| `pnpm test:e2e` (Chromium local) | 12 aprovados, 3 pulados (dependem do Firestore Emulator, como antes) |
+| `pnpm test:e2e` (Chromium local) | entrega inicial: 12 aprovados, 3 pulados (dependem do Firestore Emulator). No ajuste final (`00.2-r3`) **não executado localmente** (o ambiente recriado não tinha o Chromium local); E2E Chromium e WebKit executados pela CI do GitHub |
 
 - A CI do GitHub roda no PR e no merge (resultado no relatório).
 
@@ -265,8 +334,16 @@ Há ainda 11 moderadas e 1 baixa. A maioria trata de cache/self-hosting/Edge, qu
    - as luzes acompanham a câmera.
 5. Esperar o **amanhecer (06:00)**: janelas apagam, sem travada.
 6. Construir e demolir ruas e casas: o tráfego segue as ruas novas, desvia das demolidas e não some carro.
-7. Alternar de aba e voltar: o painel mostra "Aba em segundo plano" e o evento é marcado como "aba oculta", não como congelamento do jogo.
-8. Se houver travada:
+7. Alternar de aba e voltar:
+   - durante a ocultação o painel mostra "Aba em segundo plano";
+   - na volta, FPS mín/méd, frame máximo, p99, engasgos e congelamentos **não** mudam;
+   - o tempo aparece só em "Renderização suspensa (aba oculta)".
+8. **Antes de validar o monitor**, conferir no rodapé do painel a revisão **`monitor 00.2-r3`**. Se aparecer outra revisão, ou nenhuma:
+   - atualizar a cópia local (`git pull` na `newArena`);
+   - parar o `pnpm dev`, apagar a pasta `.next` e iniciar de novo;
+   - recarregar a página sem cache (Ctrl+Shift+R).
+9. FPS por mais de 2 min sem mexer em nada: mín/méd/máx ficam a ±1 do FPS atual também **depois** dos 60 s. Uma queda real (ex.: girar a câmera sobre a cidade inteira) aparece no mínimo e sai depois de 60 s.
+10. Se houver travada:
    - anotar o que o painel lista (duração, "sem long task"/"long task", "+N shaders", "estado: …");
    - enviar a captura;
    - o botão ↺ zera o histórico.
