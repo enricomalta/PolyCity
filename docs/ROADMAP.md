@@ -36,6 +36,15 @@ O proprietário aprovou o planejamento consolidado das **52 sprints** (aprovaç�
 | D-15 | **Critérios de atividade e reformulação do teste do KD-06** (aprovação de D-13/D-14). A reformulação na 00.4 verifica: ausência de processamento duplicado; equivalência entre frequências de requisição para a mesma sequência de atividade e ausência; limite de 24 h por período contínuo de ausência; preservação do desgaste acumulado; independência entre renderização e simulação; consistência entre abas. **Requisição automática, polling ou reconexão não caracteriza, sozinha, nova sessão ativa.** Critérios confiáveis de atividade definidos na 00.4. Atualizações descritivas autorizadas: mapeamento da matriz, rótulo do `describe` e comentário do código para "00.4", sem mudar asserções nem comportamento | `docs/sprints/SPRINT_00.4.md` §11; `docs/sprints/SPRINT_01.md` §10 |
 | D-16 | **`PERSISTENCE_BACKEND` aprovado** como nome da variável de seleção de persistência, com os valores conceituais `firebase` e `postgresql`. Implementação e validação **exclusivamente na Sprint 00.3**. Uma única fonte autoritativa por ambiente. Nenhuma variável nova foi configurada na Vercel nesta etapa | `docs/sprints/SPRINT_00.3.md` §4.1 (T-5) |
 
+## Decisão do proprietário — Sprint 02.1 (prompt 9, 2026-12-14)
+
+O proprietário aprovou tecnicamente a Sprint 02 e **autorizou a Sprint 02.1 — DebugTools** entre a 02 e a 00.3. A ordem passa a ser **02 → 02.1 → 00.3 → 00.4 → 00.5 → 03 …** e o roadmap passa de 52 para **53 sprints**. Nenhuma sprint existente foi removida ou renumerada. Decisões registradas:
+- correção do KD-01 e janelas graduais mantidas;
+- sincronização do relógio do navegador com um horário autoritativo do servidor passa a ser **requisito da Sprint 00.4**;
+- as 5 falhas esperadas (`it.fails`) continuam preservadas;
+- a validação manual da 02 é feita **em conjunto** com a 02.1, usando os controles de tempo do DebugTools (`docs/ROTEIRO_VALIDACAO_MANUAL.md` §10);
+- regra permanente: toda sprint futura atualiza os registros do DebugTools (`docs/PROMPT_MESTRE.md`, seção "Integração com DebugTools").
+
 ## Sequência real de execução (histórico, sem reescrita)
 
 | Ordem | Etapa | Data | PR / merge em `newArena` | Status |
@@ -47,11 +56,12 @@ O proprietário aprovou o planejamento consolidado das **52 sprints** (aprovaç�
 | 5 | Sprint 01, retificação tributária (0–100%) | 2026-12-14 | PR #7 → `f63c7eb` | **APROVADA** (junto com a 01) |
 | 6 | Planejamento: expansão do roadmap (este documento) | 2026-12-14 | PR de documentação para a `newArena` | **APROVADO** (planejamento; D-01..D-09) |
 | 7 | Decisões D-13..D-16 (KD-06 → 00.4; transição do Supabase) | 2026-12-14 | PR #9 → `fc894c0` | registrado (documentação) |
-| 8 | Sprint 02 (dia/noite, céu, iluminação e sincronização; KD-01) | 2026-12-14 | PR #10 (merge na `newArena`; hash no `git log`) | **AGUARDANDO VALIDAÇÃO** |
+| 8 | Sprint 02 (dia/noite, céu, iluminação e sincronização; KD-01) | 2026-12-14 | PR #10 → `8e65c19` | **AGUARDANDO VALIDAÇÃO** (aprovada tecnicamente; validação manual conjunta com a 02.1) |
+| 9 | Sprint 02.1 (DebugTools: God Mode, Simulation Control Center, Runtime Editor) | 2026-12-14 | PR #11 (merge na `newArena`; hash no `git log`) | **AGUARDANDO VALIDAÇÃO** |
 
 As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. Elas não precedem a 01 historicamente, apesar da numeração "00.x", que indica caráter técnico.
 
-**Ordem aprovada a partir daqui** (D-01 e D-02; justificativa em `docs/PLANO_ESCALABILIDADE.md` §7): homologar 01 → **02** → 00.3 → 00.4 → 00.5 → 03 → … → 16 → 17 → 17.1 → 17.2 → 17.3 → 18 → 19 → 19.1 → 20 → 21 → 22 → **25 → 23** → 24 → 26 → 27 → 28 … 42. A alternativa B (00.3–00.5 antes da 02) foi descartada.
+**Ordem aprovada a partir daqui** (D-01 e D-02; justificativa em `docs/PLANO_ESCALABILIDADE.md` §7): homologar 01 → **02** → **02.1** → 00.3 → 00.4 → 00.5 → 03 → … → 16 → 17 → 17.1 → 17.2 → 17.3 → 18 → 19 → 19.1 → 20 → 21 → 22 → **25 → 23** → 24 → 26 → 27 → 28 … 42. A alternativa B (00.3–00.5 antes da 02) foi descartada.
 
 ## Tabela completa
 
@@ -61,7 +71,8 @@ As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. 
 | 00.1 | baseline | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 | **APROVADA** (com ressalvas) | Emulador/E2E/WebKit na CI ✅; jogo manual pendente | G |
 | 00.2 | baseline | Desempenho: P1, P4, P5, P6 e painel F3 | Diagnóstico de desempenho | **APROVADA** | — | G |
 | 01 | 0.7.0 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | 00, 00.1, 00.2 | **APROVADA** (com ressalvas) | Validação manual (§6 e §9 do relatório) e decisões do §8 | G |
-| 02 | 0.7.0 | Dia/noite, céu, iluminação e sincronização (KD-01) | 01 | **AGUARDANDO VALIDAÇÃO** | KD-01 promovido; visual noturno preservado | M |
+| 02 | 0.7.0 | Dia/noite, céu, iluminação e sincronização (KD-01) | 01 | **AGUARDANDO VALIDAÇÃO** | KD-01 promovido; visual noturno preservado; validação manual conjunta com a 02.1 | M |
+| 02.1 | 0.7.0 (ferramenta) | DebugTools: God Mode, Simulation Control Center e Runtime Editor (F4), com registros de módulos/parâmetros/comandos/eventos/entidades/cenários, cenários experimentais isolados, snapshots, JSON A/B/C e regressão | 02 | **AGUARDANDO VALIDAÇÃO** | Controles reais e verificáveis; categorias futuras bloqueadas; autorização no servidor; cidades reais intactas; seção "Integração com DebugTools" no PROMPT_MESTRE | GG |
 | 00.3 | técnica | Migração para Supabase e PostgreSQL + contratos de coordenadas e territórios | 01 homologada e 02 (D-01); projeto `polycity-dev` criado (D-09); ⏳ autenticação | PENDENTE | Paridade total nos dois adaptadores; RLS deny-by-default; migração idempotente | GG |
 | 00.4 | técnica | Motor de simulação, persistência inteligente, LOD de simulação, AR-01, limites offline (D-03/D-10) e **KD-06** (antecipado, D-13) | 00.3 | PENDENTE | Paridade com a Sprint 01; simulação sem aba aberta; GET sem escrita indevida; **KD-06 promovido** (regra reformulada para a D-10) | GG |
 | 00.5 | técnica | Escalabilidade e observabilidade; reavaliar P2/P3/P7; orçamento gráfico e de assets | 00.4 | PENDENTE | Relatório de benchmarks e orçamentos aprovado | G |
@@ -110,7 +121,7 @@ As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. 
 | 41 | 1.0.0 | Escalabilidade e balanceamento final | 40 | PENDENTE | Metas de desempenho e custo atingidas | GG |
 | 42 | 1.0.0 | Release 1.0.0 | 41 | PENDENTE | Aceite explícito; versão 1.0.0 | G |
 
-Prompts operacionais: `docs/sprints/SPRINT_<n>.md` (todos existem, de 00 a 42, incluindo 00.3–00.5, 17.1–17.3 e 19.1).
+Prompts operacionais: `docs/sprints/SPRINT_<n>.md` (todos existem, de 00 a 42, incluindo 00.3–00.5, 17.1–17.3, 19.1 e 02.1 — 53 sprints).
 
 ### Texto original da organização (preservado)
 

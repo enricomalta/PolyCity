@@ -66,6 +66,21 @@ export function CameraController({ speed = 14 }: { speed?: number }) {
     }
   }, [])
 
+  // DebugTools (02.1): "Focar tile" / "Recentralizar" — somente visual. O
+  // evento traz coordenadas de mundo; câmera e alvo se movem juntos.
+  useEffect(() => {
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent<{ x: number; z: number }>).detail
+      if (!controls?.target || !detail || !Number.isFinite(detail.x) || !Number.isFinite(detail.z)) return
+      const delta = new THREE.Vector3(detail.x - controls.target.x, 0, detail.z - controls.target.z)
+      camera.position.add(delta)
+      controls.target.add(delta)
+      controls.update()
+    }
+    window.addEventListener("polycity:camera-focus", focus)
+    return () => window.removeEventListener("polycity:camera-focus", focus)
+  }, [camera, controls])
+
   const forward = useRef(new THREE.Vector3())
   const right = useRef(new THREE.Vector3())
   const move = useRef(new THREE.Vector3())

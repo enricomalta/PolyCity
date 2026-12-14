@@ -1,11 +1,11 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-14T20:21:48.109Z · Vitest: 455 aprovados, 0 falhos, 0 pulados, 455 no total.
+> Gerado em 2026-12-14T21:22:46.930Z · Vitest: 527 aprovados, 0 falhos, 0 pulados, 527 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
-## Relógio e tempo (37)
+## Relógio e tempo (40)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -46,6 +46,9 @@
 | CLK-26 | CLK-26: falha de rede é repetida após o intervalo mínimo (antes: nunca repetida até o F5) | `tests/unit/dayNight.test.ts` | ✅ aprovado |
 | CLK-27 | CLK-27: espera exponencial limitada (5 s → 60 s); tentativas cobrem mais que um período; a transição seguinte reabre | `tests/unit/dayNight.test.ts` | ✅ aprovado |
 | CLK-28 | CLK-28: nova transição durante um pedido em andamento continua pendente após a resposta | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-29 | CLK-29: modo real devolve exatamente o instante real (comportamento da Sprint 02 intacto) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| CLK-30 | CLK-30: fixo mantém o horário; acelerado avança speed× a partir do horário escolhido | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| CLK-31 | CLK-31: só o céu e as janelas consomem o relógio visual (HUD, sincronização e servidor não) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 
 ## Economia (58)
 
@@ -494,7 +497,76 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## UI e navegador (21)
+## DebugTools (Sprint 02.1) (64)
+
+| ID | Cenário / regra | Arquivo | Resultado |
+|---|---|---|---|
+| DBG-I-01 | DBG-I-01: sem DEBUGTOOLS_ENABLED tudo fica desativado e nada é gravado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-02 | DBG-I-02: NODE_ENV=development sozinho não habilita | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-03 | DBG-I-03: habilitado, mas uid fora da allowlist → 403 FORBIDDEN | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-04 | DBG-I-04: papel somente leitura não cria cenário | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-05 | DBG-I-05: sem token → 401; token inválido → 401 | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-06 | DBG-I-06: comando fora da allowlist, campo extra, JSON inválido e cliente-only → 400 | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-07 | DBG-I-07: limite de taxa por usuário → 429 | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-08 | DBG-I-08: cenário em branco grava só em debug*; cities/ e users/ intactos | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-09 | DBG-I-09: cópia da minha cidade não altera a cidade real (preservação dos saves normais) | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-10 | DBG-I-10: outro usuário autorizado não acessa o cenário alheio | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-11 | DBG-I-11: rotas do jogador continuam iguais e nunca tocam debug* | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-12 | DBG-I-12: ajustar saldo (adicionar/remover/definir/zerar) é exato e entra no histórico | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-13 | DBG-I-13: commandId repetido não duplica o efeito | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-14 | DBG-I-14: revisão esperada divergente → 409 sem alterar nada | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-15 | DBG-I-15: avançar 1 dia aplica 48 lançamentos; sem economia o caixa não muda | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-16 | DBG-I-16: congelar despesas mantém o caixa; balanceamento substituído muda o custo real | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-17 | DBG-I-17: patch de configuração (A) validado é aplicado; item com reinício é recusado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-18 | DBG-I-18: ciclos manuais não movem o relógio | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-19 | DBG-I-19: alíquota e verba passam pela ação real SET_POLICY | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-20 | DBG-I-20: ir para 18:00 nunca retrocede; ir para dia passado é recusado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-21 | DBG-I-21: pausar congela; retomar com velocidade 10× avança 10 min de jogo por minuto real | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-22 | DBG-I-22: 1 tick = 30 s de jogo-real; salto em passos diários equivale ao agregado no caixa sem moradores | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-23 | DBG-I-23: população sintética e remoção preservam a integridade referencial | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-24 | DBG-I-24: OCCUPY real funciona na cópia com redes; override de felicidade é explícito | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-25 | DBG-I-25: construção com caixa negativo é recusada; com construção gratuita não cobra | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-26 | DBG-I-26: dinheiro ilimitado fixa o caixa e restaura o anterior ao desligar | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-27 | DBG-I-27: desgaste de via segue os limites do motor; evento de dano é registrado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-28 | DBG-I-28: restaurar snapshot volta o estado inteiro e pausa o relógio (sem subtrair timestamps) | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-29 | DBG-I-29: desfazer e refazer; comando novo invalida o refazer | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-30 | DBG-I-30: excluir cenário remove documentos debug* e mantém o resto | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-31 | DBG-I-31: limite de 5 cenários por usuário | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-32 | DBG-I-32: cenário exportado (B) não contém credenciais nem uid | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-33 | DBG-I-33: importar com replay reproduz o estado final esperado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-34 | DBG-I-34: importação inválida é recusada com prévia de erros e nada é criado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-35 | DBG-I-35: perfil de regressão (C) passa; resultado adulterado falha | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-36 | DBG-I-36: presets usam comandos reais | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-39 | DBG-I-39: 2.000 cidadãos sintéticos + 1 ano em passos diários dentro do orçamento de tempo e do documento | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-37 | DBG-I-37: todo comando de servidor do registro tem execução real (nenhum controle falso) | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-38 | DBG-I-38: coeficientes padrão continuam idênticos aos da Sprint 01 | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-01 | DBG-01: ids únicos e referências cruzadas válidas (módulo ↔ comando ↔ parâmetro ↔ evento) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-02 | DBG-02: todo módulo tem nome, descrição, sprint, versão, dependências e critério | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-03 | DBG-03: módulos bloqueados não têm comandos nem parâmetros (nenhum controle falso) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-04 | DBG-04: categorias do roadmap visíveis desde a v1 com a sprint correta | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-05 | DBG-05: desbloqueio progressivo — mecânicas existentes ativas, controles 00.3/00.4 bloqueados por item | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-06 | DBG-06: God Mode declara regras suspensas, escopo e término | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-07 | DBG-07: parâmetros de balanceamento apontam para os coeficientes reais com o valor de fábrica | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-08 | DBG-08: busca global sem acento encontra módulos bloqueados e comandos | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-09 | DBG-09: presets e inspetores só usam comandos registrados | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-10 | DBG-10: comando desconhecido, campos extras e args fora do esquema são recusados | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-11 | DBG-11: tipos, faixas e opções dos argumentos | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-12 | DBG-12: comandos de cliente nunca são aceitos pelo servidor; comando de cenário exige sandboxId | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-13 | DBG-13: pausado congela; velocidade multiplica; reancorar preserva o instante | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-14 | DBG-14: próximo hh:mm nunca é zero nem negativo; dia passado → null | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-15 | DBG-15: salto em passos cobre exatamente o total | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-16 | DBG-16: gerador com semente é determinístico e em [0,1) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-17 | DBG-17: integridade referencial, ids duplicados e casas ocupadas sem moradores | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-18 | DBG-18: patch A contém só diferenças efetivas, com origem, unidade e autoridade | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-19 | DBG-19: importação valida versão, commit, ids, faixas e valor anterior; nunca código | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-20 | DBG-20: credenciais e identidade são detectadas em qualquer profundidade | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-21 | DBG-21: cenário B e perfil C recusam formato errado e comandos fora da allowlist | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-22 | DBG-22: tolerâncias absolutas e relativas | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-23 | DBG-23: precisa de DEBUGTOOLS_ENABLED=true exato E uid na allowlist; NODE_ENV não conta | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-24 | DBG-24: limite de taxa por janela e por usuário | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+| DBG-25 | DBG-25: matriz documenta todo módulo, comando, parâmetro e evento com o estado do registro | `tests/unit/debugtools.test.ts` | ✅ aprovado |
+
+## UI e navegador (26)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -503,6 +575,11 @@
 | UI-42 | UI-42: após F5 (montagem nova) o estado é igual ao da cena que ficou aberta | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-43 | UI-43: sem cidade (clockStartedAt ausente ou inválido) fica no dia, como na baseline | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-44 | UI-44: brilho das janelas segue o degrau de intensidade; noite plena igual à baseline (0,9) | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
+| UI-45 | UI-45: F4 abre o DebugTools, F3 abre o DevTools e os dois convivem abertos | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
+| UI-46 | UI-46: servidor desativado → aviso, registro navegável e nenhum comando habilitado | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
+| UI-47 | UI-47: todas as categorias visíveis; módulo bloqueado mostra sprint e nenhum controle | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
+| UI-48 | UI-48: relógio visual fixo muda só a aparência (indicador) e volta ao real | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
+| UI-49 | UI-49: comando de servidor envia commandId, sandboxId e revisão esperada; argumento inválido nem sai do navegador | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
 | UI-30 | UI-30: só 404 CITY_NOT_CREATED abre a criação de cidade | `tests/unit/components/game-page.dom.test.tsx` | ✅ aprovado |
 | UI-31 | UI-31: erro 500 mostra a falha (sem modal de criação) e 'Tentar novamente' refaz a leitura | `tests/unit/components/game-page.dom.test.tsx` | ✅ aprovado |
 | UI-32 | UI-32: 401 oferece entrar novamente (logout → login), nunca a criação | `tests/unit/components/game-page.dom.test.tsx` | ✅ aprovado |

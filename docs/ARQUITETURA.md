@@ -31,12 +31,14 @@ app/
   api/cities/[cityId]/route.ts          # GET (carregar) / POST (criar) cidade
   api/cities/[cityId]/actions/route.ts  # POST ação de jogo
   api/profile/route.ts                  # GET / POST perfil (renomear uma vez)
+  api/debug/route.ts                    # DebugTools (Sprint 02.1): status, cenários experimentais, comandos
 components/
   game/   CityScene.tsx (cena R3F), Building.tsx, Road.tsx, Bridge.tsx, GroundTiles.tsx,
           TrafficSystem, CameraController, GameShell, CityCreationModal, ...
   hud/    GameHUD, TopBar, ResourceBar, BuildMenu, ToolBar, GameToast
   mayor/  MayorPanel.tsx, MayorShell.tsx
   auth/, brand/, ui/ (DevTools, button, loader)
+  debug/  DebugTools.tsx (F4), CommandForm, panels, useDebugTools — Sprint 02.1
 hooks/
   useAuth.tsx      # contexto de sessão (Firebase ou convidado local em localStorage)
   useGame.tsx      # contexto do jogo: estado autoritativo + ações + laço de 1 s do relógio
@@ -55,6 +57,10 @@ lib/
     roadAutoTile.ts, traffic.ts, utilityNetwork.ts, citizens.ts
     buildings.ts   # catálogo de 42 tipos; constants.ts (GRID_SIZE 32, STARTING_MONEY 5000)
     performance/   # utilitários de desempenho da cena (não cobertos)
+  debug/           # DebugTools (Sprint 02.1): registry/ (módulos, comandos, parâmetros, eventos,
+                   # inspetores, presets), contracts.ts (JSON A/B/C), validation.ts (allowlist),
+                   # time.ts e visualClock.ts (relógio virtual do cenário / visual local),
+                   # invariants.ts, exporters.ts, server/ (access, rateLimit, engine, service — server-only)
 services/game/     # GameService (interface) → apiGameService (HTTP)
 types/             # city.ts, game.ts, auth.ts — contratos compartilhados cliente/servidor
 docs/              # planejamento (PROMPT_MESTRE, ROADMAP, sprints/) + docs técnicos (Sprint 00)

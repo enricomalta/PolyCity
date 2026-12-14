@@ -1,0 +1,86 @@
+# DebugTools — contratos JSON A, B e C (Sprint 02.1)
+
+> Implementação: `lib/debug/contracts.ts` (tipos e validadores) e `lib/debug/exporters.ts` (geração). Versão do esquema: `DEBUGTOOLS_SCHEMA_VERSION = 1`. Versão do registro: `DEBUGTOOLS_REGISTRY_VERSION = "02.1.0"` (`lib/debug/version.ts`). Testes: DBG-18..22, DBG-I-17, DBG-I-32..35.
+
+## 0. Cabeçalho comum
+
+Todo arquivo começa com:
+
+| Campo | Tipo | Regra |
+|---|---|---|
+| `format` | string | `polycity.debugtools.configPatch` (A), `polycity.debugtools.scenario` (B) ou `polycity.debugtools.regressionProfile` (C) |
+| `schemaVersion` | inteiro | Diferente da versão suportada → erro |
+| `gameVersion` | string | Diferente da atual → aviso |
+| `baseCommit` | string | Commit do build (`VERCEL_GIT_COMMIT_SHA` ou `local`); diferente → aviso |
+| `registryVersion` | string | Diferente → erro (ids e esquemas de argumentos podem ter mudado) |
+| `exportedAt` | string ISO | Informativo |
+
+Regras gerais: chaves de identidade ou credencial (`ownerId`, `uid`, `email`, `token`, `password`, `privateKey`, `apiKey`, `secret`, `credential(s)`, `refreshToken`, `serviceAccount`, `authorization`) são **erro** em qualquer profundidade. Nenhum campo é executado como código. Toda importação mostra uma prévia antes de aplicar.
+
+## A. Patch de configuração (`configPatch`)
+
+Gerado pelo módulo **Balanceamento** a partir das substituições do cenário. Contém **só diferenças efetivas**.
+
+```json
+{
+  "format": "polycity.debugtools.configPatch",
+  "schemaVersion": 1, "gameVersion": "0.6.0.2", "baseCommit": "local", "registryVersion": "02.1.0",
+  "exportedAt": "2026-12-14T12:00:00.000Z",
+  "profileName": "custo-operacional-alto",
+  "description": "Teste de custo operacional",
+  "changes": [{
+    "parameterId": "balance.serviceOperationCostPerResidentPerLevel",
+    "sourceFile": "lib/game/balance.ts",
+    "sourceSymbol": "SERVICE_OPERATION_COST_PER_RESIDENT_PER_LEVEL",
+    "previousValue": 0.1, "newValue": 0.15,
+    "unit": "$/dia por morador e nível",
+    "reason": "...", "authority": "DebugTools (cenário experimental)",
+    "requiresRestart": false
+  }]
+}
+```
+
+Validação: `parameterId` registrado e substituível no cenário; `newValue` dentro da faixa do parâmetro; `previousValue` diferente do código atual → aviso; parâmetro que exige reinício → aviso na prévia e recusa na aplicação ao cenário. Aplicar no código real = PR revisado (o arquivo serve de especificação).
+
+## B. Cenário (`scenario`)
+
+Exportado de um cenário experimental (`GET /api/debug?sandboxId=ID&export=scenario`) e importado por `scenario.import`.
+
+| Campo | Conteúdo |
+|---|---|
+| `name`, `description`, `seed` | Identificação e semente da cidade |
+| `initialState.city` | Estado do snapshot **inicial**: nome, seed, caixa, `lastTickAt`, `clockStartedAt`, `timeStage`, `policy`, `regions`, `buildings`, `citizens`, `terrainOverrides` (sem dono) |
+| `initialState.virtualNow` | Instante virtual inicial |
+| `snapshotRef` | Snapshot de origem (`initial`) |
+| `configs` | `balanceOverrides`, `godMode`, `flowFreeze`, `happinessOverride` no início |
+| `entities` | Contagens (construções, cidadãos, regiões) para a prévia |
+| `commands` | Log de replay: entradas com id, comando, argumentos, origem e instantes simulado e real dos comandos reexecutáveis (no máximo 500) |
+| `events` | Subconjunto de `commands` com `event.trigger` (informativo) |
+| `simulatedTime` | Início e fim virtuais (ms e rótulo "Dia N hh:mm") |
+| `expectedFinalState` | Métricas finais (`money`, `population`, `citizens`, `buildings`, `happiness`, `energy`, `water`, `day`, `totalMinutes`, `budgetNet`, `employed`) |
+
+**Replay:** a importação cria um cenário a partir de `initialState`, aplica `configs` e reexecuta `commands` em ordem, cada um no seu `simulatedAt`, com a mesma semente. Comandos não reexecutáveis (`sandbox.create/delete/recalculate`, `time.pause/resume/setSpeed`, `snapshot.*`, `history.*`, `scenario.import`, `regression.run`) não entram no log: a pausa e a velocidade já estão representadas pelos `simulatedAt`. O resultado é comparado com `expectedFinalState` pelas tolerâncias padrão (§C).
+
+## C. Perfil de regressão (`regressionProfile`)
+
+Executado no servidor por `regression.run`, que cria um cenário experimental de origem `regression` (conta no limite de 5) com o relatório, para inspeção posterior.
+
+| Campo | Conteúdo |
+|---|---|
+| `testId`, `commit`, `description` | Identificação |
+| `initialScenario` | Um arquivo B completo |
+| `configs`, `commands`, `events` | Configuração e passos (mesma allowlist) |
+| `expectedResults` | Métricas esperadas |
+| `invariants` | Subconjunto de `referentialIntegrity`, `noDuplicateIds`, `occupiedHomesHaveCitizens`, `moneyFinite`, `citizensWithinLimit`, `buildingsInsideMap` |
+| `metrics` | `server` (métricas medidas na exportação) e `render` (FPS etc., informativo; `null` no servidor) |
+| `tolerances` | Por métrica: `{mode: "absolute" | "relative", value}` |
+| `environment` | `runtime`, `viewport`, `gameVersion`, `registryVersion` |
+
+**Tolerâncias padrão** (`DEFAULT_TOLERANCES`), justificadas porque a composição das famílias usa sorteio do motor: `money` relativa 5%, `budgetNet` relativa 10%, `happiness` absoluta 2, `employed` relativa 20%. As demais métricas são exatas. **Nunca** afrouxar uma tolerância para obter verde: o replay é determinístico, e uma divergência indica regressão.
+
+O relatório devolve, por métrica, o esperado, o obtido, a tolerância e o veredito, mais o resultado de cada invariante (DBG-I-35).
+
+## Evolução
+
+- Toda mudança no registro incrementa `DEBUGTOOLS_REGISTRY_VERSION`. Como a versão do registro é conferida de forma exata, um arquivo antigo é recusado com mensagem clara; reexportar no build atual. Mudança incompatível de formato incrementa `DEBUGTOOLS_SCHEMA_VERSION`. Se a recusa de arquivos antigos passar a atrapalhar, propor ao proprietário uma tabela de compatibilidade.
+- Toda sprint que cria métrica, parâmetro ou comando reexecutável atualiza este documento e os validadores (regra permanente do `docs/PROMPT_MESTRE.md`).

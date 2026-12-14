@@ -138,3 +138,58 @@ export const MARKET_BUILDINGS: readonly BuildingType[] = [
 
 /** O imposto sobre combustível só incide se houver um posto com funcionário. */
 export const FUEL_BUILDINGS: readonly BuildingType[] = ["GAS_STATION"]
+
+// ---------------------------------------------------------------------------
+// Sprint 02.1 — coeficientes do orçamento como OBJETO (interface de domínio).
+//
+// As constantes acima continuam sendo a fonte única dos valores padrão. Este
+// objeto só os agrupa para que `computeBudget` aceite substituições EXPLÍCITAS
+// (usadas exclusivamente pelos cenários experimentais do DebugTools). Sem
+// substituições, o resultado é idêntico ao da Sprint 01 (BAL-01..03).
+// TICK_MS / TICKS_PER_GAME_DAY NÃO entram aqui: mudam a base temporal e exigem
+// reinício (patch de configuração com requiresRestart = true).
+// ---------------------------------------------------------------------------
+export interface BudgetCoefficients {
+  serviceAdminCostPerLevel: number
+  serviceOperationCostPerResidentPerLevel: number
+  municipalUpkeepRatePerDay: number
+  energyImportPrice: number
+  waterImportPrice: number
+  energyExportPrice: number
+  waterExportPrice: number
+}
+
+export const DEFAULT_BUDGET_COEFFICIENTS: Readonly<BudgetCoefficients> = Object.freeze({
+  serviceAdminCostPerLevel: SERVICE_ADMIN_COST_PER_LEVEL,
+  serviceOperationCostPerResidentPerLevel: SERVICE_OPERATION_COST_PER_RESIDENT_PER_LEVEL,
+  municipalUpkeepRatePerDay: MUNICIPAL_UPKEEP_RATE_PER_DAY,
+  energyImportPrice: ENERGY_IMPORT_PRICE,
+  waterImportPrice: WATER_IMPORT_PRICE,
+  energyExportPrice: ENERGY_EXPORT_PRICE,
+  waterExportPrice: WATER_EXPORT_PRICE,
+})
+
+/**
+ * Combina os padrões com substituições explícitas. Só números finitos e não
+ * negativos são aceitos; qualquer outra coisa mantém o padrão (as faixas
+ * permitidas são validadas antes, no registro de parâmetros do DebugTools).
+ */
+export function resolveBudgetCoefficients(overrides?: Partial<BudgetCoefficients>): BudgetCoefficients {
+  const out: BudgetCoefficients = { ...DEFAULT_BUDGET_COEFFICIENTS }
+  if (!overrides) return out
+  for (const key of Object.keys(out) as (keyof BudgetCoefficients)[]) {
+    const value = overrides[key]
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) out[key] = value
+  }
+  return out
+}
+
+/**
+ * Fluxos do caixa considerados num lançamento. Padrão: ambos (comportamento da
+ * Sprint 01). Congelar receitas ou despesas só é possível em cenários
+ * experimentais do DebugTools.
+ */
+export interface BudgetFlow {
+  revenue: boolean
+  expenses: boolean
+}

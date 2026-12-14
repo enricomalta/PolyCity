@@ -7,6 +7,7 @@ import { GameProvider, useGame } from "@/hooks/useGame"
 import { GameHUD } from "@/components/hud/GameHUD"
 
 import { DevTools } from "@/components/ui/DevTools"
+import { DebugTools } from "@/components/debug/DebugTools"
 
 import { FullScreenLoader } from "@/components/ui/loader"
 
@@ -56,6 +57,7 @@ function GameStage() {
           <GameHUD />
 
           <DevTools />
+          <DebugTools />
         </>
       )}
     </div>

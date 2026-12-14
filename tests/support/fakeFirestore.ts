@@ -22,6 +22,7 @@
 //    produzem execução serializável e reexecutam `fn` sob contenção, que é o
 //    que os testes verificam.
 //
+// Sprint 02.1: Transaction.delete suportado (DebugTools).
 // Não implementado (não usado pelo código atual): batch, queries, FieldValue,
 // timestamps, regras de segurança. Testes de regras exigem o Firebase
 // Emulator Suite (tests/emulator).
@@ -29,7 +30,7 @@
 type Data = Record<string, unknown>
 
 export interface FakeOp {
-  op: "get" | "set" | "update"
+  op: "get" | "set" | "update" | "delete"
   path: string
   data?: Data
   /** Presente quando a operação ocorreu dentro de uma transação (id sequencial). */
@@ -134,6 +135,8 @@ export class FakeDocumentReference {
 type PendingWrite =
   | { op: "set"; ref: FakeDocumentReference; data: Data; options?: { merge?: boolean } }
   | { op: "update"; ref: FakeDocumentReference; data: Data }
+  // Sprint 02.1: Transaction.delete (DebugTools exclui cenários/snapshots).
+  | { op: "delete"; ref: FakeDocumentReference; data?: undefined }
 
 export class FakeTransaction {
   readonly reads = new Map<string, number>()
@@ -164,6 +167,11 @@ export class FakeTransaction {
   update(ref: FakeDocumentReference, data: Data) {
     assertNoUndefined(data, "")
     this.writes.push({ op: "update", ref, data: structuredClone(data) })
+    return this
+  }
+
+  delete(ref: FakeDocumentReference) {
+    this.writes.push({ op: "delete", ref })
     return this
   }
 }
@@ -238,7 +246,9 @@ export class FakeFirestore {
       const read = (path: string) => (staged.has(path) ? staged.get(path) : this.store.get(path))
       for (const write of tx.writes) {
         const current = read(write.ref.path)
-        if (write.op === "set") {
+        if (write.op === "delete") {
+          staged.set(write.ref.path, undefined)
+        } else if (write.op === "set") {
           staged.set(write.ref.path, write.options?.merge && current ? deepMerge(current, write.data) : structuredClone(write.data))
         } else {
           if (current === undefined) throw new FirestoreFakeError(5, `5 NOT_FOUND: No document to update: ${write.ref.path}`)
@@ -249,10 +259,11 @@ export class FakeFirestore {
         }
       }
       for (const [path, value] of staged) {
-        this.store.set(path, value as Data)
+        if (value === undefined) this.store.delete(path)
+        else this.store.set(path, value)
         this.bump(path)
       }
-      for (const write of tx.writes) this.log.push({ op: write.op, path: write.ref.path, data: structuredClone(write.data), tx: tx.id })
+      for (const write of tx.writes) this.log.push({ op: write.op, path: write.ref.path, data: write.data === undefined ? undefined : structuredClone(write.data), tx: tx.id })
       this.transactionStats.commits++
       return result
     }
@@ -269,6 +280,11 @@ export class FakeFirestore {
     assertNoUndefined(data, "")
     this.store.set(path, structuredClone(data))
     this.bump(path)
+  }
+
+  /** Caminhos guardados com o prefixo dado (testes do DebugTools). */
+  pathsWithPrefix(prefix: string): string[] {
+    return [...this.store.keys()].filter((path) => path.startsWith(prefix))
   }
 
   read<T = Data>(path: string): T | undefined {

@@ -22,7 +22,7 @@ import { adminDb } from "@/lib/firebase/admin"
 
 import { getBuilding } from "./buildings"
 import { hasBuildingUtility } from "./utilityNetwork"
-import { clampTaxRate } from "./balance"
+import { clampTaxRate, type BudgetCoefficients, type BudgetFlow } from "./balance"
 
 import {
   applyBudgetTicks,
@@ -69,7 +69,7 @@ import {
 // The authoritative game state, stored one document per city (keyed by the
 // owner's Firebase uid). This module is the ONLY place that mutates game data.
 
-interface CityDoc {
+export interface CityDoc {
   id: string
   ownerId: string
   name: string
@@ -86,6 +86,26 @@ interface CityDoc {
   buildings: Building[]
   terrainOverrides?: Record<string, import("@/types/game").TerrainType>
   citizens: Citizen[]
+}
+
+// Sprint 02.1 — opções do motor usadas APENAS pelos cenários experimentais do
+// DebugTools (lib/debug/server). Rotas de jogador nunca as informam, então os
+// valores padrão (todos ausentes) reproduzem exatamente a Sprint 02.
+export interface EngineOptions {
+  /** Coeficientes de balanceamento substituídos no cenário (balance.ts). */
+  coefficients?: Partial<BudgetCoefficients>
+  /** Fluxos do caixa nos lançamentos (receitas/despesas congeladas). */
+  budgetFlow?: BudgetFlow
+  /** false = desgaste de vias congelado. */
+  processWear?: boolean
+  /** false = estados de trabalho dos cidadãos congelados na troca de estágio. */
+  processCitizens?: boolean
+  /**
+   * Fonte de aleatoriedade das famílias novas (idades/ids). Padrão:
+   * Math.random — o jogo real não muda. O DebugTools passa um gerador com
+   * semente para que o replay de cenários seja reproduzível.
+   */
+  random?: () => number
 }
 
 function terrainWithOverrides(seed: number, overrides?: Record<string, import("@/types/game").TerrainType>) {
@@ -304,6 +324,8 @@ function sanitizePolicy(
 
 function docToState(
   doc: CityDoc,
+  now: number = Date.now(),
+  options: EngineOptions = {},
 ): CityState {
   // Firestore can return legacy maps (or an absent field) for buildings.
   // Normalize at the final serialization boundary so every API response is safe,
@@ -317,8 +339,8 @@ function docToState(
       doc.money,
       doc.policy,
       doc.clockStartedAt,
-      Date.now(),
-      { citizens: doc.citizens ?? [], regions: doc.regions ?? [] },
+      now,
+      { citizens: doc.citizens ?? [], regions: doc.regions ?? [], coefficients: options.coefficients },
     )
 
   return {
@@ -336,13 +358,14 @@ function docToState(
 // (KD-05): uma releitura concorrente reexecuta tudo a partir do documento
 // novo, então nenhum tick é lançado duas vezes nem se perde saldo.
 // ---------------------------------------------------------------------------
-function applyPendingBudget(doc: CityDoc, now: number): boolean {
+function applyPendingBudget(doc: CityDoc, now: number, options: EngineOptions = {}): boolean {
   const lastTickAt = typeof doc.lastTickAt === "number" && Number.isFinite(doc.lastTickAt) ? doc.lastTickAt : now
   const ticked = applyBudgetTicks(
     doc.money,
-    { buildings: doc.buildings, citizens: doc.citizens, regions: doc.regions ?? [], policy: doc.policy },
+    { buildings: doc.buildings, citizens: doc.citizens, regions: doc.regions ?? [], policy: doc.policy, coefficients: options.coefficients },
     lastTickAt,
     now,
+    options.budgetFlow,
   )
   const changed = ticked.money !== doc.money || ticked.lastTickAt !== doc.lastTickAt
   doc.money = ticked.money
@@ -377,18 +400,19 @@ function docToCity(
 function createHousehold(
   size: number,
   homeBuildingId: string,
+  random: () => number = Math.random,
 ): Citizen[] {
   const citizens: Citizen[] = []
 
   const adultAge =
     18 +
     Math.floor(
-      Math.random() * 47,
+      random() * 47,
     )
 
   citizens.push(
     createCitizen(
-      `c_${Math.random()
+      `c_${random()
         .toString(36)
         .slice(2, 10)}`,
       "Cidadão 1",
@@ -405,41 +429,41 @@ function createHousehold(
     let age: number
 
     const roll =
-      Math.random()
+      random()
 
     if (roll < 0.15) {
       age = Math.floor(
-        Math.random() * 4,
+        random() * 4,
       )
     } else if (roll < 0.4) {
       age =
         4 +
         Math.floor(
-          Math.random() * 8,
+          random() * 8,
         )
     } else if (roll < 0.65) {
       age =
         12 +
         Math.floor(
-          Math.random() * 6,
+          random() * 6,
         )
     } else if (roll < 0.92) {
       age =
         18 +
         Math.floor(
-          Math.random() * 47,
+          random() * 47,
         )
     } else {
       age =
         65 +
         Math.floor(
-          Math.random() * 25,
+          random() * 25,
         )
     }
 
     citizens.push(
       createCitizen(
-        `c_${Math.random()
+        `c_${random()
           .toString(36)
           .slice(2, 10)}`,
         `Cidadão ${i + 1}`,
@@ -571,6 +595,78 @@ function assignCitizensToWorkplaces(
   )
 }
 
+// Sprint 02.1 — montagem do documento de uma cidade NOVA, extraída sem mudança
+// de getOrCreateCityInTransaction para que o DebugTools crie cenários
+// experimentais em branco com exatamente o mesmo estado inicial do jogo.
+export function buildNewCityDoc(input: {
+  id: string
+  ownerId: string
+  name: string
+  seed: number
+  economicModel: CityPolicy["economicModel"]
+  ideology: CityPolicy["ideology"]
+  now: number
+}): CityDoc {
+  const now = input.now
+  const nowIso = new Date(now).toISOString()
+  return {
+      id: input.id,
+      ownerId: input.ownerId,
+      name: input.name.trim(),
+      seed: input.seed,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      money:
+        STARTING_MONEY,
+      lastTickAt: now,
+      clockStartedAt: now,
+      gameTime:
+        createGameTime(),
+      timeStage: 0,
+      policy: {
+        ...DEFAULT_POLICY,
+        economicModel: input.economicModel,
+        ideology: input.ideology,
+  services: { ...DEFAULT_POLICY.services },
+  utilityFunding: { ...DEFAULT_POLICY.utilityFunding },
+  classTaxRates: { ...DEFAULT_POLICY.classTaxRates },
+        selectiveTaxes: { ...DEFAULT_POLICY.selectiveTaxes },
+        prices: {
+          jobs: DEFAULT_POLICY.prices.jobs.map((job) => ({ ...job })),
+          salary: { ...DEFAULT_POLICY.prices.salary },
+          rent: { ...DEFAULT_POLICY.prices.rent },
+          consumption: { ...DEFAULT_POLICY.prices.consumption },
+        },
+      },
+      regions: [],
+      buildings:
+        starterBuildings(input.seed),
+      citizens: [],
+    }
+}
+
+// Sprint 02.1 — efeito da mudança de uma família para a residência `idx`,
+// extraído sem mudança da ação OCCUPY (que continua validando acesso viário e
+// redes ANTES de chamar). O DebugTools usa a mesma função para população
+// sintética, com integridade referencial garantida pelo próprio motor.
+export function settleHousehold(doc: CityDoc, idx: number, random: () => number = Math.random): Citizen[] {
+  const building = doc.buildings[idx]
+  doc.buildings[idx] = {
+    ...building,
+    occupied: true,
+  }
+  const household = createHousehold(getBuilding(building.type).population, building.id, random)
+  doc.citizens = [...doc.citizens, ...household]
+  doc.citizens = assignCitizensToWorkplaces(doc.citizens, doc.buildings)
+  doc.citizens = updateCitizenWorkStates(doc.citizens, doc.timeStage)
+  return household
+}
+
+/** Sprint 02.1 — serialização pública do estado (mesma de todas as rotas). */
+export function cityDocToState(doc: CityDoc, now: number, options: EngineOptions = {}): CityState {
+  return docToState(doc, now, options)
+}
+
 export class CityNotCreatedError extends Error {
   constructor() {
     super("CITY_NOT_CREATED")
@@ -592,7 +688,7 @@ export class CityNotCreatedError extends Error {
 // ---------------------------------------------------------------------------
 type CityDocWrite = Partial<Record<keyof CityDoc, unknown>>
 
-interface PendingCityWrites {
+export interface PendingCityWrites {
   update(data: CityDocWrite): void
   flush(tx: Transaction, ref: DocumentReference): void
 }
@@ -611,6 +707,21 @@ function createPendingCityWrites(): PendingCityWrites {
 
 function cityRefFor(db: Firestore, uid: string) {
   return db.collection("cities").doc(uid)
+}
+
+// Sprint 02.1 — LEITURA (somente) da cidade do próprio usuário para o DebugTools
+// criar um cenário experimental a partir dela. Nenhuma escrita: a transação do
+// DebugTools grava apenas em debugSandboxes/*. Devolve uma cópia profunda.
+export async function readOwnCityDocForClone(tx: Transaction, uid: string): Promise<CityDoc | null> {
+  const snap = await tx.get(cityRefFor(adminDb(), uid))
+  if (!snap.exists) return null
+  return structuredClone(snap.data() as CityDoc)
+}
+
+// Limites de estado das vias pelo desgaste (fórmula preservada; extraída na
+// Sprint 02.1 para o DebugTools usar a MESMA regra ao editar desgaste).
+export function roadStatusForWear(wear: number): "REGULAR" | "IRREGULAR" | "CLOSED" {
+  return wear >= 85 ? "CLOSED" : wear >= 55 ? "IRREGULAR" : "REGULAR"
 }
 
 export interface CityCreationOptions {
@@ -677,40 +788,15 @@ async function getOrCreateCityInTransaction(
         ?.split("@")[0] ??
       "Prefeito"
 
-    const doc: CityDoc = {
+    const doc: CityDoc = buildNewCityDoc({
       id: user.uid,
       ownerId: user.uid,
-      name: creation.name.trim(),
+      name: creation.name,
       seed,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      money:
-        STARTING_MONEY,
-      lastTickAt: now,
-      clockStartedAt: now,
-      gameTime:
-        createGameTime(),
-      timeStage: 0,
-      policy: {
-        ...DEFAULT_POLICY,
-        economicModel: creation.economicModel,
-        ideology: creation.ideology,
-  services: { ...DEFAULT_POLICY.services },
-  utilityFunding: { ...DEFAULT_POLICY.utilityFunding },
-  classTaxRates: { ...DEFAULT_POLICY.classTaxRates },
-        selectiveTaxes: { ...DEFAULT_POLICY.selectiveTaxes },
-        prices: {
-          jobs: DEFAULT_POLICY.prices.jobs.map((job) => ({ ...job })),
-          salary: { ...DEFAULT_POLICY.prices.salary },
-          rent: { ...DEFAULT_POLICY.prices.rent },
-          consumption: { ...DEFAULT_POLICY.prices.consumption },
-        },
-      },
-      regions: [],
-      buildings:
-        starterBuildings(seed),
-      citizens: [],
-    }
+      economicModel: creation.economicModel,
+      ideology: creation.ideology,
+      now,
+    })
 
     // KD-20: o perfil pode já existir (renomeação única, expiração da conta
     // anônima). A criação da cidade só acrescenta campos, com merge, e nunca
@@ -746,6 +832,30 @@ async function getOrCreateCityInTransaction(
 
   const doc =
     snap.data() as CityDoc
+
+  reconcileCityDoc(doc, now, writes)
+
+  return {
+    city:
+      docToCity(doc),
+    state:
+      docToState(doc),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 02.1 — reconciliação de uma cidade JÁ CARREGADA, extraída sem mudança
+// de comportamento de getOrCreateCityInTransaction. `now` é injetável para que
+// os cenários experimentais do DebugTools usem o MESMO motor com o seu relógio
+// virtual. `options` só é informado pelo DebugTools; vazio = Sprint 02 intacta.
+// Nunca recebe documentos de `cities/` vindos do DebugTools (isolamento).
+// ---------------------------------------------------------------------------
+export function reconcileCityDoc(
+  doc: CityDoc,
+  now: number,
+  writes: PendingCityWrites,
+  options: EngineOptions = {},
+): void {
 
   const rawBuildings = doc.buildings
   doc.buildings = normalizeBuildings(rawBuildings)
@@ -814,7 +924,7 @@ async function getOrCreateCityInTransaction(
   doc.timeStage =
     currentTimeStage
 
-  if (stageChanged) {
+  if (stageChanged && options.processCitizens !== false) {
     doc.citizens =
       updateCitizenWorkStates(
         doc.citizens,
@@ -832,14 +942,15 @@ async function getOrCreateCityInTransaction(
   // lastTickAt ANTES da reconciliação do orçamento.
   const elapsedDays = Math.max(0, (now - (doc.lastTickAt ?? now)) / (1000 * 60 * 60 * 24))
 
-  const economyChanged = applyPendingBudget(doc, now)
+  const economyChanged = applyPendingBudget(doc, now, options)
   let roadsChanged = false
-  doc.buildings = doc.buildings.map((building) => {
+  // Sprint 02.1: `processWear: false` só vem de cenários do DebugTools (desgaste congelado).
+  if (options.processWear !== false) doc.buildings = doc.buildings.map((building) => {
     if (building.type !== "ROAD" && building.type !== "BRIDGE") return building
     const current = building.maintenance ?? { status: building.closed ? "CLOSED" as const : "REGULAR" as const, wear: 0, degradationRate: 0.02, lastMaintainedAt: new Date(now).toISOString() }
     if (current.status === "CLOSED") return { ...building, closed: true, maintenance: current }
     const wear = Math.min(100, current.wear + elapsedDays * current.degradationRate * 100)
-    const status = wear >= 85 ? "CLOSED" : wear >= 55 ? "IRREGULAR" : "REGULAR"
+    const status = roadStatusForWear(wear)
     if (wear !== current.wear || status !== current.status || !building.maintenance) roadsChanged = true
     return { ...building, closed: status === "CLOSED", roadCondition: status, maintenance: { ...current, status, wear } }
   })
@@ -887,12 +998,6 @@ async function getOrCreateCityInTransaction(
     })
   }
 
-  return {
-    city:
-      docToCity(doc),
-    state:
-      docToState(doc),
-  }
 }
 
 // Apply a player INTENTION authoritatively and return the new state.
@@ -927,9 +1032,22 @@ async function performActionInTransaction(
     throw new CityNotCreatedError()
   }
 
-  const doc =
-    fresh.data() as CityDoc
+  return applyActionToCityDoc(fresh.data() as CityDoc, action, Date.now(), writes)
+}
 
+// ---------------------------------------------------------------------------
+// Sprint 02.1 — aplicação de uma intenção a uma cidade JÁ CARREGADA, extraída
+// sem mudança de regra de performActionInTransaction. `now` injetável e
+// `options` (coeficientes/fluxos) existem para os cenários experimentais do
+// DebugTools reutilizarem o motor real em vez de duplicá-lo.
+// ---------------------------------------------------------------------------
+export async function applyActionToCityDoc(
+  doc: CityDoc,
+  action: GameAction,
+  now: number,
+  writes: PendingCityWrites,
+  options: EngineOptions = {},
+): Promise<GameResponse> {
   const rawBuildings = doc.buildings
   doc.buildings = normalizeBuildings(rawBuildings)
   if (!Array.isArray(rawBuildings)) {
@@ -944,9 +1062,6 @@ async function performActionInTransaction(
   ) {
     doc.citizens = []
   }
-
-  const now =
-    Date.now()
 
   if (
     typeof doc.clockStartedAt !==
@@ -1010,14 +1125,14 @@ async function performActionInTransaction(
       )
   }
 
-  applyPendingBudget(doc, now)
+  applyPendingBudget(doc, now, options)
 
   const reject = (
     message: string,
   ): GameResponse => ({
     success: false,
     state:
-      docToState(doc),
+      docToState(doc, now, options),
     message,
   })
 
@@ -1032,7 +1147,7 @@ async function performActionInTransaction(
       money: doc.money,
       updatedAt: doc.updatedAt,
     })
-    return { success: true, state: docToState(doc), message }
+    return { success: true, state: docToState(doc, now, options), message }
   }
 
   if (
@@ -1067,7 +1182,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message: null,
     }
   }
@@ -1178,7 +1293,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         `${def.name} construída.`,
     }
@@ -1267,7 +1382,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Construção movida.",
     }
@@ -1335,7 +1450,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Construção demolida.",
     }
@@ -1388,7 +1503,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Construção rotacionada.",
     }
@@ -1403,7 +1518,7 @@ async function performActionInTransaction(
     doc.regions = [...(doc.regions ?? []).filter((item) => item.id !== safeRegion.id), safeRegion]
     doc.updatedAt = new Date(now).toISOString()
     writes.update({ regions: doc.regions, updatedAt: doc.updatedAt })
-    return { success: true, state: docToState(doc), message: `Região ${safeRegion.name} salva.` }
+    return { success: true, state: docToState(doc, now, options), message: `Região ${safeRegion.name} salva.` }
   }
 
   if (action.type === "DELETE_REGION") {
@@ -1412,7 +1527,7 @@ async function performActionInTransaction(
     doc.regions = (doc.regions ?? []).filter((item) => item.id !== action.regionId)
     doc.updatedAt = new Date(now).toISOString()
     writes.update({ regions: doc.regions, updatedAt: doc.updatedAt })
-    return { success: true, state: docToState(doc), message: `Região ${region.name} excluída.` }
+    return { success: true, state: docToState(doc, now, options), message: `Região ${region.name} excluída.` }
   }
 
   if (
@@ -1452,7 +1567,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Política municipal atualizada.",
     }
@@ -1461,11 +1576,11 @@ async function performActionInTransaction(
   if (action.type === "RENAME_CITY") {
     const name = action.name.trim().slice(0, 40)
     if (!name) {
-      return { success: false, state: docToState(doc), message: "O nome da cidade não pode ficar vazio." }
+      return { success: false, state: docToState(doc, now, options), message: "O nome da cidade não pode ficar vazio." }
     }
     doc.updatedAt = new Date(now).toISOString()
     writes.update({ name, updatedAt: doc.updatedAt })
-    return { success: true, state: docToState(doc), message: "Nome da cidade atualizado." }
+    return { success: true, state: docToState(doc, now, options), message: "Nome da cidade atualizado." }
   }
 
   if (
@@ -1536,38 +1651,7 @@ async function performActionInTransaction(
       )
     }
 
-    doc.buildings[idx] = {
-      ...building,
-      occupied: true,
-    }
-
-    const householdSize =
-      getBuilding(
-        building.type,
-      ).population
-
-    const household =
-      createHousehold(
-        householdSize,
-        building.id,
-      )
-
-    doc.citizens = [
-      ...doc.citizens,
-      ...household,
-    ]
-
-    doc.citizens =
-      assignCitizensToWorkplaces(
-        doc.citizens,
-        doc.buildings,
-      )
-
-    doc.citizens =
-      updateCitizenWorkStates(
-        doc.citizens,
-        doc.timeStage,
-      )
+    settleHousehold(doc, idx, options.random)
 
     doc.updatedAt =
       new Date(
@@ -1590,7 +1674,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         `Uma família se mudou para ${def.name.toLowerCase()}.`,
     }
@@ -1684,7 +1768,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Cidadão chegou ao trabalho.",
     }
@@ -1770,7 +1854,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Cidadão chegou em casa.",
     }
@@ -1869,7 +1953,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         def.category ===
           "RESIDENTIAL"
@@ -1938,7 +2022,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Construção fechada.",
     }
@@ -2004,7 +2088,7 @@ async function performActionInTransaction(
     return {
       success: true,
       state:
-        docToState(doc),
+        docToState(doc, now, options),
       message:
         "Construção reaberta.",
     }

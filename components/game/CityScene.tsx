@@ -12,6 +12,7 @@ import {
 
 import { Canvas, useFrame } from "@react-three/fiber"
 import { DAY_NIGHT_PALETTE, getDayNightState, normalizeClockStart } from "@/lib/game/dayNight"
+import { visualClockNow } from "@/lib/debug/visualClock"
 import { useDayNightVisual } from "@/hooks/useDayNightVisual"
 import { getUtilityNetwork, utilityKey } from "@/lib/game/utilityNetwork"
 
@@ -91,7 +92,8 @@ function LiveDayNightController({ clockStartedAt }: { clockStartedAt?: number | 
 
   useFrame(({ scene }) => {
     if (start === null) return
-    const frame = getDayNightState(start, Date.now())
+    // DebugTools (02.1): relógio visual opcional; em "real" é exatamente Date.now().
+    const frame = getDayNightState(start, visualClockNow(start, Date.now()))
     const light = frame.daylight
     currentSky.copy(nightSky).lerp(daySky, light)
     currentGround.copy(nightGround).lerp(dayGround, light)

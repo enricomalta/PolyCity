@@ -4,6 +4,7 @@ import { useCallback, useMemo, useSyncExternalStore } from "react"
 
 import type { TimeStage } from "@/lib/game/clock"
 import { getDayNightState, normalizeClockStart } from "@/lib/game/dayNight"
+import { subscribeVisualClock, visualClockNow } from "@/lib/debug/visualClock"
 
 // Estado dia/noite dos PRÉDIOS (janelas e luzes das residências), derivado do
 // mesmo relógio e da mesma curva do céu (lib/game/dayNight.ts, Sprint 02).
@@ -26,13 +27,18 @@ const DEFAULT_KEY = "DAY:0"
 
 function visualKey(start: number | null, now: number) {
   if (start === null) return DEFAULT_KEY
-  const state = getDayNightState(start, now)
+  const state = getDayNightState(start, visualClockNow(start, now))
   return `${state.stage}:${state.nightIntensity}`
 }
 
 function subscribe(onChange: () => void) {
   const id = window.setInterval(onChange, CHECK_INTERVAL_MS)
-  return () => window.clearInterval(id)
+  // DebugTools (02.1): o relógio visual muda na hora, sem esperar o próximo segundo.
+  const unsubscribe = subscribeVisualClock(onChange)
+  return () => {
+    window.clearInterval(id)
+    unsubscribe()
+  }
 }
 
 export function useDayNightVisual(clockStartedAt: unknown): DayNightVisual {

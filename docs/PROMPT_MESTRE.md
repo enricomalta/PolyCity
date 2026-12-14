@@ -152,5 +152,29 @@ O planejamento das 52 sprints foi aprovado com as decisões D-01..D-09 (`docs/RO
 - **Sprint 02** implementada (dia/noite com fonte única, KD-01 corrigido) e **AGUARDANDO VALIDAÇÃO**. A Sprint 00.3 só começa com autorização expressa.
 - KDs abertos: 03 KD-03/12/19; 00.4 KD-06; 13 KD-04 (5 `it.fails`).
 
+### Decisões do prompt 9 (2026-12-14)
+- **Sprint 02 aprovada tecnicamente**; correção do KD-01 e janelas graduais mantidas. Sincronização do relógio do navegador com horário autoritativo do servidor → **requisito da Sprint 00.4**. As 5 falhas esperadas continuam preservadas.
+- **Sprint 02.1 — DebugTools** autorizada entre a 02 e a 00.3 (roadmap com **53 sprints**). A validação manual da 02 é conjunta com a 02.1.
+
+## Integração com DebugTools (regra permanente, desde a Sprint 02.1)
+
+O DebugTools (F4; `docs/DEBUGTOOLS.md`) é a ferramenta oficial de manipulação, depuração e validação das mecânicas. **Toda sprint**, a partir da 02.1, deve:
+1. **Identificar** os novos parâmetros, comandos, entidades e eventos criados ou alterados pela sprint.
+2. **Atualizar os registros** em `lib/debug/registry/` (`parameters.ts`, `commands.ts`, `modules.ts` — módulos, eventos, inspetores de entidade e presets) e a versão do registro (`lib/debug/version.ts`).
+3. **Adicionar controles funcionais**: cada comando novo precisa de handler real no motor de cenários (`lib/debug/server/engine.ts`), reutilizando as regras do motor do jogo — nunca duplicando nem simulando efeitos.
+4. **Desbloquear** as categorias implementadas pela sprint e **manter bloqueadas** as pendentes (com nome, descrição, versão, sprint, dependências e estado). Controle parcial pode ser desbloqueado item a item (`lockedControls`).
+5. **Atualizar os contratos JSON** (A: patch de configuração; B: cenário; C: perfil de regressão) quando houver campos novos (`lib/debug/contracts.ts`, `docs/DEBUGTOOLS_CONTRATOS.md`).
+6. **Adicionar testes** (registro, autorização, efeito real, integridade, replay) e **documentação** (`docs/DEBUGTOOLS_MODULOS.md`, matriz de módulos).
+7. **Demonstrar** no relatório da sprint os controles funcionando (teste automatizado + passo do roteiro manual).
+
+Uma sprint sem nada manipulável pelo DebugTools precisa **justificar** isso no relatório. Nenhuma mecânica é considerada completa sem avaliar a integração. Regras invariáveis:
+- controles produzem efeitos reais e verificáveis; funcionalidades futuras ficam **bloqueadas**, nunca simuladas;
+- autorização sempre no servidor (`DEBUGTOOLS_ENABLED` + `DEBUGTOOLS_ALLOWED_UIDS`), nunca só no frontend, no F4 ou em `NODE_ENV`;
+- comandos autoritativos **nunca** atingem cidades reais de jogadores: só cenários experimentais (`debugSandboxes/`);
+- o contrato do KD-06 não muda fora da Sprint 00.4; rebobinar só por snapshot/replay;
+- crime, corrupção e golpes continuam como comandos abstratos de simulação;
+- exports nunca contêm credenciais, uid ou e-mail; imports nunca executam código e sempre passam por prévia;
+- a ferramenta deve continuar válida após a migração para Supabase/PostgreSQL (sem dependência estrutural nova do Firebase).
+
 ## Modo de entrega
 Os arquivos em `docs/sprints/` são prompts operacionais, não código implementado. Mantenha `docs/PROGRESSO.md` com status, hash, testes e pendências e `docs/CHANGELOG.md` com alterações verificadas. Leia `ROADMAP.md` para dependências, incluindo a distribuição dos defeitos conhecidos (KD) por sprint. Ao final, integre em `newArena` conforme "Fluxo de branches" e "Encerramento de sprint". Não iniciar outra sprint sem aprovação.
