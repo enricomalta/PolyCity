@@ -20,6 +20,7 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Documentos: `docs/DEBUGTOOLS.md`, `DEBUGTOOLS_MODULOS.md`, `DEBUGTOOLS_CONTRATOS.md`, `DEBUGTOOLS_SEGURANCA.md`, `DEBUGTOOLS_TESTES.md`, `docs/sprints/SPRINT_02.1.md`; roteiro manual §9–§10.
 
 ### Alterado (sem mudar regras)
+- Layout do painel F4 reformulado (somente apresentação, `components/debug/`): janela compacta ~420 px arrastável/redimensionável/minimizável/maximizável, 14 categorias recolhíveis, módulos bloqueados agrupados em "Funcionalidades futuras", comandos em linhas compactas com valor atual, informações técnicas em tooltips e "Detalhes técnicos", histórico/console recolhível e rodapé com atalhos. Comandos, permissões, contratos, persistência e motor inalterados. Capturas em `docs/screenshots/debugtools/`.
 - `lib/game/balance.ts`, `economy.ts`, `server.ts`: coeficientes como objeto, opções explícitas e funções puras exportadas. Sem opções, o resultado é idêntico (DBG-I-38 e toda a suíte anterior).
 - `CityScene`/`useDayNightVisual`: instante do céu via `visualClockNow` (no modo real, igual ao `Date.now()`). `CameraController`: evento de foco.
 - `lib/api/client.ts`: `apiRequestRaw`. `tests/support/fakeFirestore.ts`: `Transaction.delete`.

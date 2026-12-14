@@ -1,21 +1,67 @@
 "use client"
 
-import { useMemo, useRef, useState, useSyncExternalStore } from "react"
-import { Download, Lock, RotateCcw, Trash2, Undo2, Redo2, Upload } from "lucide-react"
+import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { ChevronRight, Download, Info, Lock, Pause, RotateCcw, Trash2, Undo2, Redo2, Upload } from "lucide-react"
 
 import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
 import { validateConfigPatch, validateRegressionProfile, validateScenario, type ContractIssue, type ScenarioFile } from "@/lib/debug/contracts"
-import { ENTITY_INSPECTORS, PARAMETERS, type SearchHit } from "@/lib/debug/registry"
+import { COMMAND_BY_ID, ENTITY_INSPECTORS, PARAMETERS, type SearchHit } from "@/lib/debug/registry"
 import type { ModuleDef } from "@/lib/debug/types"
 import { getPerformanceSnapshot, getServerPerformanceSnapshot, subscribePerformance, formatCount, formatMs, formatBytes } from "@/lib/game/performance/performance"
 import { getBuilding } from "@/lib/game/buildings"
 import type { DebugToolsApi } from "./useDebugTools"
 import { downloadJson } from "./useDebugTools"
 
-const card = "rounded-lg border border-border/50 bg-background/30 p-2"
-const btn = "flex items-center gap-1 rounded-md border border-border/60 px-2 py-1 text-[10px] font-semibold hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40"
+// Estilo compacto do F4 (reformulação visual). Só apresentação: os handlers,
+// validações e chamadas a api.execute/exportScenario abaixo não mudaram.
+const card = "rounded-md border border-white/[0.06] bg-white/[0.025] p-1.5"
+const btn = "flex h-6 items-center gap-1 rounded border border-white/10 px-1.5 text-[10px] font-medium text-foreground/90 transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+const iconBtn = "flex size-6 items-center justify-center rounded text-muted-foreground transition hover:bg-white/10 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+const input = "h-6 min-w-0 rounded border border-white/10 bg-black/30 px-1.5 text-[11px] outline-none focus:border-amber-400/60"
+const sectionTitle = "text-[9px] font-semibold uppercase tracking-wider text-muted-foreground"
 
-function stamp() {
+/** Ícone "i" com o texto técnico/explicativo no tooltip (nada é removido, só sai da vista). */
+export function InfoTip({ text, className = "" }: { text: string; className?: string }) {
+  return (
+    <span title={text} aria-label={text} role="img" className={`inline-flex cursor-help text-muted-foreground/60 hover:text-muted-foreground ${className}`}>
+      <Info className="size-3" />
+    </span>
+  )
+}
+
+/** Seção compacta com título, tooltip opcional e ações à direita. */
+export function Section({ title, info, actions, children, testId }: { title: string; info?: string; actions?: ReactNode; children: ReactNode; testId?: string }) {
+  return (
+    <div className={card} data-testid={testId}>
+      <div className="mb-1 flex min-h-5 items-center justify-between gap-1">
+        <span className={`flex items-center gap-1 ${sectionTitle}`}>
+          {title}
+          {info ? <InfoTip text={info} /> : null}
+        </span>
+        {actions ? <div className="flex items-center gap-1">{actions}</div> : null}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+/** Bloco recolhível "Detalhes técnicos" (fechado por padrão). */
+export function TechDetails({ children, label = "Detalhes técnicos" }: { children: ReactNode; label?: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="text-[10px]">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex items-center gap-1 text-muted-foreground/80 hover:text-foreground">
+        <ChevronRight className={`size-3 transition-transform ${open ? "rotate-90" : ""}`} />
+        {label}
+      </button>
+      <div hidden={!open} className="mt-1 rounded border border-white/[0.06] bg-black/20 p-1.5">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+export function stamp() {
   return new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)
 }
 
@@ -32,18 +78,15 @@ export function StatusBadge({ status }: { status: ModuleDef["status"] }) {
     LOCKED: ["Bloqueado", "bg-muted text-muted-foreground"],
   } as const
   const [label, cls] = map[status]
-  return <span className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${cls}`}>{label}</span>
+  return <span className={`rounded px-1 py-px text-[9px] font-medium ${cls}`}>{label}</span>
 }
 
-export function ModuleHeader({ mod }: { mod: ModuleDef }) {
+export function ModuleTechDetails({ mod }: { mod: ModuleDef }) {
   return (
-    <div className={card}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="text-xs font-bold text-foreground">{mod.name}</div>
-        <StatusBadge status={mod.status} />
-      </div>
-      <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{mod.description}</p>
-      <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[10px]">
+    <TechDetails>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[10px] leading-snug">
+        <dt className="text-muted-foreground">Descrição</dt>
+        <dd>{mod.description}</dd>
         <dt className="text-muted-foreground">Sprint</dt>
         <dd>
           {mod.responsibleSprint} <span className="text-muted-foreground">(origem {mod.originSprint})</span>
@@ -58,16 +101,40 @@ export function ModuleHeader({ mod }: { mod: ModuleDef }) {
         <dd>{mod.unlockCriteria}</dd>
         <dt className="text-muted-foreground">Segurança</dt>
         <dd>{mod.securityRequirements.join(" · ")}</dd>
+        <dt className="text-muted-foreground">Permissões</dt>
+        <dd className="font-mono">{mod.permissions.length ? mod.permissions.join(", ") : "—"}</dd>
+        <dt className="text-muted-foreground">Comandos</dt>
+        <dd className="font-mono">
+          {mod.commands.length
+            ? mod.commands.map((id) => {
+                const def = COMMAND_BY_ID.get(id)
+                return def ? `${id} (${def.executor === "client" ? "local" : "servidor"})` : id
+              }).join(", ")
+            : "—"}
+        </dd>
+        <dt className="text-muted-foreground">Módulo</dt>
+        <dd className="font-mono">{mod.id} · {mod.category}</dd>
       </dl>
+    </TechDetails>
+  )
+}
+
+/** Cabeçalho compacto do módulo: estado + controles ainda bloqueados. Os dados técnicos ficam em ModuleTechDetails. */
+export function ModuleHeader({ mod }: { mod: ModuleDef }) {
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <StatusBadge status={mod.status} />
+        <span className="truncate" title={mod.description}>{mod.description}</span>
+      </div>
       {mod.lockedControls?.length ? (
-        <div className="mt-1.5 space-y-0.5">
+        <div className="flex flex-wrap gap-1">
           {mod.lockedControls.map((c) => (
-            <div key={c.name} className="flex items-start gap-1 rounded bg-muted/40 px-1.5 py-1 text-[10px] text-muted-foreground" data-testid="dbg-locked-control">
-              <Lock className="mt-0.5 size-3 shrink-0" />
-              <span>
-                <span className="font-semibold text-foreground/80">{c.name}</span> — {c.reason} (Sprint {c.sprint})
-              </span>
-            </div>
+            <span key={c.name} title={`${c.reason} (Sprint ${c.sprint})`} className="inline-flex items-center gap-1 rounded border border-dashed border-white/10 px-1.5 py-px text-[9.5px] text-muted-foreground" data-testid="dbg-locked-control">
+              <Lock className="size-2.5 shrink-0" />
+              {c.name}
+              <span className="text-muted-foreground/60">S{c.sprint}</span>
+            </span>
           ))}
         </div>
       ) : null}
@@ -76,8 +143,16 @@ export function ModuleHeader({ mod }: { mod: ModuleDef }) {
 }
 
 export function StateSummary({ api }: { api: DebugToolsApi }) {
+  const [open, setOpen] = useState(false)
   const sb = api.sandbox
-  if (!sb) return <div className={`${card} text-[10px] text-muted-foreground`}>Nenhum cenário selecionado. Cidades reais nunca recebem comandos do DebugTools.</div>
+  if (!sb)
+    return (
+      <div className="flex items-center gap-1.5 px-1 text-[10px] text-muted-foreground">
+        <span className="size-1.5 rounded-full bg-white/20" />
+        Nenhum cenário selecionado
+        <InfoTip text="Cidades reais nunca recebem comandos do DebugTools. Crie ou selecione um cenário experimental em Cenários." />
+      </div>
+    )
   const s = sb.state
   const items: [string, string, boolean?][] = [
     ["Simulado", `${sb.sim.label} · ${sb.sim.paused ? "pausado" : `${sb.sim.speed}×`}`],
@@ -91,35 +166,37 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
     ["Água", String(s.water), s.water < 0],
     ["Revisão", `${sb.revision} · ${(sb.sizeBytes / 1024).toFixed(0)} KB`],
   ]
+  const active = [
+    sb.godMode.freeConstruction && "construção gratuita",
+    sb.godMode.unlimitedMoney && "dinheiro ilimitado",
+    sb.godMode.freezeWear && "desgaste congelado",
+    sb.godMode.freezeCitizens && "rotina congelada",
+    sb.flowFreeze.freezeRevenue && "receitas congeladas",
+    sb.flowFreeze.freezeExpenses && "despesas congeladas",
+  ].filter(Boolean)
   return (
-    <div className={card} data-testid="dbg-state-summary">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Cenário “{sb.name}” · EXPERIMENTAL</span>
-        <span className={`text-[9px] ${sb.integrity.ok ? "text-emerald-300" : "text-destructive"}`}>{sb.integrity.ok ? "integridade OK" : `${sb.integrity.issues.length} problema(s)`}</span>
-      </div>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
+    <div data-testid="dbg-state-summary">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[10px] hover:bg-white/[0.04]" title="Resumo do cenário experimental (clique para detalhes)">
+        <ChevronRight className={`size-3 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
+        <span className={`size-1.5 shrink-0 rounded-full ${sb.integrity.ok ? "bg-emerald-400" : "bg-red-400"}`} title={sb.integrity.ok ? "integridade OK" : `${sb.integrity.issues.length} problema(s)`} />
+        <span className="min-w-0 truncate font-semibold text-foreground">{sb.name}</span>
+        <span className="shrink-0 rounded bg-amber-500/15 px-1 text-[8.5px] font-semibold uppercase tracking-wide text-amber-300">exp.</span>
+        <span className="ml-auto shrink-0 font-mono text-sky-300/90">{sb.sim.label}</span>
+        <span className="flex shrink-0 items-center font-mono text-muted-foreground" title={sb.sim.paused ? "pausado" : `velocidade ${sb.sim.speed}×`}>{sb.sim.paused ? <Pause className="size-3" aria-label="pausado" /> : `${sb.sim.speed}×`}</span>
+        <span className={`shrink-0 font-mono ${s.money < 0 ? "text-red-300" : "text-foreground"}`}>${s.money.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}</span>
+      </button>
+      {active.length ? <div className="truncate px-1 pl-5 text-[10px] text-amber-300/90" title={active.join(" · ")}>Ativo: {active.join(" · ")}</div> : null}
+      <div hidden={!open} className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-px px-1 pl-5">
         {items.map(([k, v, danger]) => (
           <div key={k} className="flex justify-between gap-2 text-[10px]">
             <span className="text-muted-foreground">{k}</span>
-            <span className={`font-mono ${danger ? "text-destructive" : ""}`}>{v}</span>
+            <span className={`truncate font-mono ${danger ? "text-red-300" : ""}`} title={v}>{v}</span>
           </div>
         ))}
-      </div>
-      {Object.values(sb.godMode).some((v) => v === true) || sb.flowFreeze.freezeRevenue || sb.flowFreeze.freezeExpenses ? (
-        <div className="mt-1 text-[10px] text-amber-300">
-          Ativo:{" "}
-          {[
-            sb.godMode.freeConstruction && "construção gratuita",
-            sb.godMode.unlimitedMoney && "dinheiro ilimitado",
-            sb.godMode.freezeWear && "desgaste congelado",
-            sb.godMode.freezeCitizens && "rotina congelada",
-            sb.flowFreeze.freezeRevenue && "receitas congeladas",
-            sb.flowFreeze.freezeExpenses && "despesas congeladas",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+        <div className="col-span-2 text-[10px] text-muted-foreground">
+          {sb.integrity.ok ? "Integridade OK" : `${sb.integrity.issues.length} problema(s) de integridade`}
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }
@@ -129,36 +206,36 @@ export function SandboxManager({ api }: { api: DebugToolsApi }) {
   const [origin, setOrigin] = useState<"blank" | "cloneOwnCity">("blank")
   const canWrite = api.status?.permissions.includes("debug:sandbox") ?? false
   return (
-    <div className={card}>
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Cenários experimentais</div>
-      <div className="space-y-1">
+    <Section title="Cenários experimentais" info="A cópia lê sua cidade uma vez (somente leitura). Nada é gravado em cidades reais; cenários ficam em debugSandboxes/.">
+      <div className="space-y-px">
         {(api.status?.sandboxes ?? []).map((s) => (
           <button
             key={s.id}
             type="button"
             onClick={() => void api.loadSandbox(s.id)}
-            className={`flex w-full items-center justify-between rounded-md px-1.5 py-1 text-left text-[10px] hover:bg-secondary ${api.sandbox?.id === s.id ? "bg-primary/15" : ""}`}
+            title={`${s.id} · ${s.origin} · rev ${s.revision}`}
+            className={`flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[10.5px] hover:bg-white/[0.06] ${api.sandbox?.id === s.id ? "bg-amber-500/10 text-foreground" : ""}`}
           >
-            <span className="truncate font-semibold">{s.name}</span>
-            <span className="text-muted-foreground">
-              {s.origin} · rev {s.revision}
+            <span className={`size-1.5 shrink-0 rounded-full ${api.sandbox?.id === s.id ? "bg-amber-400" : "bg-white/20"}`} />
+            <span className="truncate font-medium">{s.name}</span>
+            <span className="ml-auto shrink-0 text-[9.5px] text-muted-foreground">
+              {s.origin === "cloneOwnCity" ? "cópia" : s.origin === "blank" ? "vazio" : s.origin} · r{s.revision}
             </span>
           </button>
         ))}
-        {!api.status?.sandboxes.length ? <div className="text-[10px] text-muted-foreground">Nenhum cenário ainda.</div> : null}
+        {!api.status?.sandboxes.length ? <div className="px-1.5 text-[10px] text-muted-foreground">Nenhum cenário ainda.</div> : null}
       </div>
-      <div className="mt-2 grid grid-cols-[1fr_auto] gap-1">
-        <input aria-label="Nome do novo cenário" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className="rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[11px]" />
-        <select aria-label="Origem do cenário" value={origin} onChange={(e) => setOrigin(e.target.value as "blank" | "cloneOwnCity")} className="rounded-md border border-border/60 bg-background/60 px-1 text-[10px]">
+      <div className="mt-1 flex gap-1">
+        <input aria-label="Nome do novo cenário" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} className={`${input} flex-1`} />
+        <select aria-label="Origem do cenário" value={origin} onChange={(e) => setOrigin(e.target.value as "blank" | "cloneOwnCity")} className={`${input} w-[7.5rem] text-[10px]`}>
           <option value="blank">Em branco</option>
           <option value="cloneOwnCity">Cópia da minha cidade</option>
         </select>
+        <button type="button" disabled={!canWrite || api.busy || !name.trim()} onClick={() => void api.execute("sandbox.create", { name: name.trim(), origin })} className={btn}>
+          Criar cenário
+        </button>
       </div>
-      <button type="button" disabled={!canWrite || api.busy || !name.trim()} onClick={() => void api.execute("sandbox.create", { name: name.trim(), origin })} className={`${btn} mt-1 w-full justify-center`}>
-        Criar cenário
-      </button>
-      <p className="mt-1 text-[9px] leading-snug text-muted-foreground">A cópia lê sua cidade uma vez (somente leitura). Nada é gravado em cidades reais; cenários ficam em debugSandboxes/.</p>
-    </div>
+    </Section>
   )
 }
 
@@ -167,30 +244,33 @@ export function SnapshotsPanel({ api }: { api: DebugToolsApi }) {
   const [label, setLabel] = useState("Ponto de controle")
   if (!sb) return null
   return (
-    <div className={card} data-testid="dbg-snapshots">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Snapshots</span>
-        <div className="flex gap-1">
+    <Section
+      testId="dbg-snapshots"
+      title={`Snapshots (${sb.snapshots.length})`}
+      info="Voltar no tempo só por snapshot versionado (nunca subtraindo timestamps). Rebobinar para instante arbitrário: Sprint 00.4."
+      actions={
+        <>
           <button type="button" className={btn} disabled={!sb.undoDepth || api.busy} onClick={() => void api.execute("history.undo", {})} title="Desfazer (snapshot automático)">
             <Undo2 className="size-3" /> {sb.undoDepth}
           </button>
           <button type="button" className={btn} disabled={!sb.redoDepth || api.busy} onClick={() => void api.execute("history.redo", {})} title="Refazer">
             <Redo2 className="size-3" /> {sb.redoDepth}
           </button>
-        </div>
-      </div>
-      <div className="space-y-0.5">
+        </>
+      }
+    >
+      <div className="space-y-px">
         {sb.snapshots.map((s) => (
-          <div key={s.id} className="flex items-center justify-between gap-1 text-[10px]">
+          <div key={s.id} className="group flex items-center justify-between gap-1 rounded px-1 text-[10.5px] hover:bg-white/[0.04]">
             <span className="truncate">
-              <span className="font-semibold">{s.label}</span> <span className="text-muted-foreground">({s.kind === "INITIAL" ? "inicial" : `rev ${s.revision}`})</span>
+              <span className="font-medium">{s.label}</span> <span className="text-[9.5px] text-muted-foreground">{s.kind === "INITIAL" ? "inicial" : `rev ${s.revision}`}</span>
             </span>
-            <span className="flex gap-1">
-              <button type="button" className={btn} disabled={api.busy} onClick={() => void api.execute("snapshot.restore", { snapshotId: s.id })} title="Restaurar (relógio fica pausado)">
+            <span className="flex">
+              <button type="button" className={iconBtn} disabled={api.busy} onClick={() => void api.execute("snapshot.restore", { snapshotId: s.id })} title="Restaurar (relógio fica pausado)" aria-label={`Restaurar ${s.label}`}>
                 <RotateCcw className="size-3" />
               </button>
               {s.kind !== "INITIAL" ? (
-                <button type="button" className={btn} disabled={api.busy} onClick={() => void api.execute("snapshot.delete", { snapshotId: s.id })} title="Excluir snapshot">
+                <button type="button" className={`${iconBtn} hover:text-red-300`} disabled={api.busy} onClick={() => void api.execute("snapshot.delete", { snapshotId: s.id })} title="Excluir snapshot" aria-label={`Excluir ${s.label}`}>
                   <Trash2 className="size-3" />
                 </button>
               ) : null}
@@ -199,20 +279,19 @@ export function SnapshotsPanel({ api }: { api: DebugToolsApi }) {
         ))}
       </div>
       <div className="mt-1 flex gap-1">
-        <input aria-label="Rótulo do snapshot" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} className="flex-1 rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[11px]" />
+        <input aria-label="Rótulo do snapshot" value={label} maxLength={40} onChange={(e) => setLabel(e.target.value)} className={`${input} flex-1`} />
         <button type="button" className={btn} disabled={api.busy || !label.trim()} onClick={() => void api.execute("snapshot.create", { label: label.trim() })}>
           Salvar
         </button>
       </div>
-      <p className="mt-1 text-[9px] text-muted-foreground">Voltar no tempo só por snapshot versionado (nunca subtraindo timestamps). Rebobinar para instante arbitrário: Sprint 00.4.</p>
-    </div>
+    </Section>
   )
 }
 
 function IssueList({ issues }: { issues: ContractIssue[] }) {
   if (!issues.length) return <div className="text-[10px] text-emerald-300">Nenhum problema encontrado.</div>
   return (
-    <ul className="max-h-32 space-y-0.5 overflow-auto text-[10px]" data-testid="dbg-import-issues">
+    <ul className="max-h-28 space-y-px overflow-auto text-[10px]" data-testid="dbg-import-issues">
       {issues.map((i, idx) => (
         <li key={`${i.path}-${idx}`} className={i.level === "error" ? "text-destructive" : "text-amber-300"}>
           {i.level === "error" ? "Erro" : "Aviso"} · <span className="font-mono">{i.path}</span>: {i.message}
@@ -240,7 +319,7 @@ function ImportBox<T>({
   const [preview, setPreview] = useState<{ ok: boolean; value: T | null; issues: ContractIssue[]; fileName: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   return (
-    <div className="space-y-1">
+    <div className="contents">
       <input
         ref={inputRef}
         type="file"
@@ -264,10 +343,10 @@ function ImportBox<T>({
       <button type="button" className={btn} disabled={disabled} onClick={() => inputRef.current?.click()}>
         <Upload className="size-3" /> {title}
       </button>
-      {error ? <div className="text-[10px] text-destructive">{error}</div> : null}
+      {error ? <div className="basis-full text-[10px] text-destructive">{error}</div> : null}
       {preview ? (
-        <div className="rounded-md border border-border/60 p-1.5">
-          <div className="text-[10px] font-semibold">Prévia: {preview.fileName}</div>
+        <div className="basis-full rounded border border-white/10 bg-black/20 p-1.5">
+          <div className="truncate text-[10px] font-semibold">Prévia: {preview.fileName}</div>
           {preview.value ? <div className="text-[10px] text-muted-foreground">{describe(preview.value)}</div> : null}
           <IssueList issues={preview.issues} />
           <div className="mt-1 flex gap-1">
@@ -297,16 +376,15 @@ export function BalancingPanel({ api }: { api: DebugToolsApi }) {
   const commit = api.status?.commit ?? "local"
   const [reason, setReason] = useState("Ajuste de balanceamento")
   return (
-    <div className={card} data-testid="dbg-parameters">
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Parâmetros (original / atual / efetivo)</div>
-      <div className="max-h-56 overflow-auto">
-        <table className="w-full text-[10px]">
-          <thead className="text-muted-foreground">
+    <Section testId="dbg-parameters" title="Parâmetros" info="Original = valor do código · Atual = override deste cenário · Efetivo = valor usado. Passe o mouse sobre um parâmetro para ver a origem no código.">
+      <div className="max-h-48 overflow-auto rounded border border-white/[0.05]">
+        <table className="w-full table-fixed text-[10px]">
+          <thead className="bg-[#141c2b] text-[9px] uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="text-left font-medium">Parâmetro</th>
-              <th className="text-right font-medium">Original</th>
-              <th className="text-right font-medium">Atual</th>
-              <th className="text-right font-medium">Efetivo</th>
+              <th className="py-0.5 pl-1 text-left font-medium">Parâmetro</th>
+              <th className="w-14 text-right font-medium">Original</th>
+              <th className="w-12 text-right font-medium">Atual</th>
+              <th className="w-14 pr-1 text-right font-medium">Efetivo</th>
             </tr>
           </thead>
           <tbody>
@@ -314,25 +392,22 @@ export function BalancingPanel({ api }: { api: DebugToolsApi }) {
               const override = sb?.balanceOverrides[p.id]
               const changed = override !== undefined && override !== p.defaultValue
               return (
-                <tr key={p.id} className={changed ? "bg-amber-500/10" : ""} title={`${p.description} · ${p.sourceFile} → ${p.sourceSymbol}${p.requiresRestart ? " · exige reinício (só patch)" : ""}`}>
-                  <td className="py-0.5 pr-1">
+                <tr key={p.id} className={`border-t border-white/[0.04] ${changed ? "bg-amber-500/10" : ""}`} title={`${p.description} · ${p.kind === "BALANCING" ? "balanceamento" : p.kind === "SIMULATION_STATE" ? "estado" : "limite"} · ${p.sourceFile} → ${p.sourceSymbol}${p.requiresRestart ? " · exige reinício (só patch)" : ""}`}>
+                  <td className="truncate py-0.5 pl-1 pr-1">
                     {changed ? <span className="mr-1 text-amber-400" aria-label="alterado">●</span> : null}
                     {p.name}
-                    <span className="ml-1 text-muted-foreground">
-                      [{p.kind === "BALANCING" ? "balanceamento" : p.kind === "SIMULATION_STATE" ? "estado" : "limite"}]
-                    </span>
                   </td>
-                  <td className="text-right font-mono">{String(p.defaultValue)}</td>
-                  <td className="text-right font-mono">{override !== undefined ? String(override) : "—"}</td>
-                  <td className="text-right font-mono">{String(override ?? p.defaultValue)}</td>
+                  <td className="text-right font-mono text-muted-foreground">{String(p.defaultValue)}</td>
+                  <td className={`text-right font-mono ${override !== undefined ? "text-amber-300" : "text-muted-foreground/60"}`}>{override !== undefined ? String(override) : "—"}</td>
+                  <td className="pr-1 text-right font-mono">{String(override ?? p.defaultValue)}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-        <input aria-label="Motivo do patch" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className="min-w-0 flex-1 rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[10px]" />
+      <div className="mt-1 flex flex-wrap items-center gap-1">
+        <input aria-label="Motivo do patch" title="Motivo do patch" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className={`${input} min-w-0 flex-1 text-[10px]`} />
         <button
           type="button"
           className={btn}
@@ -346,8 +421,6 @@ export function BalancingPanel({ api }: { api: DebugToolsApi }) {
         >
           <Download className="size-3" /> Exportar patch (A)
         </button>
-      </div>
-      <div className="mt-1">
         <ImportBox
           title="Importar patch (A)"
           disabled={!sb}
@@ -358,7 +431,7 @@ export function BalancingPanel({ api }: { api: DebugToolsApi }) {
           }}
         />
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -366,8 +439,7 @@ export function ScenarioPanel({ api }: { api: DebugToolsApi }) {
   const commit = api.status?.commit ?? "local"
   const [report, setReport] = useState<Record<string, unknown> | null>(null)
   return (
-    <div className={card}>
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Cenário (B)</div>
+    <Section title="Arquivo de cenário (JSON B)" info="Exporta o cenário atual ou importa um arquivo B. A importação sempre mostra uma prévia validada antes de aplicar; o replay usa os comandos reais.">
       <div className="flex flex-wrap gap-1">
         <button
           type="button"
@@ -380,8 +452,6 @@ export function ScenarioPanel({ api }: { api: DebugToolsApi }) {
         >
           <Download className="size-3" /> Exportar cenário (B)
         </button>
-      </div>
-      <div className="mt-1">
         <ImportBox<ScenarioFile>
           title="Importar cenário (B)"
           validate={(raw) => validateScenario(raw, commit)}
@@ -393,7 +463,7 @@ export function ScenarioPanel({ api }: { api: DebugToolsApi }) {
         />
       </div>
       {report ? <ReportView report={report} /> : null}
-    </div>
+    </Section>
   )
 }
 
@@ -402,10 +472,9 @@ export function RegressionPanel({ api }: { api: DebugToolsApi }) {
   const [testId, setTestId] = useState("regressao-01")
   const [report, setReport] = useState<Record<string, unknown> | null>(null)
   return (
-    <div className={card}>
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Perfil de regressão (C)</div>
-      <div className="flex gap-1">
-        <input aria-label="Id do teste" value={testId} maxLength={60} onChange={(e) => setTestId(e.target.value)} className="flex-1 rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[10px]" />
+    <Section title="Perfil de regressão (JSON C)" info="Exporta o cenário atual como perfil C (com métricas de render do F3) ou executa um perfil importado num cenário novo, comparando com os resultados esperados.">
+      <div className="flex flex-wrap gap-1">
+        <input aria-label="Id do teste" title="Id do teste" value={testId} maxLength={60} onChange={(e) => setTestId(e.target.value)} className={`${input} min-w-0 flex-1 text-[10px]`} />
         <button
           type="button"
           className={btn}
@@ -421,8 +490,6 @@ export function RegressionPanel({ api }: { api: DebugToolsApi }) {
         >
           <Download className="size-3" /> Exportar (C)
         </button>
-      </div>
-      <div className="mt-1">
         <ImportBox
           title="Executar perfil (C)"
           validate={(raw) => validateRegressionProfile(raw, commit)}
@@ -434,7 +501,7 @@ export function RegressionPanel({ api }: { api: DebugToolsApi }) {
         />
       </div>
       {report ? <ReportView report={report} /> : null}
-    </div>
+    </Section>
   )
 }
 
@@ -443,7 +510,7 @@ function ReportView({ report }: { report: Record<string, unknown> }) {
   const replay = report.replay as { executed: number; errors: { index: number; command: string; message: string }[] } | undefined
   const invariants = (report.invariants ?? []) as { id: string; pass: boolean }[]
   return (
-    <div className="mt-1 rounded-md border border-border/60 p-1.5 text-[10px]" data-testid="dbg-report">
+    <div className="mt-1 max-h-40 overflow-auto rounded border border-white/10 bg-black/20 p-1.5 text-[10px]" data-testid="dbg-report">
       {"passed" in report ? <div className={report.passed ? "font-semibold text-emerald-300" : "font-semibold text-destructive"}>{report.passed ? "APROVADO" : "REPROVADO"}</div> : null}
       {replay ? (
         <div>
@@ -501,10 +568,10 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
   const building = current && (tab === "building" || tab === "road") ? sb?.state.buildings.find((b) => b.id === current.id) : null
 
   return (
-    <div className={card} data-testid="dbg-inspector">
-      <div className="mb-1 flex flex-wrap gap-1">
+    <Section testId="dbg-inspector" title="Inspetor de entidades" info="Somente comandos de domínio; nenhum campo bruto é editável. As ações com reticências pré-preenchem o formulário do comando, que precisa ser executado.">
+      <div className="mb-1 flex flex-wrap gap-0.5 rounded bg-black/20 p-0.5">
         {ENTITY_INSPECTORS.map((e) => (
-          <button key={e.id} type="button" onClick={() => { setTab(e.id); setSelected(null) }} className={`rounded px-1.5 py-0.5 text-[10px] ${tab === e.id ? "bg-primary/20 text-foreground" : "text-muted-foreground hover:bg-secondary"}`}>
+          <button key={e.id} type="button" title={e.status === "LOCKED" ? `${e.description} — Sprint ${e.plannedSprint}` : e.description} onClick={() => { setTab(e.id); setSelected(null) }} className={`rounded px-1.5 py-0.5 text-[10px] ${tab === e.id ? "bg-white/10 text-foreground" : "text-muted-foreground hover:bg-white/[0.06]"}`}>
             {e.status === "LOCKED" ? <Lock className="mr-0.5 inline size-2.5" /> : null}
             {e.name}
           </button>
@@ -516,15 +583,15 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
         <div className="text-[10px] text-muted-foreground">Selecione um cenário para inspecionar entidades.</div>
       ) : (
         <>
-          <input aria-label="Filtrar entidades" placeholder="Filtrar por id, nome, tipo…" value={query} onChange={(e) => setQuery(e.target.value)} className="mb-1 w-full rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[10px]" />
+          <input aria-label="Filtrar entidades" placeholder="Filtrar por id, nome, tipo…" value={query} onChange={(e) => setQuery(e.target.value)} className={`${input} mb-1 w-full text-[10px]`} />
           <div className="grid grid-cols-2 gap-1">
-            <div className="max-h-40 overflow-auto">
+            <div className="max-h-36 overflow-auto rounded border border-white/[0.05]">
               {list.map((e) => (
-                <button key={e.id} type="button" onClick={() => setSelected(e.id)} className={`block w-full truncate rounded px-1 py-0.5 text-left text-[10px] hover:bg-secondary ${selected === e.id ? "bg-primary/15" : ""}`}>
+                <button key={e.id} type="button" onClick={() => setSelected(e.id)} className={`block w-full truncate px-1 py-px text-left text-[10px] hover:bg-white/[0.06] ${selected === e.id ? "bg-amber-500/10 text-foreground" : ""}`}>
                   {e.label}
                 </button>
               ))}
-              {!list.length ? <div className="text-[10px] text-muted-foreground">Nada encontrado.</div> : null}
+              {!list.length ? <div className="p-1 text-[10px] text-muted-foreground">Nada encontrado.</div> : null}
             </div>
             <div className="text-[10px]">
               {current ? (
@@ -546,7 +613,6 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
                       <button type="button" className={btn} onClick={() => onPick({ command: "camera.focus", args: { x: building.x, z: building.z } })}>Focar câmera…</button>
                     </div>
                   ) : null}
-                  <p className="mt-1 text-[9px] text-muted-foreground">Somente comandos de domínio; nenhum campo bruto é editável.</p>
                 </>
               ) : (
                 <span className="text-muted-foreground">Selecione uma entidade.</span>
@@ -555,7 +621,7 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
           </div>
         </>
       )}
-    </div>
+    </Section>
   )
 }
 
@@ -563,8 +629,7 @@ export function RenderingMetrics() {
   const snapshot = useSyncExternalStore(subscribePerformance, getPerformanceSnapshot, getServerPerformanceSnapshot)
   const t = snapshot.tracker
   return (
-    <div className={card} data-testid="dbg-rendering">
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Métricas reais (mesma fonte do F3)</div>
+    <Section testId="dbg-rendering" title="Métricas reais" info="Mesma fonte do F3. Nenhum controle aqui reduz qualidade gráfica. Orçamento: 00.5; LOD: 17.3.">
       {t ? (
         <div className="grid grid-cols-2 gap-x-3 text-[10px]">
           <span className="text-muted-foreground">FPS</span>
@@ -583,44 +648,70 @@ export function RenderingMetrics() {
       ) : (
         <div className="text-[10px] text-muted-foreground">Aguardando quadros (abra o F3 para o painel completo).</div>
       )}
-      <p className="mt-1 text-[9px] text-muted-foreground">Nenhum controle aqui reduz qualidade gráfica. Orçamento: 00.5; LOD: 17.3.</p>
-    </div>
+    </Section>
   )
 }
 
-export function HistoryConsole({ api }: { api: DebugToolsApi }) {
-  const [tab, setTab] = useState<"history" | "console">("history")
+export type HistoryTab = "history" | "console"
+
+/**
+ * Área inferior recolhível: histórico do cenário + console local. Conteúdo,
+ * armazenamento e o "Limpar" do console são os mesmos de antes; só o layout
+ * mudou (aba e abertura podem ser controladas pelo rodapé do painel).
+ */
+export function HistoryConsole({ api, tab: tabProp, onTabChange, open: openProp, onOpenChange }: { api: DebugToolsApi; tab?: HistoryTab; onTabChange?: (t: HistoryTab) => void; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const [tabState, setTabState] = useState<HistoryTab>("history")
+  const [openState, setOpenState] = useState(true)
+  const tab = tabProp ?? tabState
+  const open = openProp ?? openState
+  const setTab = (t: HistoryTab) => (onTabChange ? onTabChange(t) : setTabState(t))
+  const setOpen = (o: boolean) => (onOpenChange ? onOpenChange(o) : setOpenState(o))
   const history = api.sandbox?.history ?? []
+  const last = tab === "history" ? history[0] : api.consoleEntries[0]
+  const lastText = last ? ("simulatedLabel" in last ? `${last.command} · ${last.message}` : `${last.command} — ${last.message}`) : "Vazio."
+  const tabBtn = (t: HistoryTab, label: string) => (
+    <button
+      type="button"
+      onClick={() => {
+        setTab(t)
+        if (!open) setOpen(true)
+      }}
+      className={`rounded px-1.5 py-px text-[10px] ${tab === t ? "bg-white/10 text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+    >
+      {label}
+    </button>
+  )
   return (
-    <div className={card} data-testid="dbg-history">
-      <div className="mb-1 flex items-center justify-between">
-        <div className="flex gap-1">
-          <button type="button" onClick={() => setTab("history")} className={`rounded px-1.5 py-0.5 text-[10px] ${tab === "history" ? "bg-primary/20" : "text-muted-foreground"}`}>
-            Histórico do cenário ({history.length})
-          </button>
-          <button type="button" onClick={() => setTab("console")} className={`rounded px-1.5 py-0.5 text-[10px] ${tab === "console" ? "bg-primary/20" : "text-muted-foreground"}`}>
-            Console ({api.consoleEntries.length})
-          </button>
-        </div>
-        {tab === "console" ? (
-          <button type="button" className="text-[10px] text-muted-foreground hover:text-foreground" onClick={api.clearConsole}>
+    <div data-testid="dbg-history">
+      <div className="flex items-center gap-1">
+        <button type="button" aria-expanded={open} aria-label={open ? "Recolher histórico e console" : "Expandir histórico e console"} title={open ? "Recolher" : "Expandir"} onClick={() => setOpen(!open)} className="rounded p-0.5 text-muted-foreground hover:bg-white/10 hover:text-foreground">
+          <ChevronRight className={`size-3 transition-transform ${open ? "rotate-90" : ""}`} />
+        </button>
+        {tabBtn("history", `Histórico do cenário (${history.length})`)}
+        {tabBtn("console", `Console (${api.consoleEntries.length})`)}
+        {!open ? <span className="min-w-0 flex-1 truncate font-mono text-[9.5px] text-muted-foreground/80" title={lastText}>{lastText}</span> : <span className="flex-1" />}
+        {tab === "console" && open ? (
+          <button type="button" className="rounded px-1 text-[10px] text-muted-foreground hover:bg-white/10 hover:text-foreground" onClick={api.clearConsole}>
             Limpar
           </button>
         ) : null}
       </div>
-      <div className="max-h-48 overflow-auto font-mono text-[9.5px] leading-snug">
+      <div hidden={!open} className="mt-1 max-h-36 overflow-auto font-mono text-[9.5px] leading-snug">
         {tab === "history"
           ? history.map((h) => (
-              <div key={h.id} className={`border-b border-border/30 py-0.5 ${h.result === "OK" ? "" : "text-destructive"}`} title={h.errors.join("; ")}>
-                <span className="text-muted-foreground">{new Date(h.at).toLocaleTimeString("pt-BR")}</span> · <span className="text-sky-300">{h.simulatedLabel}</span> · {h.category} · <span className="font-semibold">{h.command}</span>
-                {h.entity ? ` · ${h.entity}` : ""}
-                {h.parameter ? ` · ${h.parameter}: ${String(h.oldValue)} → ${String(h.newValue)}` : ""} · {h.result} · {h.origin} · {h.scope}
-                <div className="text-muted-foreground">{h.message}</div>
+              <div
+                key={h.id}
+                className={`border-b border-white/[0.04] py-0.5 ${h.result === "OK" ? "" : "text-red-300"}`}
+                title={[h.errors.join("; "), `${h.category} · ${h.origin} · ${h.scope}${h.entity ? ` · ${h.entity}` : ""}${h.parameter ? ` · ${h.parameter}: ${String(h.oldValue)} → ${String(h.newValue)}` : ""}`].filter(Boolean).join("\n")}
+              >
+                <span className="text-muted-foreground">{new Date(h.at).toLocaleTimeString("pt-BR")}</span> <span className="text-sky-300/90">{h.simulatedLabel}</span> <span className="font-semibold">{h.command}</span>
+ <span className={h.result === "OK" ? "text-emerald-300/80" : ""}>{h.result}</span>
+                <div className="truncate text-muted-foreground" title={h.message}>{h.message}</div>
               </div>
             ))
           : api.consoleEntries.map((e) => (
-              <div key={e.id} className={`border-b border-border/30 py-0.5 ${e.level === "ok" ? "" : e.level === "info" ? "text-muted-foreground" : "text-destructive"}`}>
-                <span className="text-muted-foreground">{new Date(e.at).toLocaleTimeString("pt-BR")}</span> · [{e.origin}] <span className="font-semibold">{e.command}</span> — {e.message}
+              <div key={e.id} className={`border-b border-white/[0.04] py-0.5 ${e.level === "ok" ? "" : e.level === "info" ? "text-muted-foreground" : "text-red-300"}`}>
+                <span className="text-muted-foreground">{new Date(e.at).toLocaleTimeString("pt-BR")}</span> [{e.origin}] <span className="font-semibold">{e.command}</span> — {e.message}
               </div>
             ))}
         {(tab === "history" ? history.length : api.consoleEntries.length) === 0 ? <div className="text-muted-foreground">Vazio.</div> : null}
@@ -631,14 +722,14 @@ export function HistoryConsole({ api }: { api: DebugToolsApi }) {
 
 export function SearchResults({ hits, onOpen }: { hits: SearchHit[]; onOpen: (hit: SearchHit) => void }) {
   return (
-    <div className="space-y-0.5" data-testid="dbg-search-results">
+    <div className="space-y-px" data-testid="dbg-search-results">
       {hits.map((h) => (
-        <button key={`${h.kind}-${h.id}`} type="button" onClick={() => onOpen(h)} className="flex w-full items-center justify-between gap-1 rounded px-1.5 py-1 text-left text-[10px] hover:bg-secondary">
+        <button key={`${h.kind}-${h.id}`} type="button" onClick={() => onOpen(h)} title={h.id} className={`flex w-full items-center justify-between gap-1 rounded px-1.5 py-0.5 text-left text-[10.5px] hover:bg-white/[0.06] ${h.locked ? "text-muted-foreground" : ""}`}>
           <span className="truncate">
             {h.locked ? <Lock className="mr-1 inline size-2.5" /> : null}
-            {h.label}
+            <span>{h.label}</span>
           </span>
-          <span className="shrink-0 text-[9px] text-muted-foreground">{h.kind === "module" ? "módulo" : h.kind === "command" ? "comando" : h.kind === "parameter" ? "parâmetro" : "evento"}</span>
+          <span className="shrink-0 text-[9px] text-muted-foreground/70">{h.kind === "module" ? "módulo" : h.kind === "command" ? "comando" : h.kind === "parameter" ? "parâmetro" : "evento"}</span>
         </button>
       ))}
       {!hits.length ? <div className="px-1.5 text-[10px] text-muted-foreground">Nada encontrado.</div> : null}

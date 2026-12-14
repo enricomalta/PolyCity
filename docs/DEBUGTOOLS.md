@@ -24,16 +24,20 @@ A ferramenta **não** é um editor de banco. Ela:
 
 ## 3. Interface (F4)
 
+Janela compacta no estilo menu de desenvolvedor (layout revisado após a 02.1; somente apresentação). Capturas em `docs/screenshots/debugtools/`.
+
 | Área | O que faz |
 |---|---|
-| Barra lateral | Categorias na ordem do roadmap (DebugTools, Simulação, Economia, População, Recursos, Cidade, Serviços, Visual, Sociedade, Cidadão, Território, Política, Ordem, Plataforma), com estado de cada módulo |
-| Busca global | Sem acento; encontra módulos (inclusive bloqueados), comandos e parâmetros |
-| Favoritos | Estrela por módulo, salva no navegador (`polycity.debugtools.favorites`) |
-| Cenário ativo | Criar (em branco, cópia somente leitura da própria cidade, importação), carregar, renomear, recalcular, excluir; até 5 por usuário |
-| Módulo | Descrição, dependências, parâmetros (valor do código e valor do cenário), formulários de comando gerados pelo registro, controles bloqueados por item |
-| Inspetor | Cidadãos, construções, vias e bairros do cenário, com ações registradas (ex.: focar câmera, despejar, fechar) |
-| Histórico e console | Histórico do servidor (comando, origem, resultado, instante real e simulado) e console local da sessão |
-| Janela | Minimizar, expandir, redimensionar; não bloqueia a cena |
+| Janela | Flutuante, ~420 px por padrão (no máximo metade da largura e 85 % da altura), ancorada à direita abaixo do HUD. Arrastar pelo cabeçalho; redimensionar pelos cantos inferiores; minimizar, maximizar/restaurar (botão ou duplo clique no cabeçalho), fechar. Rolagem interna; cabeçalho, barra de busca e rodapé fixos. Não bloqueia a cena |
+| Cabeçalho | Ícone, título, escudo de autorização (tooltip com permissões, registro, schema, versão e commit) e os botões da janela |
+| Busca e favoritos | Busca sem acento (módulos, inclusive bloqueados, comandos, parâmetros e eventos); botão ★ alterna para a lista de favoritos (salva no navegador em `polycity.debugtools.favorites`) |
+| Resumo do cenário | Linha com cenário ativo, integridade, horário simulado, velocidade e caixa; expande para o resumo completo |
+| Categorias | 14 grupos recolhíveis: Cidade, Economia, População, Recursos, Tempo, Construções, Trânsito, Serviços públicos, Visual e renderização, God Mode, Cenários, Snapshots, Perfis de regressão e Funcionalidades futuras. Os 50 módulos do registro aparecem; o módulo selecionado abre logo abaixo do item |
+| Funcionalidades futuras | Os 32 módulos bloqueados, subagrupados, com cadeado e sprint responsável; nenhum controle é exibido |
+| Módulo | Estado, controles bloqueados por item, painéis especiais (cenários, snapshots, presets, regressão, balanceamento, inspetor, métricas, eventos) e comandos em linhas compactas: rótulo, valor atual do cenário, ▶ executar e argumentos expansíveis. Comandos sem argumentos viram botões de ação rápida |
+| Detalhes técnicos | Seção recolhível por módulo com descrição, sprint/origem, versão, dependências, estado, critério de desbloqueio, segurança, permissões e ids dos comandos |
+| Histórico e console | Área inferior recolhível: histórico do servidor (comando, resultado, instante real e simulado; demais campos no tooltip) e console local com **Limpar** |
+| Rodapé | Ícones com tooltip: Snapshots, Desfazer, Refazer, Importar, Exportar cenário (B), Histórico, Console |
 
 Quando o relógio visual não está em "real", um indicador fixo aparece no canto da tela com o botão **Voltar ao real**.
 
