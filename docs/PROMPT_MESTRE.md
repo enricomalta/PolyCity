@@ -1,10 +1,11 @@
 # PolyCity — Prompt mestre de desenvolvimento
-**Baseline informada:** 0.6.0.2 | **Metas:** 0.7.0 (simulação e governança), 0.8.0 (relevo).  
+**Baseline informada:** 0.6.0.2 | **Metas:** 0.7.0 (simulação e governança), 0.8.0 (relevo, território, streaming, LOD e assets), 0.9.0 (simulação de vida), 0.10.0 (crime e justiça), 0.11.0 (poder e sociedade), 1.0.0 (simulador de sociedade).  
+**Planejamento atualizado em 2026-12-14** sobre `newArena` @ `f63c7eb` (expansão do roadmap; ver `docs/VISAO_PRODUTO.md` e `docs/ROADMAP.md`).  
 **Repositório:** https://github.com/enricomalta/PolyCity  
 **Referência de código inspecionada:** `6e7936e3d6726aabb32afbb6e7991d10c589a3d5`. Validar HEAD antes de modificar qualquer arquivo.
 
 ## Ordem de execução e contrato com o Arena
-Atue como engenheiro responsável pela manutenção de um jogo existente, não pela criação de outro projeto. Leia este documento em `docs/PROMPT_MESTRE.md`, `docs/ROADMAP.md`, os documentos técnicos pertinentes em `docs/` e apenas o arquivo da sprint autorizada em `docs/sprints/`. A Sprint 00 é obrigatória antes da Sprint 01. Execute uma sprint por vez. Não avance automaticamente e não altere a produção. Toda implementação se destina à branch oficial `newArena` (seção "Fluxo de branches"); commit e push seguem a seção "Encerramento de sprint: commit e push" abaixo; merge na `main`, deploy e publicação de regras do Firebase continuam exigindo autorização expressa. Antes de editar, informe o estado do git, arquivos relevantes, diagnóstico reproduzível, plano, riscos e dependências. Preserve mudanças locais e não reverta trabalho alheio. Ao terminar, apresente diff/resumo, comandos e resultados reais de testes, limitações, roteiro de validação manual e alterações de schema. Ao final da sprint, com os testes automatizados aprovados, integre o trabalho em `newArena` (commit e push), conforme as seções abaixo. Aguarde aprovação explícita antes de iniciar a próxima sprint. Se o limite de contexto se aproximar, deixe checkpoint escrito. Não alegue que testou o que não executou.
+Atue como engenheiro responsável pela manutenção de um jogo existente, não pela criação de outro projeto. Leia este documento em `docs/PROMPT_MESTRE.md`, `docs/ROADMAP.md`, os documentos técnicos pertinentes em `docs/` (inclusive os de planejamento citados pela sprint: `VISAO_PRODUTO`, `ARQUITETURA_ALVO`, `PLANO_ESCALABILIDADE` e os documentos temáticos) e apenas o arquivo da sprint autorizada em `docs/sprints/`. A Sprint 00 é obrigatória antes da Sprint 01. Execute uma sprint por vez. Não avance automaticamente e não altere a produção. Toda implementação se destina à branch oficial `newArena` (seção "Fluxo de branches"); commit e push seguem a seção "Encerramento de sprint: commit e push" abaixo; merge na `main`, deploy e publicação de regras do Firebase continuam exigindo autorização expressa. Antes de editar, informe o estado do git, arquivos relevantes, diagnóstico reproduzível, plano, riscos e dependências. Preserve mudanças locais e não reverta trabalho alheio. Ao terminar, apresente diff/resumo, comandos e resultados reais de testes, limitações, roteiro de validação manual e alterações de schema. Ao final da sprint, com os testes automatizados aprovados, integre o trabalho em `newArena` (commit e push), conforme as seções abaixo. Aguarde aprovação explícita antes de iniciar a próxima sprint. Se o limite de contexto se aproximar, deixe checkpoint escrito. Não alegue que testou o que não executou.
 
 ## Fluxo de branches (regra permanente, definida pelo proprietário)
 
@@ -79,7 +80,7 @@ qualquer frase "sem push" nos arquivos de `docs/sprints/`.
    seguida de PR com merge em `newArena`. Sem criar ou excluir branches, sem merge na
    `main`, sem deploy, sem publicar regras do Firebase e sem alterar workflows, a
    menos que o proprietário autorize expressamente.
-4. **Versão.** A versão do jogo só muda nos gates de release (Sprints 16 e 20). A
+4. **Versão.** A versão do jogo só muda nos gates de release (Sprints 16, 20, 27, 33, 39 e 42). A
    mensagem de commit pode seguir o padrão indicado pelo proprietário, sem alterar a
    versão.
 5. **Relatório.** Depois do push, informe:
@@ -91,8 +92,19 @@ qualquer frase "sem push" nos arquivos de `docs/sprints/`.
 6. **Avanço.** O status da sprint passa a "AGUARDANDO VALIDAÇÃO". A próxima sprint
    **só começa com a aprovação explícita do proprietário**.
 
+## Princípios permanentes da expansão (2026-12-14)
+- **Universo único persistente.** O cidadão da simulação urbana é o mesmo da simulação individual: mesmo `id`, casa, emprego, patrimônio e histórico. Não crie universos, cópias de personagem nem um segundo modelo de cidadão.
+- **Causalidade bidirecional.** Decisões administrativas produzem consequências nos cidadãos, e ações individuais produzem consequências familiares, econômicas, sociais, jurídicas e políticas.
+- **A câmera não decide resultados.** Câmera, LOD visual, chunk carregado e modo de jogo nunca alteram resultados autoritativos. Simulation LOD e Rendering LOD são separados (`docs/ARQUITETURA_ALVO.md` §4).
+- **Persistência seletiva.** Nunca grave movimento, passo, animação, coordenada transitória ou segundo de necessidade. Use eventos, timestamps, checkpoints e reconciliação determinística.
+- **Permissão no jogo ≠ permissão técnica.** Ser prefeito ou ditador no jogo não concede acesso administrativo ao banco nem a dados de outros jogadores.
+- **Conteúdo abstrato.** Crime, corrupção, golpes e repressão são eventos e indicadores abstratos, sem instruções reproduzíveis no mundo real (`docs/GAME_DESIGN_DOCUMENT.md` §7).
+- **Catálogo funcional ≠ catálogo gráfico.** Trocar um modelo 3D nunca altera regras de jogo (`docs/PIPELINE_ASSETS.md`).
+- **Referências conceituais** (SimCity, Cities: Skylines II, The Sims, The Crimes) são só inspiração. Nunca copie código, assets, interfaces ou conteúdo proprietário.
+- Funcionalidades planejadas **não** devem ser presumidas como implementadas. Os documentos marcam ✅ implementado, 🟡 parcial e 📋 proposto.
+
 ## Arquitetura e invariantes
-- Preservar Next.js, TypeScript, React, Three.js/R3F, Firebase e a arquitetura de intenções `GameAction` com servidor autoritativo. O front anima, apresenta e solicita; não define dinheiro, moradores, votos, empréstimos ou resultados oficiais.
+- Preservar Next.js, TypeScript, React, Three.js/R3F, Firebase (até a aprovação da Sprint 00.3, que planeja a migração para Supabase/PostgreSQL sem cutover de produção sem autorização expressa) e a arquitetura de intenções `GameAction` com servidor autoritativo. O front anima, apresenta e solicita; não define dinheiro, moradores, votos, empréstimos ou resultados oficiais.
 - Inspecionar `types/city.ts`, `types/game.ts`, `lib/game/server.ts`, `economy.ts`, `clock.ts`, `traffic.ts`, `utilityNetwork.ts`, `buildings.ts`, `grid.ts`, `hooks/useGame.tsx`, componentes de cena/HUD/governança, rotas e persistência antes de mudar contratos. Não assumir que nomes de novos módulos já existem.
 - Centralizar avanço temporal no backend, com uma função compartilhada de avanço/derivação usada nas leituras e ações; aplicar mudanças no instante correto, sem cobrar períodos anteriores com políticas novas. Garantir transações, versionamento ou controle de concorrência compatível com Firestore, repetição idempotente, proteção contra payload inválido e autenticação por proprietário. Não depender de aba aberta para eleições ou economia. Preferir reconciliação determinística por eventos/ticks no acesso, sem alegar execução contínua de servidor se não existir. Limitar lotes, histórico e crescimento do documento Firestore; se necessário propor particionamento antes de ultrapassar limites. Evitar chamadas a cada frame.
 - Preservar relógio já corrigido: 1 segundo real = 1 minuto no jogo; 24 minutos reais = 1 dia no jogo. Eleições usam tempo real (168 horas), independente do relógio do jogo. Demais periodicidades devem ser explicitadas, consistentes com os contratos atuais e testadas com relógio injetável.
@@ -105,6 +117,35 @@ qualquer frase "sem push" nos arquivos de `docs/sprints/`.
 
 ## Decisões confirmadas e limites
 A Sprint 00 estabelece documentação, testes e baseline, sem mudar a versão ou regras do jogo. As sprints 01–16 integram a versão 0.7.0. As sprints 17–20 integram a 0.8.0. Relevo não deve ser implementado antes do aceite da 0.7.0. Numeração é proposta de organização, não uma alteração de regras. A versão só sobe nos gates de release. Desastres naturais completos, imigração via rodoviária e engarrafamentos avançados ficam como expansão futura; preparar interfaces, sem prometer esses sistemas na 0.7/0.8. O sistema eleitoral é opcional apenas na criação, fixo durante a partida; 5 dias reais de administração, 1 de campanha, 1 de votação, resultado na virada do oitavo. Vitória somente com aprovação estritamente superior a 51%; exatamente 51% não satisfaz. Derrota encerra a partida e exige nova cidade, sem apagar automaticamente dados. A política para ausência de eleitores/candidato, e método preciso de conversão de opinião em voto, exigem validação; ver Sprint 15. A campanha não se estende para dias normais. Parada/ponto sobre o passeio da estrada, garagem para frota, terminal urbano para integração, rodoviária intermunicipal futura. Reciclagem é a alternativa mais cara e eficiente, com impacto direto de poluição nulo na abstração do jogo, sem acumular área de aterro; incineração de resíduos (não cremação funerária) é poluente.
+
+### Decisões adicionais (2026-12-14)
+- **Tributação:** alíquotas de 0% a 100% da base de cada imposto (`TAX_RATE_LIMITS`, PR #7). Não alterar os limites de novo sem decisão do proprietário. As consequências de tributação excessiva são planejadas (`docs/GAME_DESIGN_DOCUMENT.md` §4) e não implementadas.
+- **Pontes e transporte:** pontes integram a malha viária para todos os veículos e participam das rotas. Sem pontos, terminais ou estações sobre pontes. Linhas atravessam pontes. Paradas ficam em terreno adjacente válido. A ponte não gera cobertura de transporte, e sua manutenção pertence à infraestrutura viária, sem cobrança duplicada (Sprints 06, 07, 12, 18 e 19).
+- **Coeficientes da Sprint 01:** mantidos como parâmetros provisórios de balanceamento.
+- **Versões:** 0.9.0 = Sprints 21–27; 0.10.0 = 28–33; 0.11.0 = 34–39; 1.0.0 = 40–42. As sprints técnicas 00.3–00.5 pertencem ao ciclo 0.7.0. As sprints 17.1–17.3 e 19.1 pertencem à 0.8.0. A versão só sobe nos gates 16, 20, 27, 33, 39 e 42.
+- **Território:** o mapa atual (32 × 32) é o chunk (0,0). A expansão não altera as coordenadas salvas (`docs/EXPANSAO_TERRITORIAL.md`).
+- **Desempenho:** continuam valendo as regras de não reduzir qualidade, veículos, distância de renderização ou resolução, de preservar o visual noturno e de não mascarar FPS. P2, P3 e P7 só podem ser implementados com autorização expressa. A Sprint 00.5 apenas os reavalia.
+
+### Aprovação do planejamento (2026-12-14)
+O planejamento das 52 sprints foi aprovado com as decisões D-01..D-09 (`docs/ROADMAP.md`). Resumo:
+- **Ordem:** Opção A (01 homologada → 02 → 00.3 → 00.4 → 00.5 → 03 …). Na 0.9.0: 21 → 22 → 25 → 23 → 24 → 26 → 27.
+- **Offline:** reconciliação financeira limitada a **24 horas reais por período de ausência** (receitas e despesas), sem piso negativo e sem apagar dívidas. Implementação na Sprint 00.4.
+- **Coeficientes:** os da Sprint 01 estão aprovados provisoriamente.
+- **Supabase:** projeto `polycity-dev` criado. As variáveis aparecem só pelo nome (`.env.example`). Firebase continua ativo até o cutover autorizado.
+- **Desgaste offline (D-10):** mesmo limite de 24 horas por período contínuo de ausência para desgaste e deterioração (00.4), preservando o acumulado e sem processamento duplicado. Relógio e dia/noite ficam fora. **KD-06 antecipado da 07 para a 00.4 (D-13)**, integrado ao motor de simulação e à reconciliação temporal. A distribuição vigente dos KDs fica: 02 KD-01; 03 KD-03/12/19; 00.4 KD-06; 13 KD-04.
+- **Ambiente (D-11):** Vercel Production é hoje o único ambiente hospedado (desenvolvimento e testes) e já tem as variáveis do Supabase. Nunca pedir nem registrar valores de credenciais.
+- **Transição do Supabase (D-14, Sprint 00.3):**
+  - desenvolvimento e testes em banco local isolado;
+  - nenhum teste destrutivo no banco hospedado;
+  - Firebase preservado;
+  - sem escritas simultâneas indiscriminadas;
+  - fonte autoritativa declarada em cada etapa;
+  - sem fallback silencioso para o Firebase após a migração definitiva;
+  - credenciais fora de logs, documentação e commits.
+  - A separação entre homologação e produção vem antes do lançamento oficial.
+  - Seleção do banco por `PERSISTENCE_BACKEND` = `firebase` | `postgresql` (D-16), implementada só na 00.3, com uma única fonte autoritativa por ambiente.
+- **Atividade do jogador (D-15):** requisição automática, polling ou reconexão não caracteriza, sozinha, uma nova sessão ativa. Os critérios são definidos na 00.4. O R-09 continua aberto até a correção do KD-06 ser implementada e aprovada.
+- **Escopo:** a aprovação **não** homologa sprints implementadas e **não** autoriza migrations, deploy nem início de sprint.
 
 ## Modo de entrega
 Os arquivos em `docs/sprints/` são prompts operacionais, não código implementado. Mantenha `docs/PROGRESSO.md` com status, hash, testes e pendências e `docs/CHANGELOG.md` com alterações verificadas. Leia `ROADMAP.md` para dependências, incluindo a distribuição dos defeitos conhecidos (KD) por sprint. Ao final, integre em `newArena` conforme "Fluxo de branches" e "Encerramento de sprint". Não iniciar outra sprint sem aprovação.

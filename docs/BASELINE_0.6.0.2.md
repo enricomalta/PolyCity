@@ -82,7 +82,7 @@ Cada KD tem **evidência** (`it`) e **regra desejada** (`it.fails`) em `tests/re
 | KD-03 | Spawn (`findVacantConnectedHouses`) ignora energia/água; o servidor recusa `OCCUPY` | casa sem utilidades listada como destino | `pure-logic.test.ts` | 03 |
 | KD-04 | `calculateCitizenOpinion` devolve 6 das 12 dimensões | chaves retornadas: economy, government, housing, score, services, taxes | `pure-logic.test.ts` | 13 |
 | KD-05 | Ações concorrentes perdem escrita (sem transação) | 2 `BUILD` paralelos → 2 sucessos, 1 casa, 1 débito | `server.test.ts` | 01 (proposta; transversal) |
-| KD-06 | Desgaste de vias depende do padrão de acesso (só no GET, âncora `lastTickAt`) | dia 20: 40 (só GET) × 20 (ação no dia 10) | `server.test.ts` | 07 |
+| KD-06 | Desgaste de vias depende do padrão de acesso (só no GET, âncora `lastTickAt`) | dia 20: 40 (só GET) × 20 (ação no dia 10) | `server.test.ts` | ~~07~~ → **00.4** (D-13) |
 | KD-07 | `BUILD` com tipo desconhecido → HTTP 500 | `Cannot read properties of undefined (reading 'cost')` | `server.test.ts` | transversal (validação) |
 | KD-08 | Coordenadas string aceitas e persistidas (sobreposição) | SHOP com `x:"3"` sobre casa em (3,3) | `server.test.ts` | transversal |
 | KD-09 | Corpo não-JSON → 500 | status 500 | `server.test.ts` | transversal |
@@ -203,7 +203,7 @@ Severidade: **Alta** = perda/corrupção de dados ou gate bloqueado · **Média*
 | KD-03 | Spawn ignora energia/água | casa sem utilidades listada | Média | 03 | `pure-logic.test.ts` (it.fails) | ⏳ aberto |
 | KD-04 | Opinião com 6 de 12 dimensões | chaves retornadas | Baixa | 13 | `pure-logic.test.ts` (it.fails); tipo ajustado (C-2) | ⏳ aberto |
 | KD-05 | *Lost update* em ações concorrentes | 2 BUILD → 1 casa | Alta | 00.1 | CON-I-01..13, 15 | ✅ corrigido |
-| KD-06 | Desgaste de vias depende do padrão de acesso | 40 × 20 | Média | 07 | `server.test.ts` (it.fails) | ⏳ aberto (fórmula preservada, C-11) |
+| KD-06 | Desgaste de vias depende do padrão de acesso | 40 × 20 | Média | **00.4** (antecipado da 07, D-13) | `server.test.ts` (it.fails) | ⏳ aberto (fórmula preservada, C-11) |
 | KD-07 | BUILD com tipo desconhecido → 500 | TypeError | Média | 00.1 | VAL-I-01, VAL-02 | ✅ corrigido |
 | KD-08 | Coordenadas string persistidas | sobreposição | Alta | 00.1 | VAL-I-02, 05..07, 09, 16 | ✅ corrigido |
 | KD-09 | Corpo não-JSON → 500 | status 500 | Baixa | 00.1 | VAL-I-03, VAL-I-21 | ✅ corrigido |
@@ -318,7 +318,7 @@ corrigido):
 | 01 | KD-02, KD-13, KD-14 |
 | 02 | KD-01 |
 | 03 | KD-03, KD-12 (todas as construções: terreno, ocupação e conectividade; sem antecipar o relevo da 0.8), KD-19 |
-| 07 | KD-06 |
+| ~~07~~ → **00.4** | KD-06 (antecipado pelo proprietário em 2026-12-14, D-13) |
 | 13 | KD-04 |
 
 Os arquivos `docs/ROADMAP.md`, `docs/sprints/SPRINT_01/02/03/07/13.md`, os rótulos dos

@@ -112,7 +112,7 @@ sequenceDiagram
   G-->>U: atualiza estado / toast
 ```
 
-\* O desgaste das vias é aplicado só no GET (`getOrCreateCity`), não nas ações 🐞 KD-06.
+\* O desgaste das vias é aplicado só no GET (`getOrCreateCity`), não nas ações 🐞 KD-06 (correção antecipada para a Sprint 00.4, D-13).
 
 Pontos importantes do fluxo atual:
 - **Transação por requisição** (Sprint 00.1, KD-05 corrigido): leituras primeiro, escritas acumuladas em `PendingCityWrites` e aplicadas num único `tx.update`. A função é pura em relação ao mundo externo (sem efeitos antes do commit) e relê o relógio a cada tentativa, então a reexecução automática do Firestore não duplica cobrança, construção nem tick. Antes: leitura-modificação-escrita sem transação.
@@ -143,12 +143,14 @@ Pontos importantes do fluxo atual:
 
 📋 Planejado (não implementado): relevo, bancos, eleições, serviços operacionais etc. — ver `docs/ROADMAP.md`. Nada disso existe no código atual além de tipos/catálogo citados no ROADMAP.
 
-## 7. Arquitetura-alvo — expansões propostas (📋 não implementadas)
+## 7. Arquitetura-alvo e planejamento (📋 não implementado)
 
-Registro da retificação da Sprint 01 (2026-12-14). Nada desta seção existe no código. Ela serve para que as sprints atuais não fechem portas para as propostas listadas em `docs/ROADMAP.md` → "Propostas de expansão futura" e para as diretrizes de tributação.
+Este documento descreve **somente o código real**. A arquitetura-alvo (monólito modular por domínios, motor de simulação, persistência seletiva, Supabase/PostgreSQL, segurança por papel e modo, chunks, LOD e assets) está em `docs/ARQUITETURA_ALVO.md`. Ela foi atualizada em 2026-12-14 com a expansão do roadmap até a 1.0.0.
 
-- **Tributação:** os limites ficam numa fonte única (`TAX_RATE_LIMITS`/`clampTaxRate` em `lib/game/balance.ts`), já usada por servidor, validação e Gabinete. Reações a impostos (descontentamento, sonegação, emigração, greves, revoltas) devem entrar como regras de simulação **no servidor**, alimentadas pelo orçamento discriminado (`computeBudget`, bases efetivas) e pelo custo de vida do cidadão (`computeCitizenFinances`), nunca como teto de alíquota.
-- **Cidadão como entidade:** o modo cidadão, o controle individual, as necessidades, a propriedade privada, a mobília e o interior das casas exigem dados por cidadão (renda disponível, bens, necessidades, traços) persistidos de forma escalável. Hoje `citizens` fica no documento da cidade. Provavelmente será preciso uma subcoleção, com a mesma regra atual: escrita só pelo backend (Admin SDK) e regras deny-all mantidas.
-- **Governança:** crime, corrupção, polícia/judiciário, regimes políticos, mudanças de governo, crises institucionais e revoltas dependem de opinião/identidade (Sprint 13) e eleições (Sprint 15). O estado de governo (regime, legitimidade, estabilidade) deve ser um campo explícito da cidade, migrado como em `migratePolicy`.
-- **Modo de jogo:** a UI atual (`MayorPanel`, HUD, cena) é o "modo prefeito". Um "modo cidadão" exigiria rotas/cena separadas reaproveitando o mesmo contrato de ações do servidor (`POST /api/game/action`).
+Achados desta análise sobre o código atual, registrados mas **não corrigidos**: AR-01 a AR-08 (`docs/ARQUITETURA_ALVO.md` §9). Entre eles:
+- a ocupação e as transições de trabalho são disparadas pelo cliente (AR-01);
+- a cidade inteira fica num único documento (AR-02);
+- o mapa é fixo em 32 × 32 (AR-03);
+- as ações não têm chave de idempotência (AR-06).
 
+Rotas reais: `GET`/`POST /api/cities/[cityId]` (carregar e criar), `POST /api/cities/[cityId]/actions` (`GameAction`) e `GET`/`POST /api/profile` (ver §2 e §4). A versão anterior desta seção citava por engano uma rota `/api/game/action`, que não existe.

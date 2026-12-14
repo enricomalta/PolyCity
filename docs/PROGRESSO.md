@@ -8,26 +8,80 @@
 | 00 | Documentação, testes automatizados, CI e baseline | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | commit da consolidação (`v0.6.0.3: establish documentation, automated tests and technical baseline`; hash no `git log`) | `docs/BASELINE_0.6.0.2.md` §1–8, `docs/MATRIZ_DE_TESTES.md`, `docs/TESTES.md` | Bloqueios do relatório → Sprint 00.1 |
 | 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
 | 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **APROVADA** (proprietário, 2026-12-14) | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
-| 01 | Economia, arrecadação, base temporal e orçamento | **AGUARDANDO VALIDAÇÃO** | `1bf11db` | merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
+| 01 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | **AGUARDANDO VALIDAÇÃO** | `1bf11db` | PR #6 → `b85cc08`; retificação PR #7 → `f63c7eb` | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
 | 02 | Dia/noite, céu, iluminação e sincronização | PENDENTE | | | | KD-01 |
+| 00.3 | Migração para Supabase e PostgreSQL + contrato territorial | PENDENTE · 📋 | | | | ordem aprovada (D-01: depois da 02); projeto `polycity-dev` criado (D-09); AR-02/04/05/06 |
+| 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); **KD-06** (antecipado da 07, D-13) |
+| 00.5 | Escalabilidade e observabilidade | PENDENTE · 📋 | | | | reavaliação de P2/P3/P7 (sem implementar) |
 | 03 | Imigração válida e emigração animada | PENDENTE | | | | KD-03, KD-12 (todas as construções; sem relevo), KD-19 |
 | 04 | Primeiro clique de demarcação de bairros | PENDENTE | | | | |
 | 05 | Mobile: câmera, gestos e HUD responsiva | PENDENTE | | | | |
-| 06 | Pontes contínuas e altura dos veículos | PENDENTE | | | | |
-| 07 | Fundação operacional dos serviços, verbas e manutenção | PENDENTE | | | | KD-06 |
+| 06 | Pontes contínuas e altura dos veículos | PENDENTE | | | | regras de pontes/transporte (2026-12-14) |
+| 07 | Fundação operacional dos serviços, verbas e manutenção | PENDENTE | | | | KD-06 antecipado para a 00.4 (D-13); reparo de vias |
 | 08 | Resíduos, aterro, incineração e reciclagem | PENDENTE | | | | |
 | 09 | Saúde, doenças, poluição e cemitérios | PENDENTE | | | | |
 | 10 | Educação, segurança, prevenção e comunidade | PENDENTE | | | | |
 | 11 | Indústria, comércio, importações e construção | PENDENTE | | | | |
-| 12 | Transporte urbano e pontos sobre a estrada | PENDENTE | | | | |
+| 12 | Transporte urbano e pontos sobre a estrada | PENDENTE | | | | sem paradas sobre pontes (D-05); investigar `BUS_BRIDGE` (D-06) |
 | 13 | Identidade, opinião e rede social | PENDENTE | | | | KD-04 |
 | 14 | Bancos e empréstimos | PENDENTE | | | | |
 | 15 | Eleições semanais reais | PENDENTE | | | | |
 | 16 | Integração, balanceamento e release 0.7.0 | PENDENTE | | | | |
-| 17 | Dados e ferramentas de relevo | PENDENTE | | | | |
+| 17 | Dados e ferramentas de relevo + contrato territorial | PENDENTE | | | | |
+| 17.1 | Compra e desbloqueio de chunks | PENDENTE · 📋 | | | | AR-03, AR-08 |
+| 17.2 | Chunk streaming | PENDENTE · 📋 | | | | |
+| 17.3 | LOD e otimização gráfica | PENDENTE · 📋 | | | | P2/P3 só com autorização |
 | 18 | Estradas, pontes e redes em elevação | PENDENTE | | | | |
 | 19 | Edificações, fundações, overlays e tráfego em relevo | PENDENTE | | | | |
+| 19.1 | Pipeline de assets e Asset Registry | PENDENTE · 📋 | | | | ⏳ direitos comerciais (Tripo AI) |
 | 20 | Integração e release 0.8.0 | PENDENTE | | | | |
+| 21 | Fundação do modo cidadão | PENDENTE · 📋 | | | |  |
+| 22 | Interiores procedurais | PENDENTE · 📋 | | | |  |
+| 23 | Sistema de mobília | PENDENTE · 📋 | | | | ordem aprovada: depois da 25 (D-02) |
+| 24 | Necessidades e rotinas individuais | PENDENTE · 📋 | | | |  |
+| 25 | Economia pessoal e familiar | PENDENTE · 📋 | | | | ordem aprovada: antes da 23 (D-02) |
+| 26 | Famílias e relações sociais | PENDENTE · 📋 | | | |  |
+| 27 | Integração e release 0.9.0 | PENDENTE · 📋 | | | |  |
+| 28 | Criminalidade individual | PENDENTE · 📋 | | | |  |
+| 29 | Polícia e ocorrências | PENDENTE · 📋 | | | |  |
+| 30 | Investigações | PENDENTE · 📋 | | | |  |
+| 31 | Sistema jurídico e prisional | PENDENTE · 📋 | | | |  |
+| 32 | Corrupção e abuso de poder | PENDENTE · 📋 | | | |  |
+| 33 | Integração e release 0.10.0 | PENDENTE · 📋 | | | |  |
+| 34 | Instituições e legislação | PENDENTE · 📋 | | | |  |
+| 35 | Partidos e oposição | PENDENTE · 📋 | | | |  |
+| 36 | Regimes políticos | PENDENTE · 📋 | | | |  |
+| 37 | Instituições militares | PENDENTE · 📋 | | | |  |
+| 38 | Protestos e crises sociais | PENDENTE · 📋 | | | |  |
+| 39 | Integração e release 0.11.0 | PENDENTE · 📋 | | | |  |
+| 40 | Integração geral | PENDENTE · 📋 | | | |  |
+| 41 | Escalabilidade e balanceamento final | PENDENTE · 📋 | | | |  |
+| 42 | Release 1.0.0 | PENDENTE · 📋 | | | |  |
+
+## Planejamento — expansão do roadmap (2026-12-14, ✅ planejamento aprovado)
+
+- **Base:** `newArena` @ `f63c7eb`. Trabalho só de documentação: nenhuma funcionalidade, migration, dependência ou mudança de versão.
+- **Entregas:**
+  - novos documentos de visão, game design, simulação individual, economia privada, crime e justiça, governança, arquitetura-alvo, escalabilidade, território, streaming, LOD e assets;
+  - 29 novos prompts de sprint (00.3–00.5, 17.1–17.3, 19.1, 21–42);
+  - complementos nas Sprints 06, 07, 12, 13, 15, 17, 18, 19 e 20.
+- **Status:** planejamento **aprovado** pelo proprietário (decisões D-01..D-09 em `docs/ROADMAP.md`). A aprovação não homologa sprints implementadas: 00, 00.1 e 01 seguem AGUARDANDO VALIDAÇÃO. A Sprint 02 não foi iniciada.
+- **Entrega:** PR #8 de documentação para a `newArena`. Aprovação final e merge autorizados pelo proprietário, com as decisões D-10..D-12.
+- **Validação manual consolidada das Sprints 00, 00.1 e 01:** `docs/ROTEIRO_VALIDACAO_MANUAL.md`.
+- **Decisões D-13..D-16 (2026-12-14, documentação e referências descritivas):** D-15 trata dos critérios de atividade e da reformulação do teste do KD-06; D-16 aprova `PERSISTENCE_BACKEND` (`firebase` | `postgresql`) para a 00.3. O mapeamento da matriz, o rótulo do teste e o comentário do código do KD-06 foram atualizados para "00.4", sem mudar asserções nem comportamento.
+- **Decisões D-13 e D-14 (2026-12-14, só documentação):** KD-06 antecipado da 07 para a 00.4; regras de ambiente e transição do Supabase para a 00.3. Nenhuma correção, teste, migration ou deploy foi feito. As Sprints 00, 00.1 e 01 continuam aguardando validação, e a 02 não foi iniciada.
+
+### Progresso por versão (contagem de sprints ≠ esforço)
+
+| Versão | Sprints | Aprovadas | Aguardando validação | Pendentes | Observação |
+|---|---|---|---|---|---|
+| baseline / técnica | 00, 00.1, 00.2 | 1 (00.2) | 2 (00, 00.1) | 0 | — |
+| 0.7.0 | 01–16 + 00.3–00.5 (19) | 0 | 1 (01) | 18 | 00.3/00.4 são GG; o peso real da 0.7.0 está nelas e na 07/12 |
+| 0.8.0 | 17–20 + 17.1–17.3, 19.1 (8) | 0 | 0 | 8 | — |
+| 0.9.0 | 21–27 (7) | 0 | 0 | 7 | — |
+| 0.10.0 | 28–33 (6) | 0 | 0 | 6 | — |
+| 0.11.0 | 34–39 (6) | 0 | 0 | 6 | — |
+| 1.0.0 | 40–42 (3) | 0 | 0 | 3 | — |
 
 ## Sprint 01 — registro
 

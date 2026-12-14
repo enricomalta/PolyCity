@@ -28,6 +28,23 @@ Correção futura exigida (nesta sprint):
 ## Critérios de aceite e validação
 Pontes retas longas, extremidades/rampas nos quatro sentidos e curvas/interseções permitidas, zoom próximo e distante. Sem riscos de terreno entre segmentos, sobreposição ou carros flutuando/atravessando malha. Veículos sobem, atravessam e descem acompanhando altura e inclinação da rampa, de forma contínua, nos dois sentidos. Tráfego e redes mantidos, interdição respeitada.
 
+## Complemento de planejamento (2026-12-14)
+
+### Regras de pontes e transporte (decisão do proprietário, 2026-12-14)
+Pontes são parte integral da infraestrutura viária e da circulação urbana. Elas permitem a passagem de automóveis, ônibus, caminhões e veículos de serviço público, integram a malha viária, participam do cálculo de rotas e, no futuro, ligam territórios e chunks. Regras gerais:
+- não é permitido instalar pontos de ônibus, terminais ou estações sobre pontes;
+- linhas de ônibus atravessam pontes normalmente;
+- paradas podem ficar em terreno terrestre adjacente, desde que respeitem as regras de acesso, elevação e conectividade;
+- a existência de uma ponte não gera cobertura de transporte público;
+- a manutenção das pontes pertence à infraestrutura viária e não é cobrada de novo quando o transporte público usa a ponte.
+
+Estado atual (✅, HEAD `f63c7eb`): `SERVICE_INFRASTRUCTURE.roads = ["ROAD", "BRIDGE"]` e `transit = ["BUS_STOP", "BUS_TERMINAL", "BUS_BRIDGE"]` (`lib/game/balance.ts`). A ponte viária (`BRIDGE`) **não** ativa o serviço de transporte, e sua manutenção é contada uma única vez (0,2%/dia). `BUS_BRIDGE` ("Ponte de Ônibus") é outra construção, terrestre, de categoria SERVICES. Sua semântica será auditada na Sprint 12.
+
+**Responsabilidade desta sprint:**
+- a função de superfície e a geometria contínua da ponte são compartilhadas por **todos** os veículos (automóveis, ônibus, caminhões e veículos de serviço);
+- o contrato de superfície expõe se um tile é ponte (`isBridge`), para que a Sprint 12 recuse paradas sobre pontes;
+- não implementar transporte público aqui.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.

@@ -52,7 +52,7 @@ Desde a Sprint 00.1, `lib/game/validation.ts` (`validateGameAction`) roda na rot
 | `rotation` | `BUILD`: inteiro 0–3. `ROTATE`/`MOVE`: inteiro, `|v| ≤ 1000` (normalizado pelo servidor) | ✅ VAL-04, VAL-I-05 |
 | Terreno (`SET_TERRAIN*`) | enum fechado de 5 tipos; lote 1..1024 tiles, deduplicado | ✅ VAL-05, VAL-I-09, VAL-I-10 |
 | Identificadores (`buildingId`, `regionId`, `citizenId`) | `/^[A-Za-z0-9_-]{1,128}$/` (bloqueia `../`, objetos tipo `{$ne:null}`) | ✅ VAL-I-09, VAL-I-12 |
-| `DEMARCATE_REGION` | região **reconstruída**: id, nome 1–40, zona e classe em listas fechadas, tiles inteiros **dentro do grid**, sem duplicatas, alíquota 0–50 | ✅ **KD-11 corrigido** (só validação; UX do primeiro clique = Sprint 04) · VAL-05, VAL-I-11..14 |
+| `DEMARCATE_REGION` | região **reconstruída**: id, nome 1–40, zona e classe em listas fechadas, tiles inteiros **dentro do grid**, sem duplicatas, alíquota 0–100 (`TAX_RATE_LIMITS.regional`, retificação da Sprint 01; > 100 → 400) | ✅ **KD-11 corrigido** (só validação; UX do primeiro clique = Sprint 04) · VAL-05, VAL-I-11..14 |
 | `SET_POLICY` | enums fechados, números finitos; preços `|v| ≤ 1e6`. Faixas continuam normalizadas por `sanitizePolicy` (regra atual) | ✅ VAL-06, VAL-I-15..17 / ⚠️ POL-I-04 (O-20) |
 | `RENAME_CITY` / nome | string ≤ 200 chars na validação; servidor faz trim, não vazio, corte em 40 | ✅ API-I-01, VAL-I-09 |
 | Ação sem cidade criada | `CityNotCreatedError` → `404 CITY_NOT_CREATED`, nada gravado | ✅ **KD-10 corrigido** · VAL-I-04 |
@@ -141,8 +141,12 @@ Conclusão da auditoria: o deny-all é **coerente** com a arquitetura atual (ser
 | Variável | Onde | Observação |
 |---|---|---|
 | `NEXT_PUBLIC_FIREBASE_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_STORAGE_BUCKET`, `_MESSAGING_SENDER_ID`, `_APP_ID` | cliente | Públicas por natureza; ausentes = modo convidado local |
-| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | servidor | **Segredos**. Não constam em `.env.example` (O-11) |
-| `NODE_ENV` | `.env.example` | contém o valor com erro de digitação `prodution` (O-11) |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | servidor | **Segredos**. Declarados (vazios) em `.env.example` desde o commit `a848d65` do proprietário, junto com `FIREBASE_PRIVATE_KEY_ID` e `FIREBASE_CLIENT_ID`, que o código atual não lê. A parte do O-11 sobre ausência no `.env.example` está resolvida |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | cliente (futuro) | 📋 Projeto `polycity-dev` (D-09). **O código atual não usa.** Publicáveis por design; a proteção vem da RLS (S-01) |
+| `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` | servidor (futuro) | 📋 **Segredos** reservados para a Sprint 00.3 (backend, pooler e migrations). **O código atual não usa.** Nunca no bundle (S-02) |
+
+> **D-11 (2026-12-14):** as cinco variáveis do Supabase estão cadastradas no ambiente **Production** da Vercel, hoje o único ambiente hospedado (desenvolvimento e testes). As do Firebase continuam disponíveis durante a migração. Esta documentação registra só os nomes; valores nunca são pedidos nem gravados.
+| `NODE_ENV` | `.env.example` | ✅ corrigido para `production` (D-12, 2026-12-14). O O-11 está resolvido: o erro de digitação foi corrigido e as variáveis de servidor foram declaradas |
 
 Nenhum segredo foi lido, gravado ou registrado na Sprint 00. Testes de integração substituem o `firebase-admin` por um fake em memória com projeto `demo-polycity-test`. O emulador gera uma chave RSA descartável em memória por execução.
 
@@ -184,3 +188,30 @@ Objetivo: permitir testes com Auth real local sem tocar no fluxo de produção.
 - Servidor (`lib/firebase/admin.ts`): se `FIREBASE_AUTH_EMULATOR_HOST` ou `FIRESTORE_EMULATOR_HOST` estiver definida, valida com `FIREBASE_PROJECT_ID`/`GCLOUD_PROJECT`. Válido → `initializeApp({projectId})` **sem credenciais**. Inválido → `getAdminApp` lança, e `verifyBearer` responde **401** (nunca aceita token). Isso fecha o risco de um `FIREBASE_AUTH_EMULATOR_HOST` esquecido em produção fazer o Admin SDK aceitar tokens não assinados [API-I-20..22].
 - Nenhum bypass: o emulador emite tokens próprios que só o Admin em modo emulador aceita; tokens malformados continuam 401 [AEM-03]. Nenhuma credencial real é lida, gravada ou exigida.
 - Variáveis novas (somente nomes): `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` (cliente, opcional), `FIREBASE_AUTH_EMULATOR_HOST`/`FIRESTORE_EMULATOR_HOST` (servidor, padrão do SDK), `GCLOUD_PROJECT` (definida pelo `emulators:exec`).
+
+## 10. Checklist de segurança da arquitetura-alvo (📋 proposto — nada implementado)
+
+Contexto: `docs/ARQUITETURA_ALVO.md` §7. Cada sprint que introduzir as superfícies abaixo deve cumprir os itens correspondentes e criar testes negativos.
+
+| # | Requisito | Sprint de introdução | Teste esperado |
+|---|---|---|---|
+| S-01 | **RLS deny-by-default** em todas as tabelas. Cliente anônimo ou autenticado não lê nem grava diretamente | 00.3 | consulta direta com chave pública retorna vazio ou erro |
+| S-02 | Chave de serviço **só no servidor** (env var por nome, nunca no bundle) | 00.3 | busca no bundle por padrões de chave |
+| S-03 | Isolamento por cidade: o usuário só acessa a própria cidade (dono) | 00.3 | acesso cruzado → 403/404 |
+| S-04 | Permissão do jogo ≠ permissão técnica: papéis (prefeito, ditador, juiz) **nunca** concedem acesso administrativo nem leitura de outros jogadores | 21/34/36 | tentar ação administrativa com papel de jogo → negado |
+| S-05 | Modo cidadão restringe o escopo: o comando só afeta o cidadão controlado e os bens dele | 21 | comando sobre cidadão alheio → 403 |
+| S-06 | Prefeito não ocupa nem manipula interiores privados sem base legal | 22/32 | tentativa → 403 ou evento com consequências |
+| S-07 | Idempotência: `command_id` único por cidade, e repetir o comando retorna o mesmo resultado sem efeito duplo | 00.3/00.4 | duplo envio, retry e corrida |
+| S-08 | Limite de taxa por usuário e por cidade nas rotas de comando | 00.5 | rajada acima do limite → 429 |
+| S-09 | Payloads limitados (tamanho, contagem e listas fechadas), como no `validation.ts` atual | todas | fuzz e limites |
+| S-10 | Auditoria: ações sensíveis do governo e de dinheiro ficam no ledger e no registro de ações, sem dados pessoais desnecessários | 25/32/34 | rastrear transação até a origem |
+| S-11 | Simulação, economia, crime e justiça são decididos **apenas** no servidor. O cliente envia intenções | 00.4 | cliente forja resultado → rejeitado |
+| S-12 | Compra de chunk: preço calculado no servidor, débito e desbloqueio atômicos e idempotentes | 17.1 | dupla compra, saldo insuficiente, coordenada inválida |
+| S-13 | Assets: arquivos estáticos com `asset_id` validado; nada de URL livre vinda do cliente | 19.1 | referência a asset inexistente → fallback |
+| S-14 | Dados sensíveis de jogadores nunca são expostos a outras cidades, em feeds, rankings ou integrações futuras | 13+ | revisão por sprint |
+| S-15 | Regras de produção do Firebase permanecem deny-all até o fim do cutover autorizado | 00.3 | teste RUL existente + checklist |
+| S-16 | Testes automatizados só contra banco **local e isolado**; nenhum teste destrutivo no banco hospedado (D-14, T-1/T-2) | 00.3 | guarda que recusa host não local |
+| S-17 | Uma única fonte autoritativa por etapa e por ambiente, selecionada por `PERSISTENCE_BACKEND` (`firebase` \| `postgresql`, D-16), sem escrita dupla indiscriminada (T-4/T-5) | 00.3 | teste de configuração (PBK-01): só o adaptador selecionado recebe escritas |
+| S-18 | Sem fallback silencioso para o Firebase após a migração definitiva; falha do PostgreSQL gera erro explícito (T-6) | 00.3 (E4) | indisponibilidade simulada → 503, sem leitura nem escrita no Firebase |
+| S-19 | Credenciais nunca em logs, mensagens de erro, documentação ou commits (T-7) | 00.3 | erro de conexão simulado sem valores de variáveis; verificação de segredos antes do commit |
+

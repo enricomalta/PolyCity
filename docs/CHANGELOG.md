@@ -2,6 +2,90 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Planejamento: KD-06 antecipado e regras de transição do Supabase (documentação)
+
+Decisões do proprietário de 2026-12-14 (D-13..D-16). Documentação e referências descritivas. **Nenhuma** correção, alteração de asserção ou de comportamento, migration, variável nova na Vercel ou deploy.
+
+### Decisões registradas
+- **D-13: KD-06 antecipado da Sprint 07 para a Sprint 00.4**, integrado ao motor de simulação e à reconciliação temporal.
+  - Garantias G-1..G-9 em `docs/sprints/SPRINT_00.4.md` §2: desgaste proporcional ao tempo processado, checkpoint autoritativo, idempotência, consistência entre abas e após recarga, limite de 24 h, preservação do acumulado, independência da renderização.
+  - O `it.fails` do KD-06 **não foi alterado**. A promoção na 00.4 reformula a regra desejada para a D-10, como mudança de contrato aprovada.
+  - Distribuição vigente: 02 KD-01; 03 KD-03/12/19; 00.4 KD-06; 13 KD-04.
+- **D-15: critérios de atividade e reformulação do teste do KD-06.**
+  - Polling, reconexão e requisições automáticas não caracterizam, sozinhos, nova sessão ativa.
+  - A reformulação na 00.4 verifica duplicação, equivalência entre frequências, limite de 24 h, preservação do acumulado, independência da renderização e consistência entre abas.
+  - Novos testes propostos: OFF-06 e OFF-07.
+  - O risco R-09 permanece como mitigação planejada até a correção ser aprovada.
+- **D-16: `PERSISTENCE_BACKEND`** (`firebase` | `postgresql`) aprovado. Implementação só na 00.3. Teste proposto: PBK-01.
+- **Referências descritivas para "00.4"** (sem mudar asserções nem comportamento):
+  - `scripts/test-matrix.mjs` (`KD_TARGET`);
+  - rótulo do `describe` do KD-06 em `tests/regression/pending/server.test.ts`;
+  - comentário em `lib/game/server.ts`;
+  - `docs/MATRIZ_DE_TESTES.md` regenerada.
+- **D-14: regras de ambiente e transição para a Sprint 00.3**, com etapas E0–E4 e fonte autoritativa por etapa (`docs/sprints/SPRINT_00.3.md` §4.1):
+  - banco local isolado para desenvolvimento e testes;
+  - nenhum teste destrutivo no banco hospedado;
+  - Firebase preservado;
+  - sem escrita dupla indiscriminada;
+  - sem fallback silencioso após a migração definitiva;
+  - credenciais fora de logs, documentação e commits;
+  - novos itens de segurança S-16..S-19.
+
+### Atualizado
+- **Planejamento:** `docs/ROADMAP.md` (D-13, D-14, tabela, KDs, R-05/R-09/R-10), `docs/sprints/SPRINT_00.4.md`, `docs/sprints/SPRINT_07.md`, `docs/sprints/SPRINT_00.3.md`.
+- **Documentos técnicos:** `docs/PROMPT_MESTRE.md`, `docs/PROGRESSO.md`, `docs/BASELINE_0.6.0.2.md` (distribuição), `docs/SIMULACAO.md`, `docs/ARQUITETURA.md`, `docs/ARQUITETURA_ALVO.md`, `docs/PLANO_ESCALABILIDADE.md`, `docs/API_E_SEGURANCA.md`, `docs/TESTES.md`, `docs/sprints/SPRINT_01.md`.
+- **Roteiros:** `docs/ROTEIRO_VALIDACAO_MANUAL.md` (só a coluna de sprint do KD-06) e `tests/regression/pending/README.md` (só documentação).
+
+## [Não lançado] — Planejamento: expansão do roadmap até a 1.0.0 (documentação)
+
+Somente documentação (2026-12-14). **Planejamento aprovado pelo proprietário** (decisões D-01..D-09 em `docs/ROADMAP.md`). **Nenhuma** funcionalidade, regra de jogo, migration, dependência ou versão foi alterada. A aprovação não homologa sprints implementadas.
+
+### Decisões registradas
+- **Ordem de execução:**
+  - D-01, Opção A: 01 → 02 → 00.3 → 00.4 → 00.5 → 03 …;
+  - D-02, ordem da 0.9.0: 21 → 22 → 25 → 23 → 24 → 26 → 27.
+- **D-03, offline:** reconciliação financeira limitada a 24 horas reais por período de ausência (receitas e despesas), sem piso negativo e sem perdão de dívida. Contrato em `docs/sprints/SPRINT_01.md` §10; implementação na Sprint 00.4. **Ainda não implementada.**
+- **Regras mantidas:**
+  - D-04: tributação de 0% a 100% com consequências progressivas;
+  - D-05: pontes viárias sem paradas;
+  - D-06: investigar o `BUS_BRIDGE` na Sprint 12;
+  - D-07: coeficientes aprovados provisoriamente;
+  - D-08: chunks, streaming, LOD e pipeline de assets mantidos.
+- **Aprovação final (D-10..D-12):**
+  - D-10: desgaste e deterioração offline limitados a 24 h por período contínuo de ausência (00.4, só documentado), com relação ao KD-06 registrada (R-09);
+  - D-11: variáveis do Supabase no ambiente Production da Vercel, hoje o único ambiente hospedado (R-10);
+  - D-12: `.env.example` corrigido de `NODE_ENV=prodution` para `NODE_ENV=production`.
+- **Novo:** `docs/ROTEIRO_VALIDACAO_MANUAL.md`, com o roteiro consolidado das Sprints 00, 00.1 e 01.
+- **D-09, Supabase:** projeto `polycity-dev` criado pelo proprietário (RLS automático). As variáveis estão documentadas só pelo nome (`.env.example`, commit `a848d65`). O Firebase continua ativo. Nenhuma migration foi executada.
+
+### Adicionado (📋 planejamento)
+- **Visão e design:** `docs/VISAO_PRODUTO.md`, `docs/GAME_DESIGN_DOCUMENT.md`.
+- **Sistemas:**
+  - `docs/SIMULACAO_INDIVIDUAL.md`, `docs/ECONOMIA_PRIVADA.md`;
+  - `docs/CRIME_E_JUSTICA.md`, `docs/GOVERNANCA_E_REGIMES.md`.
+- **Arquitetura:** `docs/ARQUITETURA_ALVO.md` (achados AR-01..08), `docs/PLANO_ESCALABILIDADE.md`.
+- **Território:**
+  - `docs/EXPANSAO_TERRITORIAL.md`, `docs/CHUNK_STREAMING.md`;
+  - `docs/RENDERIZACAO_E_LOD.md`, `docs/PIPELINE_ASSETS.md`.
+- **Prompts de sprint:**
+  - técnicas 00.3 (Supabase/PostgreSQL), 00.4 (motor de simulação) e 00.5 (escalabilidade);
+  - território 17.1 (compra de chunks), 17.2 (streaming), 17.3 (LOD) e 19.1 (assets);
+  - versões 0.9.0 (21–27), 0.10.0 (28–33), 0.11.0 (34–39) e 1.0.0 (40–42).
+
+### Alterado (documentação)
+- **`docs/ROADMAP.md`:**
+  - sequência real de execução e tabela completa com dependências, status, critérios e complexidade;
+  - análise de dependências (proposta: 25 antes de 23, sem renumerar);
+  - riscos R-01..R-08.
+- **Complementos** nas Sprints 06, 07, 12, 18 e 19 (regras de pontes e transporte), 13, 15, 17 e 20, e notas de consequência tributária nas Sprints 03, 11 e 13.
+- **Outros documentos:**
+  - `docs/PROMPT_MESTRE.md`: princípios permanentes e decisões de 2026-12-14;
+  - `docs/PROGRESSO.md`: novas sprints e progresso por versão;
+  - `docs/ARQUITETURA.md` §7, `docs/SIMULACAO.md`, `docs/MODELO_DE_DADOS.md` §10, `docs/API_E_SEGURANCA.md` §10, `docs/TESTES.md` §12.
+- **Correções documentais:**
+  - `MODELO_DE_DADOS` e `API_E_SEGURANCA` ainda citavam a faixa 0–50, o piso de caixa 0 e o KD-14 como aberto;
+  - `ARQUITETURA` §7 citava uma rota inexistente.
+
 ## [Não lançado] — Sprint 01 (retificação): tributação de 0% a 100%
 
 Decisão do proprietário de 2026-12-14. Detalhes em `docs/sprints/SPRINT_01.md` §9.

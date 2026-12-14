@@ -16,7 +16,7 @@ beforeEach(() => {
 
 const freshRoad = () => road(3, 3, { maintenance: { status: "REGULAR", wear: 0, degradationRate: 0.02, lastMaintainedAt: new Date(T0).toISOString() } })
 
-describe("KD-06 — desgaste das vias depende do padrão de acesso (GET degrada, ações não) · Sprint 07", () => {
+describe("KD-06 — desgaste das vias depende do padrão de acesso (GET degrada, ações não) · Sprint 00.4 (antecipado da 07)", () => {
   async function wearAfter(pattern: "get-only" | "action-then-get") {
     const clock = freezeTime(T0)
     const { authorization } = seedCity(`u-${pattern}`, { buildings: [freshRoad()] })

@@ -828,7 +828,7 @@ async function getOrCreateCityInTransaction(
       )
   }
 
-  // KD-06 (Sprint 07, fórmula preservada): o desgaste usa a âncora
+  // KD-06 (Sprint 00.4, antecipado da 07; fórmula preservada): o desgaste usa a âncora
   // lastTickAt ANTES da reconciliação do orçamento.
   const elapsedDays = Math.max(0, (now - (doc.lastTickAt ?? now)) / (1000 * 60 * 60 * 24))
 

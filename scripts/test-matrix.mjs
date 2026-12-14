@@ -69,12 +69,12 @@ for (const [area] of [...AREAS, ["Outros"]]) {
   lines.push("")
 }
 // Sprint de destino dos defeitos remanescentes (consolidação da baseline,
-// definida pelo proprietário). O estado vem do resultado real desta execução.
+// definida pelo proprietário; KD-06 antecipado para a 00.4 em 2026-12-14, D-13). O estado vem do resultado real desta execução.
 const KD_TARGET = {
   "KD-01": "02",
   "KD-03": "03",
   "KD-04": "13",
-  "KD-06": "07",
+  "KD-06": "00.4 (antecipado da 07, D-13)",
   "KD-12": "03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8)",
   "KD-19": "03",
 }
