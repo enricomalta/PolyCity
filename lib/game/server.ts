@@ -22,15 +22,19 @@ import { adminDb } from "@/lib/firebase/admin"
 
 import { getBuilding } from "./buildings"
 import { hasBuildingUtility } from "./utilityNetwork"
+import { clampTaxRate } from "./balance"
 
 import {
   applyBudgetTicks,
+  computeCitizenFinances,
   deriveState,
   deriveServiceIndices,
   DEFAULT_POLICY,
   DEFAULT_PRICES,
+  migratePolicy,
   PUBLIC_SERVICES,
   calculateCitizenOpinion,
+  toCents,
 } from "./economy"
 
 import {
@@ -279,8 +283,9 @@ function sanitizePolicy(
     consumption: { ...DEFAULT_PRICES.consumption },
   }
   const rawPolicy = p as CityPolicy & { classTaxRates?: Record<string, number>; selectiveTaxes?: Record<string, number>; prices?: typeof DEFAULT_PRICES }
-  for (const key of ["LOW", "MIDDLE", "HIGH"] as const) classTaxRates[key] = Math.max(0, Math.min(50, Math.round(Number(rawPolicy.classTaxRates?.[key] ?? classTaxRates[key]))))
-  for (const key of ["consumption", "energy", "water", "fuel"] as const) selectiveTaxes[key] = Math.max(0, Math.min(50, Math.round(Number(rawPolicy.selectiveTaxes?.[key] ?? selectiveTaxes[key]))))
+  // Limites centralizados em lib/game/balance.ts (0–100% da base de cada imposto).
+  for (const key of ["LOW", "MIDDLE", "HIGH"] as const) classTaxRates[key] = clampTaxRate(Number(rawPolicy.classTaxRates?.[key] ?? classTaxRates[key]), "income")
+  for (const key of ["consumption", "energy", "water", "fuel"] as const) selectiveTaxes[key] = clampTaxRate(Number(rawPolicy.selectiveTaxes?.[key] ?? selectiveTaxes[key]), "selective")
   for (const key of ["LOW", "MIDDLE", "HIGH"] as const) {
     prices.salary[key] = Math.max(1, Number(rawPolicy.prices?.salary?.[key] ?? prices.salary[key]))
     prices.rent[key] = Math.max(0, Number(rawPolicy.prices?.rent?.[key] ?? prices.rent[key]))
@@ -313,6 +318,7 @@ function docToState(
       doc.policy,
       doc.clockStartedAt,
       Date.now(),
+      { citizens: doc.citizens ?? [], regions: doc.regions ?? [] },
     )
 
   return {
@@ -322,6 +328,35 @@ function docToState(
     citizens:
       doc.citizens ?? [],
   }
+}
+
+// ---------------------------------------------------------------------------
+// Sprint 01 — reconciliação central do orçamento, usada pelo GET e por todas
+// as ações (antes: duas cópias). Roda dentro da transação da requisição
+// (KD-05): uma releitura concorrente reexecuta tudo a partir do documento
+// novo, então nenhum tick é lançado duas vezes nem se perde saldo.
+// ---------------------------------------------------------------------------
+function applyPendingBudget(doc: CityDoc, now: number): boolean {
+  const lastTickAt = typeof doc.lastTickAt === "number" && Number.isFinite(doc.lastTickAt) ? doc.lastTickAt : now
+  const ticked = applyBudgetTicks(
+    doc.money,
+    { buildings: doc.buildings, citizens: doc.citizens, regions: doc.regions ?? [], policy: doc.policy },
+    lastTickAt,
+    now,
+  )
+  const changed = ticked.money !== doc.money || ticked.lastTickAt !== doc.lastTickAt
+  doc.money = ticked.money
+  doc.lastTickAt = ticked.lastTickAt
+  return changed
+}
+
+// KD-14: saves antigos (política sem `prices`, sem alíquotas etc.) recebem
+// defaults explícitos na leitura. Idempotente: uma política completa não muda
+// e não gera escrita.
+function migrateStoredPolicy(doc: CityDoc, writes: PendingCityWrites): void {
+  const { policy, changed } = migratePolicy(doc.policy)
+  doc.policy = policy
+  if (changed) writes.update({ policy })
 }
 
 function docToCity(
@@ -717,6 +752,7 @@ async function getOrCreateCityInTransaction(
   if (!Array.isArray(rawBuildings)) {
     writes.update({ buildings: doc.buildings })
   }
+  migrateStoredPolicy(doc, writes)
 
   if (
     !Array.isArray(
@@ -792,23 +828,11 @@ async function getOrCreateCityInTransaction(
       )
   }
 
-  const ticked =
-    applyBudgetTicks(
-      doc.money,
-      doc.buildings,
-      doc.policy,
-      doc.lastTickAt ??
-      now,
-      now,
-    )
-
-  const economyChanged =
-    ticked.money !==
-    doc.money ||
-    ticked.lastTickAt !==
-    doc.lastTickAt
-
+  // KD-06 (Sprint 07, fórmula preservada): o desgaste usa a âncora
+  // lastTickAt ANTES da reconciliação do orçamento.
   const elapsedDays = Math.max(0, (now - (doc.lastTickAt ?? now)) / (1000 * 60 * 60 * 24))
+
+  const economyChanged = applyPendingBudget(doc, now)
   let roadsChanged = false
   doc.buildings = doc.buildings.map((building) => {
     if (building.type !== "ROAD" && building.type !== "BRIDGE") return building
@@ -820,25 +844,17 @@ async function getOrCreateCityInTransaction(
     return { ...building, closed: status === "CLOSED", roadCondition: status, maintenance: { ...current, status, wear } }
   })
 
-  doc.money =
-    ticked.money
-
-  doc.lastTickAt =
-    ticked.lastTickAt
-
   const serviceIndices = deriveServiceIndices(
     doc.policy,
     doc.citizens.length,
   )
+  // Custo de vida pela MESMA fonte do orçamento (computeCitizenFinances):
+  // impostos efetivamente pagos — renda só para empregados, seletivos só sobre
+  // consumo efetivo. Morador sem casa na cidade mantém o valor salvo.
+  const finances = computeCitizenFinances({ buildings: doc.buildings, citizens: doc.citizens, regions: doc.regions ?? [], policy: doc.policy })
   doc.citizens = doc.citizens.map((citizen) => {
     const salary = doc.policy.prices.salary[citizen.citizenClass]
-    const home = doc.buildings.find((building) => building.id === citizen.homeBuildingId)
-    const region = home ? (doc.regions ?? []).find((item) => item.tiles.some((tile) => tile.x === home.x && tile.z === home.z)) : undefined
-    const rentFactor = region?.zone === "COMMERCIAL" ? 1.18 : region?.zone === "INDUSTRIAL" ? 0.82 : region?.citizenClass === "HIGH" ? 1.35 : region?.citizenClass === "LOW" ? 0.8 : 1
-    const rent = Math.round(doc.policy.prices.rent[citizen.citizenClass] * rentFactor)
-    const regionalTax = region?.taxRate ?? doc.policy.classTaxRates[citizen.citizenClass]
-    const incomeTax = Math.round(salary * (regionalTax / 100))
-    const monthlyExpenses = rent + doc.policy.prices.consumption.market + doc.policy.prices.consumption.water + doc.policy.prices.consumption.energy + incomeTax
+    const monthlyExpenses = finances.get(citizen.id)?.costOfLiving ?? citizen.monthlyExpenses
     const updatedCitizen = { ...citizen, salary, monthlyExpenses }
     return { ...updatedCitizen, opinion: calculateCitizenOpinion(updatedCitizen, doc.policy, serviceIndices) }
   })
@@ -919,6 +935,7 @@ async function performActionInTransaction(
   if (!Array.isArray(rawBuildings)) {
     writes.update({ buildings: doc.buildings })
   }
+  migrateStoredPolicy(doc, writes)
 
   if (
     !Array.isArray(
@@ -993,21 +1010,7 @@ async function performActionInTransaction(
       )
   }
 
-  const ticked =
-    applyBudgetTicks(
-      doc.money,
-      doc.buildings,
-      doc.policy,
-      doc.lastTickAt ??
-      now,
-      now,
-    )
-
-  doc.money =
-    ticked.money
-
-  doc.lastTickAt =
-    ticked.lastTickAt
+  applyPendingBudget(doc, now)
 
   const reject = (
     message: string,
@@ -1112,6 +1115,14 @@ async function performActionInTransaction(
       return reject("Não é possível construir aqui.")
     }
 
+    // Sprint 01: o caixa pode ficar negativo; enquanto estiver, nada é
+    // construído (nem de custo zero).
+    if (doc.money < 0) {
+      return reject(
+        "Caixa negativo: construções bloqueadas até o saldo voltar ao positivo.",
+      )
+    }
+
     if (
       doc.money <
       def.cost
@@ -1144,8 +1155,7 @@ async function performActionInTransaction(
         doc.buildings,
       )
 
-    doc.money -=
-      def.cost
+    doc.money = toCents(doc.money - def.cost)
 
     doc.updatedAt =
       new Date(
@@ -1293,10 +1303,10 @@ async function performActionInTransaction(
       )
     }
 
-    doc.money += Array.from(removedTypes).reduce(
+    doc.money = toCents(doc.money + Array.from(removedTypes).reduce(
       (refund, buildingType) => refund + Math.floor(getBuilding(buildingType).cost * 0.25),
       0,
-    )
+    ))
 
     doc.citizens =
       assignCitizensToWorkplaces(

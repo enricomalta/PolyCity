@@ -138,10 +138,12 @@ describe("terreno, cidadãos, regiões e nome", () => {
 describe("KD-11 corrigido — DEMARCATE_REGION", () => {
   const valid = { id: "r1", name: "Centro", zone: "RESIDENTIAL", citizenClass: "MIDDLE", tiles: [{ x: 1, z: 1 }], taxRate: 12, createdAt: new Date(T0).toISOString() }
 
-  it("VAL-I-11 (KD-11): tiles fora do grid ou alíquota fora de 0–50 são rejeitados", async () => {
+  it("VAL-I-11 (KD-11): tiles fora do grid ou alíquota fora de 0–100 (TAX_RATE_LIMITS.regional) são rejeitados", async () => {
     await expectRejectedWithoutSideEffects({ type: "DEMARCATE_REGION", region: { ...valid, tiles: [{ x: 99, z: -5 }] } })
     fakeDb.reset()
     await expectRejectedWithoutSideEffects({ type: "DEMARCATE_REGION", region: { ...valid, taxRate: 999 } })
+    fakeDb.reset()
+    await expectRejectedWithoutSideEffects({ type: "DEMARCATE_REGION", region: { ...valid, taxRate: 100.01 } })
   })
 
   it.each([
@@ -160,14 +162,14 @@ describe("KD-11 corrigido — DEMARCATE_REGION", () => {
     await expectRejectedWithoutSideEffects({ type: "DEMARCATE_REGION", region: { ...valid, ...patch } })
   })
 
-  it("VAL-I-13: fronteira — alíquota 0 e 50 e tiles nos cantos (0,0)/(31,31) são aceitos; campos extras não são persistidos", async () => {
+  it("VAL-I-13: fronteira — alíquota 0, 50 e 100 e tiles nos cantos (0,0)/(31,31) são aceitos; campos extras não são persistidos", async () => {
     const { authorization } = seedCity("u1")
-    for (const [id, taxRate] of [["r0", 0], ["r50", 50]] as const) {
+    for (const [id, taxRate] of [["r0", 0], ["r50", 50], ["r100", 100]] as const) {
       const res = await postAction(authorization, { type: "DEMARCATE_REGION", region: { ...valid, id, taxRate, tiles: [{ x: 0, z: 0 }, { x: GRID_SIZE - 1, z: GRID_SIZE - 1 }], isAdmin: true } })
       expect(res.body.success).toBe(true)
     }
     const regions = readCity("u1")!.regions
-    expect(regions.map((item) => item.taxRate)).toEqual([0, 50])
+    expect(regions.map((item) => item.taxRate)).toEqual([0, 50, 100])
     expect(Object.keys(regions[0]).sort()).toEqual(["citizenClass", "createdAt", "id", "name", "taxRate", "tiles", "zone"])
   })
 
@@ -205,10 +207,11 @@ describe("SET_POLICY — valores financeiros, alíquotas e verbas", () => {
 
   it("VAL-I-17: valores válidos fora da faixa continuam normalizados pelo servidor (regra atual POL-I-02)", async () => {
     const { authorization } = seedCity("u1")
-    const policy = { ...clonePolicy(), classTaxRates: { LOW: -5, MIDDLE: 70, HIGH: 10.6 } }
+    // Retificação da Sprint 01: faixa 0–100 (TAX_RATE_LIMITS); 70% é válido e preservado.
+    const policy = { ...clonePolicy(), classTaxRates: { LOW: -5, MIDDLE: 170, HIGH: 70.4 } }
     const res = await postAction(authorization, { type: "SET_POLICY", policy })
     expect(res.status).toBe(200)
-    expect(readCity("u1")!.policy.classTaxRates).toEqual({ LOW: 0, MIDDLE: 50, HIGH: 11 })
+    expect(readCity("u1")!.policy.classTaxRates).toEqual({ LOW: 0, MIDDLE: 100, HIGH: 70 })
   })
 })
 

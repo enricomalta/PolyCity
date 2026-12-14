@@ -72,14 +72,18 @@ for (const [area] of [...AREAS, ["Outros"]]) {
 // definida pelo proprietário). O estado vem do resultado real desta execução.
 const KD_TARGET = {
   "KD-01": "02",
-  "KD-02": "01",
   "KD-03": "03",
   "KD-04": "13",
   "KD-06": "07",
   "KD-12": "03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8)",
-  "KD-13": "01",
-  "KD-14": "01",
   "KD-19": "03",
+}
+// Corrigidos e promovidos (evidência apagada; regra desejada virou teste
+// normal). O estado vem do resultado real dos testes promovidos.
+const KD_PROMOTED = {
+  "KD-02": { sprint: "01", ids: ["UI-20", "UI-21", "UI-22"] },
+  "KD-13": { sprint: "01", ids: ["UI-30", "UI-31", "UI-32", "UI-33", "UI-34"] },
+  "KD-14": { sprint: "01", ids: ["PER-06", "PER-07", "PER-08"] },
 }
 lines.push(
   "## Distribuição dos defeitos remanescentes (consolidação da baseline)",
@@ -91,6 +95,20 @@ for (const [kd, sprint] of Object.entries(KD_TARGET)) {
   const desired = rows.filter((row) => row.id === kd && /regra desejada/.test(row.title))
   const state = desired.length === 0 ? "❓ teste não encontrado" : desired.map((row) => row.status).join(" · ")
   lines.push(`| ${kd} | ${sprint} | ${state} |`)
+}
+lines.push(
+  "",
+  "### Defeitos corrigidos e promovidos",
+  "",
+  "| KD | Sprint | Testes promovidos | Resultado nesta execução |",
+  "|---|---|---|---|",
+)
+for (const [kd, { sprint, ids }] of Object.entries(KD_PROMOTED)) {
+  const promoted = rows.filter((row) => ids.includes(row.id))
+  const pending = rows.filter((row) => row.id === kd)
+  const allPass = promoted.length === ids.length && promoted.every((row) => row.status.startsWith("✅"))
+  const state = pending.length > 0 ? "⚠️ ainda existe teste em regression/pending" : allPass ? "✅ aprovados" : `❌ ${promoted.length}/${ids.length} encontrados ou com falha`
+  lines.push(`| ${kd} | ${sprint} | ${ids.join(", ")} | ${state} |`)
 }
 const untracked = [...new Set(rows.filter((row) => row.area === "Defeitos conhecidos (expected-failure)" && /regra desejada/.test(row.title)).map((row) => row.id))].filter((kd) => !(kd in KD_TARGET))
 if (untracked.length > 0) lines.push("", `> ⚠️ KD com \`it.fails\` sem sprint de destino registrada: ${untracked.join(", ")}`)

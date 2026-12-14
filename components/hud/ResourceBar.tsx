@@ -8,6 +8,14 @@ function formatNumber(n: number): string {
   return new Intl.NumberFormat("pt-BR").format(Math.round(n))
 }
 
+// Caixa em centavos (Sprint 01): mostra os centavos quando existem, sem
+// arredondar para cima o que não pode ser gasto.
+function formatMoney(n: number): string {
+  const abs = Math.abs(n)
+  const value = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: Number.isInteger(abs) ? 0 : 2, maximumFractionDigits: 2 }).format(abs)
+  return `${n < 0 ? "-" : ""}$${value}`
+}
+
 interface StatProps {
   icon: React.ReactNode
   label: string
@@ -49,8 +57,8 @@ export function ResourceBar({ state }: { state: ResourceState }) {
       <Stat
         icon={<Coins className="size-4" />}
         label="Dinheiro"
-        value={`$${formatNumber(state.money)}`}
-        tone="default"
+        value={formatMoney(state.money)}
+        tone={state.money < 0 ? "bad" : "default"}
       />
       <Stat
         icon={<Users className="size-4" />}
