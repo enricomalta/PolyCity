@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-14T16:06:57.127Z · Vitest: 428 aprovados, 0 falhos, 0 pulados, 428 no total.
+> Gerado em 2026-12-14T16:33:37.241Z · Vitest: 437 aprovados, 0 falhos, 0 pulados, 437 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -32,7 +32,7 @@
 | CLK-12 | CLK-12: formatGameTime usa HH:MM com zero à esquerda | `tests/unit/clock.test.ts` | ✅ aprovado |
 | CLK-13 | CLK-13: minutos e dias decorridos entre relógios nunca são negativos | `tests/unit/clock.test.ts` | ✅ aprovado |
 
-## Economia (52)
+## Economia (58)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -41,6 +41,7 @@
 | ECO-S-03 | ECO-S-03: impostos importam — 0% dá déficit, 50% dá superávit (nos dois sentidos monotônico) | `tests/integration/economy-scenarios.test.ts` | ✅ aprovado |
 | ECO-S-04 | ECO-S-04: crescer (mais famílias trabalhando) melhora o saldo; serviços no nível 3 e hospital custam | `tests/integration/economy-scenarios.test.ts` | ✅ aprovado |
 | ECO-S-05 | ECO-S-05: geração própria elimina importações e exporta o excedente | `tests/integration/economy-scenarios.test.ts` | ✅ aprovado |
+| ECO-S-07 | ECO-S-07: 100% é aceito e a arrecadação segue a base real — exatamente o dobro de 50%, nunca acima da base | `tests/integration/economy-scenarios.test.ts` | ✅ aprovado |
 | ECO-S-06 | ECO-S-06: tabela antes/depois (impressa com ECONOMY_REPORT=1) | `tests/integration/economy-scenarios.test.ts` | ✅ aprovado |
 | ECO-I-01 | ECO-I-01: GET repetido no mesmo instante não altera o tesouro nem escreve | `tests/integration/economy-time.test.ts` | ✅ aprovado |
 | ECO-I-02 | ECO-I-02: aplica apenas ticks inteiros e preserva o resto em lastTickAt | `tests/integration/economy-time.test.ts` | ✅ aprovado |
@@ -88,6 +89,11 @@
 | ECO-34 | ECO-34: migração é idempotente — aplicar de novo não muda nada | `tests/unit/economy.test.ts` | ✅ aprovado |
 | ECO-35 | ECO-35: campos parciais são completados campo a campo (sem descartar os válidos) | `tests/unit/economy.test.ts` | ✅ aprovado |
 | ECO-36 | ECO-36: caixa negativo bloqueia qualquer compra (custo zero inclusive); centavos contam | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-37 | ECO-37: fonte única — renda, regional e seletivos vão de 0% a 100% da própria base | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-38 | ECO-38: clampTaxRate arredonda e normaliza ao intervalo do tipo; não-finito vira o mínimo | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-39 | ECO-39: 100% tributa exatamente a base (renda = salário; seletivo = preço do consumo), nunca além | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-40 | ECO-40: imposto regional a 100% substitui o da classe (não soma: 100% + 8% nunca ocorre) | `tests/unit/economy.test.ts` | ✅ aprovado |
+| ECO-41 | ECO-41: migratePolicy normaliza alíquotas armazenadas fora de 0–100 (idempotente) e preserva as válidas, inclusive acima de 50% | `tests/unit/economy.test.ts` | ✅ aprovado |
 
 ## Grid e construção (39)
 
@@ -201,13 +207,14 @@
 | CID-09 | CID-09: rota casa→trabalho e trabalho→casa para cidadão empregado | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
 | CID-10 | CID-10: sem rota quando o trabalho está fechado ou o cidadão não está em trânsito | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
 
-## Política e serviços (7)
+## Política e serviços (8)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
 | POL-I-01 | POL-I-01: ticks já vencidos são cobrados com a política anterior | `tests/integration/economy-time.test.ts` | ✅ aprovado |
 | POL-I-05 | POL-I-05: mudança de política no limite do tick — o tick que vence no instante usa a política anterior; o seguinte, a nova | `tests/integration/economy-time.test.ts` | ✅ aprovado |
-| POL-I-02 | POL-I-02: normaliza faixas — alíquotas 0..50, serviços 0..3 (arredondados), taxRate = média das 7 alíquotas | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| POL-I-02 | POL-I-02: normaliza faixas — alíquotas 0..100 (TAX_RATE_LIMITS), serviços 0..3 (arredondados), taxRate = média das 7 alíquotas | `tests/integration/economy-time.test.ts` | ✅ aprovado |
+| POL-I-06 | POL-I-06: liberdade administrativa — alíquotas acima de 30% e 50%, até 100%, são aceitas como enviadas e cobradas sobre a base real | `tests/integration/economy-time.test.ts` | ✅ aprovado |
 | POL-I-03 | POL-I-03: sem energia/água positiva a verba de utilidades e o saneamento ficam travados em 2 | `tests/integration/economy-time.test.ts` | ✅ aprovado |
 | POL-I-04 | POL-I-04: [atual] campos ausentes/inválidos voltam ao padrão (modelo e ideologia inclusive) | `tests/integration/economy-time.test.ts` | ✅ aprovado |
 | POL-01 | POL-01: constantes globais da baseline | `tests/unit/catalog.test.ts` | ✅ aprovado |
@@ -416,7 +423,7 @@
 | VAL-I-09 | VAL-I-09: nome da cidade numérico → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-09 | VAL-I-09: nome da cidade enorme → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-10 | VAL-I-10: SET_TERRAIN_BATCH com tiles duplicados conta cada tile uma vez | `tests/integration/validation.test.ts` | ✅ aprovado |
-| VAL-I-11 | VAL-I-11 (KD-11): tiles fora do grid ou alíquota fora de 0–50 são rejeitados | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-11 | VAL-I-11 (KD-11): tiles fora do grid ou alíquota fora de 0–100 (TAX_RATE_LIMITS.regional) são rejeitados | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-12 | VAL-I-12: região com alíquota -1 → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-12 | VAL-I-12: região com alíquota string → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-12 | VAL-I-12: região com zona desconhecida → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
@@ -428,7 +435,7 @@
 | VAL-I-12 | VAL-I-12: região com tiles vazio → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-12 | VAL-I-12: região com tile decimal → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-12 | VAL-I-12: região com createdAt objeto → 400 sem efeitos colaterais | `tests/integration/validation.test.ts` | ✅ aprovado |
-| VAL-I-13 | VAL-I-13: fronteira — alíquota 0 e 50 e tiles nos cantos (0,0)/(31,31) são aceitos; campos extras não são persistidos | `tests/integration/validation.test.ts` | ✅ aprovado |
+| VAL-I-13 | VAL-I-13: fronteira — alíquota 0, 50 e 100 e tiles nos cantos (0,0)/(31,31) são aceitos; campos extras não são persistidos | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-14 | VAL-I-14: tiles duplicados na região são gravados uma vez | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-15 | VAL-I-15: política ausente → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
 | VAL-I-15 | VAL-I-15: política string → 400 sem alterar a política nem o caixa | `tests/integration/validation.test.ts` | ✅ aprovado |
@@ -472,7 +479,7 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## UI e navegador (14)
+## UI e navegador (16)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -487,6 +494,8 @@
 | UI-20 | UI-20: população e totais do Gabinete são os do servidor; casa vaga não conta (KD-02) | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
 | UI-21 | UI-21: cada rubrica exibida corresponde ao orçamento do servidor, com a base efetiva | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
 | UI-22 | UI-22: rascunho é marcado como estimativa e usa computeBudget com os mesmos dados (prévia = servidor) | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
+| UI-24 | UI-24: interface usa os mesmos limites do backend (0–100%) e aceita alíquotas extremas | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
+| UI-25 | UI-25: a 100% a prévia do Gabinete continua idêntica ao cálculo do servidor (renda = salário dos empregados) | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
 | UI-23 | UI-23: caixa negativo é avisado no Gabinete (construções bloqueadas) | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
 | UI-10 | UI-10 (KD-21): useGame é chamado em todo render, inclusive sem tile selecionado (regra dos hooks) | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 | UI-11 | UI-11 (KD-21): aberto → fechado → aberto no mesmo componente não quebra a ordem dos hooks | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |

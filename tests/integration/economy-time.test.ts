@@ -185,22 +185,47 @@ describe("SET_POLICY", () => {
     expect((await getCity(authorization)).body.state.money).toBe(toCents(toCents(5000 + oldNet) + newNet))
   })
 
-  it("POL-I-02: normaliza faixas — alíquotas 0..50, serviços 0..3 (arredondados), taxRate = média das 7 alíquotas", async () => {
+  it("POL-I-02: normaliza faixas — alíquotas 0..100 (TAX_RATE_LIMITS), serviços 0..3 (arredondados), taxRate = média das 7 alíquotas", async () => {
     freezeTime(T0)
     // Cidade com energia/água positivas para não acionar os bloqueios de importação.
     const { authorization } = seedCity("u1", { buildings: familyTownBuildings({ occupied: true }) })
     const raw = {
       ...clonePolicy(),
       taxRate: 999,
-      classTaxRates: { LOW: -5, MIDDLE: 70, HIGH: 10.6 },
-      selectiveTaxes: { consumption: 50, energy: 0, water: 2, fuel: 3 },
+      classTaxRates: { LOW: -5, MIDDLE: 170, HIGH: 10.6 },
+      selectiveTaxes: { consumption: 250, energy: 0, water: 2, fuel: 3 },
       services: { education: 9, health: -2, security: 1.6, prevention: 0, waste: 1, transit: 1, roads: 1, sewage: 3 },
     }
     await postAction(authorization, { type: "SET_POLICY", policy: raw as unknown as CityPolicy })
     const policy = readCity("u1")!.policy
-    expect(policy.classTaxRates).toEqual({ LOW: 0, MIDDLE: 50, HIGH: 11 })
+    expect(policy.classTaxRates).toEqual({ LOW: 0, MIDDLE: 100, HIGH: 11 })
+    expect(policy.selectiveTaxes).toEqual({ consumption: 100, energy: 0, water: 2, fuel: 3 })
     expect(policy.services).toMatchObject({ education: 3, health: 0, security: 2, sewage: 3 })
-    expect(policy.taxRate).toBe(Math.round((0 + 50 + 11 + 50 + 0 + 2 + 3) / 7))
+    expect(policy.taxRate).toBe(Math.round((0 + 100 + 11 + 100 + 0 + 2 + 3) / 7))
+  })
+
+  it("POL-I-06: liberdade administrativa — alíquotas acima de 30% e 50%, até 100%, são aceitas como enviadas e cobradas sobre a base real", async () => {
+    // Retificação da Sprint 01: sem teto de "segurança"; decisões extremas são do prefeito.
+    const clock = freezeTime(T0)
+    const buildings = familyTownBuildings({ occupied: true })
+    const citizens = [citizen("w1", "fx_house_5_11", { employed: true, workplaceBuildingId: "fx_shop_6_11" })]
+    const { authorization } = seedCity("u1", { buildings, citizens })
+    for (const rate of [31, 51, 75, 100]) {
+      const policy = policyWith({ classTaxRates: { LOW: rate, MIDDLE: rate, HIGH: rate }, selectiveTaxes: { consumption: rate, energy: rate, water: rate, fuel: rate } })
+      const res = await postAction(authorization, { type: "SET_POLICY", policy })
+      expect(res.body.success).toBe(true)
+      const stored = readCity("u1")!.policy
+      expect(stored.classTaxRates).toEqual({ LOW: rate, MIDDLE: rate, HIGH: rate })
+      expect(stored.selectiveTaxes).toEqual({ consumption: rate, energy: rate, water: rate, fuel: rate })
+      expect(stored.taxRate).toBe(rate)
+      // A arrecadação continua sobre atividade econômica real: 1 empregado.
+      expect(res.body.state.budget.revenue.incomeTax).toBeCloseTo(DEFAULT_POLICY.prices.salary.MIDDLE * rate / 100, 6)
+      expect(res.body.state.budget.bases.workers).toBe(1)
+    }
+    // A 100%, o imposto de renda é exatamente o salário (nunca mais que a base).
+    clock.set(T0 + 1)
+    const res = await getCity(authorization)
+    expect(res.body.state.budget.revenue.incomeTax).toBe(DEFAULT_POLICY.prices.salary.MIDDLE)
   })
 
   it("POL-I-03: sem energia/água positiva a verba de utilidades e o saneamento ficam travados em 2", async () => {

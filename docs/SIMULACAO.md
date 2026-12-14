@@ -52,7 +52,20 @@ waterTax       = Σ_moradores em casa ligada à rede de água      prices.consum
 fuelTax        = Σ_trabalhadores atendidos por posto com ≥1 funcionário  prices.consumption.fuel × seletiva.fuel
 energyExport   = excedente exportável × ENERGY_EXPORT_PRICE (0,10)     waterExport = × WATER_EXPORT_PRICE (0,08)   [ECO-30]
 ```
-O imposto regional **substitui** o da classe (nunca soma) [ECO-24]. 0% numa alíquota zera exatamente aquela rubrica [ECO-01].
+O imposto regional **substitui** o da classe (nunca soma) [ECO-24, ECO-40]. 0% numa alíquota zera exatamente aquela rubrica [ECO-01].
+
+**Limites tributários (retificação da Sprint 01)** — fonte única `TAX_RATE_LIMITS` / `clampTaxRate` em `lib/game/balance.ts`, usada pelo servidor (`sanitizePolicy`, `migratePolicy`), pela validação da API (`region.taxRate`) e pelo Gabinete (campos, slider e normalização do rascunho) [ECO-37, ECO-38, UI-24]:
+
+| Imposto | Base de cálculo | Faixa | Fora da faixa |
+|---|---|---|---|
+| Renda por classe (`classTaxRates`) | salário efetivo do trabalhador empregado | 0–100% | `SET_POLICY` normaliza (arredonda e limita) [POL-I-02, VAL-I-17] |
+| Regional (`region.taxRate`) | salário efetivo (substitui o da classe) | 0–100% | API recusa com 400, sem efeito colateral [VAL-I-11, VAL-I-13] |
+| Seletivos (consumo, energia, água, combustível) | preço do consumo efetivo | 0–100% | `SET_POLICY` normaliza [POL-I-02] |
+
+- Não há teto "de segurança" (nem 30%, nem 50%). A liberdade administrativa inclui decisões extremas ou economicamente prejudiciais [POL-I-06].
+- 100% significa imposto igual à base, nunca acima dela: a 100% a renda arrecadada é exatamente a soma dos salários efetivos, e a arrecadação dobra em relação a 50% sobre a **mesma** base real [ECO-39, ECO-S-07, UI-25].
+- Saves com alíquota fora de 0–100 são normalizados pela migração (idempotente) [ECO-41].
+- Nesta sprint o único efeito de alíquota alta, além da receita, continua sendo a felicidade (`− taxRate × 0,8`, inalterada). As consequências populacionais estão descritas em `docs/ROADMAP.md` → "Diretrizes de tributação para sprints futuras" (📋 não implementadas).
 
 **Despesas** (por dia):
 ```
@@ -132,7 +145,7 @@ status      = wear ≥ 85 ? CLOSED : wear ≥ 55 ? IRREGULAR : REGULAR  # CLOSED
 - 🐞 **KD-03**: o spawn local (`findVacantConnectedHouses`, usado por `TrafficSystem`) **ignora utilidades** e escolhe casas que o servidor recusará no `OCCUPY` (critérios atuais em [CID-06..08]).
 
 ## 7. Política e serviços
-Normalização em `sanitizePolicy` (`server.ts`): alíquotas 0–50 e níveis 0–3 arredondados; trava de utilidades/saneamento em 2 sem oferta positiva [POL-I-02, POL-I-03]. `SET_POLICY` parcial reinicia `economicModel`/`ideology` [POL-I-04, risco]. Os níveis de serviço afetam **apenas** despesa, índices e felicidade: não há serviços operacionais (coleta, saúde etc.) no código atual. 📋 Sprints 07–10.
+Normalização em `sanitizePolicy` (`server.ts`): alíquotas 0–100 (`TAX_RATE_LIMITS`, retificação da Sprint 01; antes 0–50) e níveis 0–3 arredondados; trava de utilidades/saneamento em 2 sem oferta positiva [POL-I-02, POL-I-03]. `SET_POLICY` parcial reinicia `economicModel`/`ideology` [POL-I-04, risco]. Os níveis de serviço afetam **apenas** despesa, índices e felicidade: não há serviços operacionais (coleta, saúde etc.) no código atual. 📋 Sprints 07–10.
 
 ## 8. Resumo: observado × desejado
 

@@ -26,6 +26,7 @@ interface MayorPanelProps {
 }
 import { getBuilding } from "@/lib/game/buildings"
 import { computeBudget, deriveServiceIndices, SERVICE_LABELS } from "@/lib/game/economy"
+import { TAX_RATE_LIMITS, clampTaxRate } from "@/lib/game/balance"
 import { cn } from "@/lib/utils"
 import { FullScreenLoader } from "@/components/ui/loader"
 
@@ -129,7 +130,7 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
   ]
   const municipalTax = Math.round(individualTaxes.reduce((sum, value) => sum + value, 0) / individualTaxes.length)
   const setTax = (taxRate: number) => {
-    const bounded = Math.max(0, Math.min(50, taxRate))
+    const bounded = clampTaxRate(taxRate, "income")
     setDraft({
       ...policy,
       taxRate: bounded,
@@ -138,12 +139,12 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
     })
   }
   const setClassTax = (group: CitizenClass, value: number) => {
-    const classTaxRates = { ...policy.classTaxRates, [group]: Math.max(0, Math.min(50, value)) }
+    const classTaxRates = { ...policy.classTaxRates, [group]: clampTaxRate(value, "income") }
     const values = [...Object.values(classTaxRates), ...Object.values(policy.selectiveTaxes)]
     setDraft({ ...policy, classTaxRates, taxRate: Math.round(values.reduce((sum, tax) => sum + tax, 0) / values.length) })
   }
   const setSelectiveTax = (tax: SelectiveTax, value: number) => {
-    const selectiveTaxes = { ...policy.selectiveTaxes, [tax]: Math.max(0, Math.min(50, value)) }
+    const selectiveTaxes = { ...policy.selectiveTaxes, [tax]: clampTaxRate(value, "selective") }
     const values = [...Object.values(policy.classTaxRates), ...Object.values(selectiveTaxes)]
     setDraft({ ...policy, selectiveTaxes, taxRate: Math.round(values.reduce((sum, current) => sum + current, 0) / values.length) })
   }
@@ -228,8 +229,8 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
             <div className="flex items-center gap-2 text-card-foreground"><Banknote className="size-5 text-primary" /><h2 className="font-display text-lg font-semibold">Sistema político e impostos</h2></div>
             <p className="mt-1 text-sm text-muted-foreground">Modelo político e distribuição das alíquotas por classe e consumo.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-border bg-background p-3"><p className="text-xs text-muted-foreground">Modelo econômico</p><p className="mt-1 font-semibold text-card-foreground">{policy.economicModel === "SANDBOX" ? "Sandbox" : policy.economicModel === "FREE_MARKET" ? "Livre mercado" : policy.economicModel === "PLANNED_ECONOMY" ? "Economia planejada" : policy.economicModel === "WELFARE_STATE" ? "Estado de bem-estar" : "Economia social de mercado"}</p></div><div className="rounded-xl border border-border bg-background p-3"><p className="text-xs text-muted-foreground">Ideologia</p><p className="mt-1 font-semibold text-card-foreground">{policy.ideology.replaceAll("_", " ")}</p></div></div>
-            <div className="mt-4 grid gap-4 md:grid-cols-3">{(["LOW", "MIDDLE", "HIGH"] as CitizenClass[]).map((group) => <label key={group} className="text-sm text-muted-foreground">{group === "LOW" ? "Baixa" : group === "MIDDLE" ? "Média" : "Alta"} · imposto %<input type="number" min={0} max={50} value={policy.classTaxRates[group]} onChange={(e) => setClassTax(group, Number(e.target.value))} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-card-foreground" /></label>)}</div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{(["consumption", "energy", "water", "fuel"] as SelectiveTax[]).map((tax) => <label key={tax} className="text-sm text-muted-foreground">{tax === "consumption" ? "Consumo" : tax === "energy" ? "Energia" : tax === "water" ? "Água" : "Combustível"} · alíquota %<input type="number" min={0} max={50} value={policy.selectiveTaxes[tax]} onChange={(e) => setSelectiveTax(tax, Number(e.target.value) || 0)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-card-foreground" /></label>)}</div>
+            <div className="mt-4 grid gap-4 md:grid-cols-3">{(["LOW", "MIDDLE", "HIGH"] as CitizenClass[]).map((group) => <label key={group} className="text-sm text-muted-foreground">{group === "LOW" ? "Baixa" : group === "MIDDLE" ? "Média" : "Alta"} · imposto %<input type="number" min={TAX_RATE_LIMITS.income.min} max={TAX_RATE_LIMITS.income.max} value={policy.classTaxRates[group]} onChange={(e) => setClassTax(group, Number(e.target.value))} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-card-foreground" /></label>)}</div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{(["consumption", "energy", "water", "fuel"] as SelectiveTax[]).map((tax) => <label key={tax} className="text-sm text-muted-foreground">{tax === "consumption" ? "Consumo" : tax === "energy" ? "Energia" : tax === "water" ? "Água" : "Combustível"} · alíquota %<input type="number" min={TAX_RATE_LIMITS.selective.min} max={TAX_RATE_LIMITS.selective.max} value={policy.selectiveTaxes[tax]} onChange={(e) => setSelectiveTax(tax, Number(e.target.value) || 0)} className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-card-foreground" /></label>)}</div>
             <p className="mt-3 text-xs text-muted-foreground">Os impostos seletivos encarecem diretamente o custo de vida.</p>
           </div>
           {/* Taxes */}
@@ -240,6 +241,7 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               Impostos mais altos rendem mais caixa, mas reduzem a felicidade dos cidadãos.
+              Cada alíquota vai de {TAX_RATE_LIMITS.income.min}% a {TAX_RATE_LIMITS.income.max}% da sua base (salário ou preço do consumo) — a decisão é sua, mesmo extrema.
             </p>
 
             <div className="mt-6 flex items-end justify-between">
@@ -248,8 +250,8 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
             </div>
             <input
               type="range"
-              min={0}
-              max={50}
+              min={TAX_RATE_LIMITS.income.min}
+              max={TAX_RATE_LIMITS.income.max}
               step={1}
               value={municipalTax}
               onChange={(e) => setTax(Number(e.target.value))}
@@ -257,10 +259,11 @@ export function MayorPanel({ onClose }: MayorPanelProps) {
               aria-label="Alíquota de imposto"
             />
             <div className="mt-1 flex justify-between text-[11px] text-muted-foreground">
-              <span>0%</span>
-              <span>10%</span>
+              <span>{TAX_RATE_LIMITS.income.min}%</span>
               <span>25%</span>
               <span>50%</span>
+              <span>75%</span>
+              <span>{TAX_RATE_LIMITS.income.max}%</span>
             </div>
           </div>
 
