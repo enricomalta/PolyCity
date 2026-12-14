@@ -14,7 +14,12 @@ Extrair um motor de simulação determinístico no backend, que avance o estado 
 - Simulation LOD S0/S1/S2 com conservação de totais (`docs/ARQUITETURA_ALVO.md` §4).
 - Dirty tracking e gravação em lote.
 - AR-01: ocupação (`OCCUPY`) e transições de trabalho passam a ser decididas pelo servidor; o cliente só anima (as regras da Sprint 03 continuam lá, e esta sprint preserva o comportamento observável atual).
-- **Limite financeiro offline aprovado (D-03):** a reconciliação de receitas e despesas fica limitada a 24 horas reais por período de ausência do jogador, sem piso negativo e sem perdão de dívida. O contrato está em `docs/sprints/SPRINT_01.md` §10: definição de ausência, marcador de atividade, descarte do excedente e escopo só financeiro. ⏳ Decidir se o desgaste das vias segue o mesmo limite.
+- **Limite financeiro offline aprovado (D-03):** a reconciliação de receitas e despesas fica limitada a 24 horas reais por período de ausência do jogador, sem piso negativo e sem perdão de dívida. O contrato está em `docs/sprints/SPRINT_01.md` §10: definição de ausência, marcador de atividade, descarte do excedente e escopo só financeiro. 
+- **Limite de desgaste offline aprovado (D-10):** o desgaste das vias (`maintenance.wear`, hoje 2 pontos por dia real) e qualquer deterioração de infraestrutura seguem o **mesmo limite de 24 horas reais por período contínuo de ausência**. Uma ausência longa soma no máximo 2 pontos com a taxa padrão.
+  - O desgaste acumulado antes é preservado, sem reset e sem reparo implícito.
+  - Relógio global e ciclo dia/noite **não** mudam.
+  - **Sem processamento duplicado:** recarregar, reconectar ou abrir várias abas não pode aplicar o mesmo intervalo duas vezes. Para isso, o desgaste precisa de uma âncora própria, idempotente e transacional (por exemplo `lastWearAt`), separada do `lastTickAt` do orçamento.
+  - ⏳ **Dependência KD-06** (desgaste depende do padrão de acesso; Sprint 07): a âncora idempotente é, na prática, a correção do KD-06. O proprietário decide se o KD-06 é antecipado para esta sprint (recomendado) ou se fica na 07. Sem autorização, o KD-06 não é corrigido aqui (risco R-09).
 
 ## 3. Fora do escopo
 - Novas mecânicas (necessidades, crimes, serviços operacionais).
@@ -72,6 +77,8 @@ Extrair um motor de simulação determinístico no backend, que avance o estado 
 - Offline de 25 h, 7 dias e 30 dias reais: lançamentos financeiros exatamente iguais aos de 24 h (D-03). O caixa negativo é preservado, sem piso e sem perdão.
 - O agendador rodando várias vezes durante uma ausência não multiplica o limite (conta por ausência do jogador).
 - Repetir a reconciliação após uma ausência longa não gera recobrança (idempotência).
+- Desgaste (D-10): ausências de 25 h, 7 dias e 30 dias produzem o mesmo acréscimo que 24 h. O desgaste anterior é preservado. Relógio e dia/noite seguem a regra atual.
+- Desgaste sem duplicação: GETs repetidos, reconexão e duas abas concorrentes (transação) aplicam cada intervalo uma única vez (OFF-04, OFF-05).
 - Ocupação sem cliente: integração chama só o GET depois de T e confirma a população.
 - Regressão: ECO-*, ECO-I-*, ECO-S-* e POL-I-* inalterados.
 - Categorias obrigatórias (`docs/TESTES.md` §12): unitários, integração, regressão, E2E quando aplicável, persistência, segurança, concorrência, desempenho e validação manual. Resultados só reais: o que não puder ser executado fica registrado como não executado.

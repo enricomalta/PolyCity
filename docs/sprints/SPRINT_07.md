@@ -42,6 +42,8 @@ Pontes são parte integral da infraestrutura viária e da circulação urbana. E
 
 Estado atual (✅, HEAD `f63c7eb`): `SERVICE_INFRASTRUCTURE.roads = ["ROAD", "BRIDGE"]` e `transit = ["BUS_STOP", "BUS_TERMINAL", "BUS_BRIDGE"]` (`lib/game/balance.ts`). A ponte viária (`BRIDGE`) **não** ativa o serviço de transporte, e sua manutenção é contada uma única vez (0,2%/dia). `BUS_BRIDGE` ("Ponte de Ônibus") é outra construção, terrestre, de categoria SERVICES. Sua semântica será auditada na Sprint 12.
 
+**Relação com a D-10 (2026-12-14):** a Sprint 00.4 aplica o limite de 24 horas ao desgaste offline. Se o proprietário antecipar o KD-06 para a 00.4 (R-09), esta sprint só confirma a regressão. Caso contrário, a âncora idempotente do desgaste continua sendo responsabilidade desta sprint, junto com o reparo.
+
 **Responsabilidade desta sprint:**
 - a conservação, o desgaste e a interdição de pontes pertencem ao serviço **roads**, e o motor de serviços conta cada ponte uma única vez;
 - a passagem de ônibus soma desgaste pela mesma regra de passagem de veículos, sem custo de manutenção adicional para o transporte;

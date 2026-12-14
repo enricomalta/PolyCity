@@ -253,6 +253,8 @@ Testes a criar nas sprints indicadas. Os IDs são **propostos** e só entram na 
 | OFF-01 | Ausência de até 24 h reais: lançamentos financeiros iguais aos do online (paridade com ECO-13) | 00.4 |
 | OFF-02 | Ausência acima de 24 h reais: receitas e despesas lançadas por exatamente 24 h (2.880 ticks), sem piso negativo e sem apagar dívida (D-03) | 00.4 |
 | OFF-03 | Várias execuções do agendador durante uma ausência não multiplicam o limite, e repetir a reconciliação não gera recobrança | 00.4 |
+| OFF-04 | Desgaste: ausência acima de 24 h soma exatamente o desgaste de 24 h. O acumulado anterior é preservado. Relógio e dia/noite inalterados (D-10) | 00.4 |
+| OFF-05 | Desgaste: GETs repetidos, reconexão e duas abas concorrentes não aplicam o mesmo intervalo duas vezes | 00.4 (ou 07, conforme R-09) |
 
 Cenários de benchmark (1, 4, 9, 25, 49 e 100 chunks): `docs/PLANO_ESCALABILIDADE.md` §5.
 

@@ -132,6 +132,8 @@ O planejamento das 52 sprints foi aprovado com as decisões D-01..D-09 (`docs/RO
 - **Offline:** reconciliação financeira limitada a **24 horas reais por período de ausência** (receitas e despesas), sem piso negativo e sem apagar dívidas. Implementação na Sprint 00.4.
 - **Coeficientes:** os da Sprint 01 estão aprovados provisoriamente.
 - **Supabase:** projeto `polycity-dev` criado. As variáveis aparecem só pelo nome (`.env.example`). Firebase continua ativo até o cutover autorizado.
+- **Desgaste offline (D-10):** mesmo limite de 24 horas por período contínuo de ausência para desgaste e deterioração (00.4), preservando o acumulado e sem processamento duplicado. Relógio e dia/noite ficam fora. A antecipação do KD-06 está pendente de decisão (R-09).
+- **Ambiente (D-11):** Vercel Production é hoje o único ambiente hospedado (desenvolvimento e testes) e já tem as variáveis do Supabase. Nunca pedir nem registrar valores de credenciais.
 - **Escopo:** a aprovação **não** homologa sprints implementadas e **não** autoriza migrations, deploy nem início de sprint.
 
 ## Modo de entrega

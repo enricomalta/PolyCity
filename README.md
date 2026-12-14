@@ -15,6 +15,7 @@ Simulador de cidade 3D no navegador (Next.js + React Three Fiber), com estado au
 | [docs/MATRIZ_DE_TESTES.md](docs/MATRIZ_DE_TESTES.md) | Matriz caso a caso com resultado real (gerada) |
 | [docs/PROGRESSO.md](docs/PROGRESSO.md) · [docs/CHANGELOG.md](docs/CHANGELOG.md) | Status das sprints e histórico |
 | [docs/ROADMAP.md](docs/ROADMAP.md) · [docs/PROMPT_MESTRE.md](docs/PROMPT_MESTRE.md) · [docs/sprints/](docs/sprints/) | Planejamento (não descreve código pronto) |
+| [docs/ROTEIRO_VALIDACAO_MANUAL.md](docs/ROTEIRO_VALIDACAO_MANUAL.md) | Roteiro consolidado de validação manual das Sprints 00, 00.1 e 01 |
 | [docs/VISAO_PRODUTO.md](docs/VISAO_PRODUTO.md) · [docs/GAME_DESIGN_DOCUMENT.md](docs/GAME_DESIGN_DOCUMENT.md) | Visão do simulador de sociedade e game design (📋 planejamento) |
 | [docs/ARQUITETURA_ALVO.md](docs/ARQUITETURA_ALVO.md) · [docs/PLANO_ESCALABILIDADE.md](docs/PLANO_ESCALABILIDADE.md) | Arquitetura-alvo (domínios, motor, Supabase/PostgreSQL, segurança) e escalabilidade (📋) |
 | [docs/SIMULACAO_INDIVIDUAL.md](docs/SIMULACAO_INDIVIDUAL.md) · [docs/ECONOMIA_PRIVADA.md](docs/ECONOMIA_PRIVADA.md) · [docs/CRIME_E_JUSTICA.md](docs/CRIME_E_JUSTICA.md) · [docs/GOVERNANCA_E_REGIMES.md](docs/GOVERNANCA_E_REGIMES.md) | Sistemas planejados das versões 0.9.0–0.11.0 (📋) |

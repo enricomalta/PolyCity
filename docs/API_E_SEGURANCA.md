@@ -144,7 +144,9 @@ Conclusão da auditoria: o deny-all é **coerente** com a arquitetura atual (ser
 | `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | servidor | **Segredos**. Declarados (vazios) em `.env.example` desde o commit `a848d65` do proprietário, junto com `FIREBASE_PRIVATE_KEY_ID` e `FIREBASE_CLIENT_ID`, que o código atual não lê. A parte do O-11 sobre ausência no `.env.example` está resolvida |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | cliente (futuro) | 📋 Projeto `polycity-dev` (D-09). **O código atual não usa.** Publicáveis por design; a proteção vem da RLS (S-01) |
 | `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` | servidor (futuro) | 📋 **Segredos** reservados para a Sprint 00.3 (backend, pooler e migrations). **O código atual não usa.** Nunca no bundle (S-02) |
-| `NODE_ENV` | `.env.example` | contém o valor com erro de digitação `prodution` (O-11) |
+
+> **D-11 (2026-12-14):** as cinco variáveis do Supabase estão cadastradas no ambiente **Production** da Vercel, hoje o único ambiente hospedado (desenvolvimento e testes). As do Firebase continuam disponíveis durante a migração. Esta documentação registra só os nomes; valores nunca são pedidos nem gravados.
+| `NODE_ENV` | `.env.example` | ✅ corrigido para `production` (D-12, 2026-12-14). O O-11 está resolvido: o erro de digitação foi corrigido e as variáveis de servidor foram declaradas |
 
 Nenhum segredo foi lido, gravado ou registrado na Sprint 00. Testes de integração substituem o `firebase-admin` por um fake em memória com projeto `demo-polycity-test`. O emulador gera uma chave RSA descartável em memória por execução.
 

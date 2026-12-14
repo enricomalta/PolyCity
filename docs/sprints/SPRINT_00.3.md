@@ -39,7 +39,11 @@ Trocar a persistência autoritativa do documento único do Firestore (`cities/{u
   | `DIRECT_URL` | conexão direta para migrations | somente servidor e ferramenta de migration |
 
 - ✅ As variáveis do Firebase (cliente e Admin SDK) **continuam disponíveis** e em uso durante a migração (adaptadores paralelos). Nenhuma é removida antes do cutover autorizado.
-- ⏳ Confirmar o escopo das variáveis na Vercel (Development/Preview/Production). O deploy de produção acontece só a partir de `main`, e esta sprint não faz deploy.
+- ✅ **Escopo confirmado (D-11, 2026-12-14):** as cinco variáveis estão no ambiente **Production** da Vercel. Hoje é o **único ambiente hospedado**, usado para desenvolvimento e testes. A separação definitiva entre homologação e produção será feita depois.
+  - Se as variáveis não estiverem também no escopo Preview, os deploys de preview (PRs) não as recebem. Por isso, o código desta sprint deve funcionar sem elas, com o adaptador Firebase como padrão.
+  - O deploy de produção acontece só a partir de `main`, e esta sprint não faz deploy.
+  - Antes de gravar dados reais de jogadores no PostgreSQL, separar homologação e produção (risco R-10).
+  - Valores de credenciais nunca são pedidos nem registrados.
 - **RLS automático** não substitui os testes. Toda tabela criada precisa ter teste negativo com a chave publicável (S-01), e qualquer política explícita exige justificativa.
 - Suíte de testes existente (fake Firestore + emulador) como oráculo de paridade.
 

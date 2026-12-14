@@ -73,6 +73,7 @@ Continua sendo **um único deploy Next.js**. O backend é organizado em módulos
 - **Offline:**
   - A reconciliação acontece no primeiro acesso (modelo atual).
   - **Limite aprovado (D-03):** os lançamentos financeiros (receitas e despesas) de uma ausência ficam limitados a 24 horas reais, sem piso negativo e sem perdão de dívida. O limite é contado por ausência do jogador, nunca por execução do agendador (`docs/sprints/SPRINT_01.md` §10).
+  - **Desgaste e deterioração (D-10):** mesmo limite de 24 horas por período contínuo de ausência, preservando o desgaste acumulado, com âncora própria e idempotente. Relógio global e dia/noite ficam fora do limite.
   - Um *scheduler* de servidor é ⏳, avaliado na 00.4/00.5 conforme custo, por exemplo Supabase cron ou Edge Functions.
 - **AR-01:** a ocupação e as transições de trabalho hoje dependem do cliente (`useGame.tsx` envia `OCCUPY`, `ARRIVE_WORK` e `ARRIVE_HOME` quando o carro animado chega). Na 00.4/03 o servidor passa a decidir, e o cliente apenas anima o que o servidor decidiu.
 

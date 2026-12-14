@@ -17,6 +17,11 @@ Somente documentação (2026-12-14). **Planejamento aprovado pelo proprietário*
   - D-06: investigar o `BUS_BRIDGE` na Sprint 12;
   - D-07: coeficientes aprovados provisoriamente;
   - D-08: chunks, streaming, LOD e pipeline de assets mantidos.
+- **Aprovação final (D-10..D-12):**
+  - D-10: desgaste e deterioração offline limitados a 24 h por período contínuo de ausência (00.4, só documentado), com relação ao KD-06 registrada (R-09);
+  - D-11: variáveis do Supabase no ambiente Production da Vercel, hoje o único ambiente hospedado (R-10);
+  - D-12: `.env.example` corrigido de `NODE_ENV=prodution` para `NODE_ENV=production`.
+- **Novo:** `docs/ROTEIRO_VALIDACAO_MANUAL.md`, com o roteiro consolidado das Sprints 00, 00.1 e 01.
 - **D-09, Supabase:** projeto `polycity-dev` criado pelo proprietário (RLS automático). As variáveis estão documentadas só pelo nome (`.env.example`, commit `a848d65`). O Firebase continua ativo. Nenhuma migration foi executada.
 
 ### Adicionado (📋 planejamento)

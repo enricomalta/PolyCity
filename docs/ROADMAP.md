@@ -2,12 +2,12 @@
 
 > Atualizado em 2026-12-14 (expansão para simulador de sociedade + território, streaming, LOD e assets). Os requisitos originais da 0.7.0 e da 0.8.0 foram **preservados integralmente**. A numeração original não mudou. Sprints inseridas usam sufixo (00.3–00.5, 17.1–17.3, 19.1) ou números novos (21–42).
 > Legenda de status: PENDENTE · EM EXECUÇÃO · AGUARDANDO VALIDAÇÃO · APROVADA. Complexidade estimada: P (pequena) · M (média) · G (grande) · GG (muito grande). A estimativa é relativa e **não** é percentual de esforço.
-> **Planejamento aprovado pelo proprietário em 2026-12-14** (decisões D-01..D-09 abaixo). A aprovação não homologa sprints implementadas.
+> **Planejamento aprovado pelo proprietário em 2026-12-14** (decisões D-01..D-09, complementadas por D-10..D-12 na aprovação final). A aprovação não homologa sprints implementadas.
 > Visão e princípios: `docs/VISAO_PRODUTO.md`. Arquitetura-alvo: `docs/ARQUITETURA_ALVO.md`. Escalabilidade: `docs/PLANO_ESCALABILIDADE.md`.
 
 ## Decisões do proprietário — aprovação do planejamento (2026-12-14)
 
-O proprietário aprovou o planejamento consolidado das **52 sprints**:
+O proprietário aprovou o planejamento consolidado das **52 sprints** (aprovação final da documentação e autorização do merge do PR #8 na mesma data):
 - 00, 00.1, 00.2;
 - 01–20;
 - 00.3–00.5, 17.1–17.3 e 19.1;
@@ -26,6 +26,9 @@ O proprietário aprovou o planejamento consolidado das **52 sprints**:
 | D-07 | Coeficientes econômicos da Sprint 01 **aprovados provisoriamente**, como parâmetros de balanceamento ajustáveis | `lib/game/balance.ts`; Sprint 16 |
 | D-08 | Planejamento de chunks, streaming, LOD e substituição progressiva dos assets pelo pipeline Tripo AI → Blender mantido | Sprints 17–17.3, 19.1 e 20 |
 | D-09 | Projeto Supabase **polycity-dev** criado pelo proprietário (RLS automático), com as cinco variáveis cadastradas na Vercel e em `.env.example` (commit `a848d65`). As variáveis do Firebase continuam disponíveis para a migração. Nenhuma migration foi executada | Sprint 00.3 |
+| D-10 | **Desgaste offline:** na Sprint 00.4, o mesmo limite de **24 horas reais por período contínuo de ausência** passa a valer para o desgaste das vias e a deterioração da infraestrutura. O desgaste já acumulado é preservado. Relógio global e ciclo dia/noite não são afetados. Recarregamentos, reconexões e várias abas não podem gerar processamento duplicado. **Somente documentado** | `docs/sprints/SPRINT_00.4.md`; `docs/sprints/SPRINT_01.md` §10; relação com o KD-06 (Sprint 07) |
+| D-11 | **Ambiente hospedado:** as cinco variáveis do Supabase estão no ambiente **Production** da Vercel, que hoje é o **único** ambiente hospedado e é usado para desenvolvimento e testes. A separação definitiva entre homologação e produção virá depois. As variáveis do Firebase continuam disponíveis durante a migração. Valores de credenciais nunca são pedidos nem registrados | `docs/sprints/SPRINT_00.3.md` §4; `docs/API_E_SEGURANCA.md` §6 |
+| D-12 | **Correção documental:** `.env.example` passou de `NODE_ENV=prodution` para `NODE_ENV=production`. Os campos de credenciais continuam vazios | `.env.example`; O-11 |
 
 ## Sequência real de execução (histórico, sem reescrita)
 
@@ -131,6 +134,8 @@ A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou vers
 | R-01 | Limite de 1 MiB do documento Firestore antes da migração | 00.3 antes da 03; monitorar o tamanho (alerta > 800 KB) |
 | R-02 | Alíquota de 100% sem freio até as sprints de consequência (só a felicidade reage) | D-04: consequências progressivas a partir de 30% (`TAX_DISCONTENT_REFERENCE`), começando pela emigração por renda disponível (03) e pela opinião (13), sem alterar os limites |
 | R-03 | Dívida offline sem limite (≈ −$841 por dia real para infraestrutura sem moradores) | D-03: cobrança limitada a 24 h reais por ausência, a implementar na 00.4 (até lá, vale a regra atual sem limite). Empréstimos na 14 |
+| R-09 | O limite de desgaste (D-10) exige uma âncora de desgaste idempotente, cuja falta é a causa do KD-06 (atribuído à Sprint 07). Implementar D-10 na 00.4 sem resolver a âncora não garante a ausência de processamento duplicado | ⏳ Proprietário decide se o KD-06 é antecipado para a 00.4, junto com a D-10 (recomendado), ou se a 00.4 só aplica o limite e a 07 corrige a âncora. Até a decisão, o KD-06 permanece na 07 |
+| R-10 | Um único ambiente hospedado (Vercel Production) serve de desenvolvimento e teste (D-11). Se as variáveis do Supabase estiverem cadastradas só em Production, os deploys de preview (PRs) não as recebem | A 00.3 deve tolerar a ausência das variáveis (adaptador Firebase como padrão) e não fazer deploy. Separar homologação e produção antes de dados reais de jogadores no PostgreSQL |
 | R-04 | Escopo da 1.0.0 muito grande (22 sprints novas) | Gates por versão; módulos nascem só quando necessários |
 | R-05 | Troca de provedor (Firebase → Supabase) | Adaptadores paralelos e paridade; cutover só com autorização |
 | R-06 | Desempenho com território grande e assets de IA | Orçamento gráfico (00.5), LOD (17.3), benchmark obrigatório (19.1) |

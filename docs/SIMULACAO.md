@@ -138,6 +138,7 @@ status      = wear ≥ 85 ? CLOSED : wear ≥ 55 ? IRREGULAR : REGULAR  # CLOSED
 - 🐞 **KD-06**: o desgaste só é aplicado no GET e usa como âncora o `lastTickAt` do orçamento, que as **ações** também avançam. Resultado: o desgaste depende do padrão de acesso (com uma ação no meio do período, a via desgasta menos).
 - Observação: como `lastTickAt` só avança em múltiplos de 30 s, o resto (< 30 s) é contado de novo no GET seguinte (dupla contagem desprezível, < 0,0007 ponto por leitura).
 - Não há ação de reparo no código atual. 📋 Sprint 07.
+- 📋 **Decisão aprovada, ainda não implementada (D-10, 2026-12-14):** o desgaste offline fica limitado a 24 horas reais por período contínuo de ausência, preservando o acumulado e sem duplicação por recarga ou várias abas. Implementação na Sprint 00.4. A relação com o KD-06 está no risco R-09 (`docs/ROADMAP.md`). **Até lá, vale a fórmula acima.**
 
 ## 5. Água e energia — `utilityNetwork.ts` ✅
 - Uma edificação tem utilidade quando está ligada por rede (ELECTRIC_GRID / WATER_PIPE, inclusive sobre vias) a um produtor, ou quando produz localmente [UTL-01..09].
