@@ -2,6 +2,51 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Planejamento: expansão do roadmap até a 1.0.0 (documentação)
+
+Somente documentação (2026-12-14). **Planejamento aprovado pelo proprietário** (decisões D-01..D-09 em `docs/ROADMAP.md`). **Nenhuma** funcionalidade, regra de jogo, migration, dependência ou versão foi alterada. A aprovação não homologa sprints implementadas.
+
+### Decisões registradas
+- **Ordem de execução:**
+  - D-01, Opção A: 01 → 02 → 00.3 → 00.4 → 00.5 → 03 …;
+  - D-02, ordem da 0.9.0: 21 → 22 → 25 → 23 → 24 → 26 → 27.
+- **D-03, offline:** reconciliação financeira limitada a 24 horas reais por período de ausência (receitas e despesas), sem piso negativo e sem perdão de dívida. Contrato em `docs/sprints/SPRINT_01.md` §10; implementação na Sprint 00.4. **Ainda não implementada.**
+- **Regras mantidas:**
+  - D-04: tributação de 0% a 100% com consequências progressivas;
+  - D-05: pontes viárias sem paradas;
+  - D-06: investigar o `BUS_BRIDGE` na Sprint 12;
+  - D-07: coeficientes aprovados provisoriamente;
+  - D-08: chunks, streaming, LOD e pipeline de assets mantidos.
+- **D-09, Supabase:** projeto `polycity-dev` criado pelo proprietário (RLS automático). As variáveis estão documentadas só pelo nome (`.env.example`, commit `a848d65`). O Firebase continua ativo. Nenhuma migration foi executada.
+
+### Adicionado (📋 planejamento)
+- **Visão e design:** `docs/VISAO_PRODUTO.md`, `docs/GAME_DESIGN_DOCUMENT.md`.
+- **Sistemas:**
+  - `docs/SIMULACAO_INDIVIDUAL.md`, `docs/ECONOMIA_PRIVADA.md`;
+  - `docs/CRIME_E_JUSTICA.md`, `docs/GOVERNANCA_E_REGIMES.md`.
+- **Arquitetura:** `docs/ARQUITETURA_ALVO.md` (achados AR-01..08), `docs/PLANO_ESCALABILIDADE.md`.
+- **Território:**
+  - `docs/EXPANSAO_TERRITORIAL.md`, `docs/CHUNK_STREAMING.md`;
+  - `docs/RENDERIZACAO_E_LOD.md`, `docs/PIPELINE_ASSETS.md`.
+- **Prompts de sprint:**
+  - técnicas 00.3 (Supabase/PostgreSQL), 00.4 (motor de simulação) e 00.5 (escalabilidade);
+  - território 17.1 (compra de chunks), 17.2 (streaming), 17.3 (LOD) e 19.1 (assets);
+  - versões 0.9.0 (21–27), 0.10.0 (28–33), 0.11.0 (34–39) e 1.0.0 (40–42).
+
+### Alterado (documentação)
+- **`docs/ROADMAP.md`:**
+  - sequência real de execução e tabela completa com dependências, status, critérios e complexidade;
+  - análise de dependências (proposta: 25 antes de 23, sem renumerar);
+  - riscos R-01..R-08.
+- **Complementos** nas Sprints 06, 07, 12, 18 e 19 (regras de pontes e transporte), 13, 15, 17 e 20, e notas de consequência tributária nas Sprints 03, 11 e 13.
+- **Outros documentos:**
+  - `docs/PROMPT_MESTRE.md`: princípios permanentes e decisões de 2026-12-14;
+  - `docs/PROGRESSO.md`: novas sprints e progresso por versão;
+  - `docs/ARQUITETURA.md` §7, `docs/SIMULACAO.md`, `docs/MODELO_DE_DADOS.md` §10, `docs/API_E_SEGURANCA.md` §10, `docs/TESTES.md` §12.
+- **Correções documentais:**
+  - `MODELO_DE_DADOS` e `API_E_SEGURANCA` ainda citavam a faixa 0–50, o piso de caixa 0 e o KD-14 como aberto;
+  - `ARQUITETURA` §7 citava uma rota inexistente.
+
 ## [Não lançado] — Sprint 01 (retificação): tributação de 0% a 100%
 
 Decisão do proprietário de 2026-12-14. Detalhes em `docs/sprints/SPRINT_01.md` §9.

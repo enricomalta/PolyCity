@@ -1,32 +1,141 @@
-# Roadmap PolyCity — 0.6.0.2 → 0.7.0 → 0.8.0
+# Roadmap PolyCity — 0.6.0.2 → 0.7.0 → 0.8.0 → 0.9.0 → 0.10.0 → 0.11.0 → 1.0.0
 
-| Sprint | Entrega | Dependência |
+> Atualizado em 2026-12-14 (expansão para simulador de sociedade + território, streaming, LOD e assets). Os requisitos originais da 0.7.0 e da 0.8.0 foram **preservados integralmente**. A numeração original não mudou. Sprints inseridas usam sufixo (00.3–00.5, 17.1–17.3, 19.1) ou números novos (21–42).
+> Legenda de status: PENDENTE · EM EXECUÇÃO · AGUARDANDO VALIDAÇÃO · APROVADA. Complexidade estimada: P (pequena) · M (média) · G (grande) · GG (muito grande). A estimativa é relativa e **não** é percentual de esforço.
+> **Planejamento aprovado pelo proprietário em 2026-12-14** (decisões D-01..D-09 abaixo). A aprovação não homologa sprints implementadas.
+> Visão e princípios: `docs/VISAO_PRODUTO.md`. Arquitetura-alvo: `docs/ARQUITETURA_ALVO.md`. Escalabilidade: `docs/PLANO_ESCALABILIDADE.md`.
+
+## Decisões do proprietário — aprovação do planejamento (2026-12-14)
+
+O proprietário aprovou o planejamento consolidado das **52 sprints**:
+- 00, 00.1, 00.2;
+- 01–20;
+- 00.3–00.5, 17.1–17.3 e 19.1;
+- 21–42.
+
+**Esta aprovação vale para o planejamento e não homologa sprints implementadas.** As Sprints 00, 00.1 e 01 continuam AGUARDANDO VALIDAÇÃO.
+
+| # | Decisão | Onde se aplica |
 |---|---|---|
-| 00 | Documentação, testes automatizados, CI e baseline | Baseline 0.6.0.2 |
-| 00.1 | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 (aprovação parcial) |
-| 00.2 | Otimização de desempenho: luzes noturnas sem recompilar shaders (P1), memo da cena (P4), cache de rotas (P5), `deriveState`/redes (P6), painel F3 | Diagnóstico de desempenho |
-| 01 | Economia, arrecadação, base temporal e orçamento | 00, 00.1 e 00.2 aprovadas |
-| 02 | Dia/noite, céu, iluminação e sincronização | 01 |
-| 03 | Imigração válida e emigração animada | 01–02 |
-| 04 | Primeiro clique de demarcação de bairros | 03 |
-| 05 | Mobile: câmera, gestos e HUD responsiva | 04 |
-| 06 | Pontes contínuas e altura dos veículos | 05 |
-| 07 | Fundação operacional dos serviços, verbas e manutenção | 06 |
-| 08 | Resíduos, aterro, incineração e reciclagem | 07 |
-| 09 | Saúde, doenças, poluição e cemitérios | 08 |
-| 10 | Educação, segurança, prevenção e comunidade | 09 |
-| 11 | Indústria, comércio, importações e construção | 10 |
-| 12 | Transporte urbano e pontos sobre a estrada | 11 |
-| 13 | Identidade, opinião e rede social | 12 |
-| 14 | Bancos e empréstimos | 13 |
-| 15 | Eleições semanais reais | 14 |
-| 16 | Integração, balanceamento e release 0.7.0 | 00–15 aprovadas |
-| 17 | Dados e ferramentas de relevo | 0.7.0 aprovada |
-| 18 | Estradas, pontes e redes em elevação | 17 |
-| 19 | Edificações, fundações, overlays e tráfego em relevo | 18 |
-| 20 | Integração e release 0.8.0 | 17–19 aprovadas |
+| D-01 | **Opção A** de execução: homologar 01 → 02 → 00.3 → 00.4 → 00.5 → 03 … | Ordem abaixo; `docs/PLANO_ESCALABILIDADE.md` §7 |
+| D-02 | **Ordem da 0.9.0:** 21 → 22 → 25 → 23 → 24 → 26 → 27, sem renumerar | Sprints 23 e 25 |
+| D-03 | **Reconciliação financeira offline limitada a 24 horas reais por período de ausência**, para receitas e despesas. **Sem** piso negativo e **sem** apagar dívidas | `docs/sprints/SPRINT_01.md` §10; implementação na Sprint 00.4 |
+| D-04 | Tributação mantida em 0–100%, com consequências socioeconômicas progressivas nas sprints futuras | R-02; Sprints 03, 11, 13, 25 e 38 |
+| D-05 | Pontes integradas à malha viária, inclusive para ônibus, **sem** pontos de parada sobre elas | Sprints 06, 07, 12, 18 e 19 |
+| D-06 | Classificação do `BUS_BRIDGE` investigada na Sprint 12 | Sprint 12 |
+| D-07 | Coeficientes econômicos da Sprint 01 **aprovados provisoriamente**, como parâmetros de balanceamento ajustáveis | `lib/game/balance.ts`; Sprint 16 |
+| D-08 | Planejamento de chunks, streaming, LOD e substituição progressiva dos assets pelo pipeline Tripo AI → Blender mantido | Sprints 17–17.3, 19.1 e 20 |
+| D-09 | Projeto Supabase **polycity-dev** criado pelo proprietário (RLS automático), com as cinco variáveis cadastradas na Vercel e em `.env.example` (commit `a848d65`). As variáveis do Firebase continuam disponíveis para a migração. Nenhuma migration foi executada | Sprint 00.3 |
+
+## Sequência real de execução (histórico, sem reescrita)
+
+| Ordem | Etapa | Data | PR / merge em `newArena` | Status |
+|---|---|---|---|---|
+| 1 | Sprints 00 + 00.1 (baseline técnica, consolidação) | 2026-12-04 | PR #1 → `4724982` | AGUARDANDO VALIDAÇÃO MANUAL (aprovação técnica parcial) |
+| 2 | Diagnóstico de desempenho + auditoria de dependências | 2026-12-05 | PR #2 → `1f78189` | registrado |
+| 3 | Sprint 00.2 (P1, P4, P5, P6, painel F3) e ajustes | 2026-12-05 | PR #3 → `034e993`, PR #4 → `a1b3557`, PR #5 → `1bf11db` | APROVADA (2026-12-14) |
+| 4 | Sprint 01 (economia e arrecadação; KD-02/13/14) | 2026-12-14 | PR #6 → `b85cc08` | AGUARDANDO VALIDAÇÃO |
+| 5 | Sprint 01, retificação tributária (0–100%) | 2026-12-14 | PR #7 → `f63c7eb` | AGUARDANDO VALIDAÇÃO (junto com a 01) |
+| 6 | Planejamento: expansão do roadmap (este documento) | 2026-12-14 | PR de documentação para a `newArena` | **APROVADO** (planejamento; D-01..D-09) |
+
+As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. Elas não precedem a 01 historicamente, apesar da numeração "00.x", que indica caráter técnico.
+
+**Ordem aprovada a partir daqui** (D-01 e D-02; justificativa em `docs/PLANO_ESCALABILIDADE.md` §7): homologar 01 → **02** → 00.3 → 00.4 → 00.5 → 03 → … → 16 → 17 → 17.1 → 17.2 → 17.3 → 18 → 19 → 19.1 → 20 → 21 → 22 → **25 → 23** → 24 → 26 → 27 → 28 … 42. A alternativa B (00.3–00.5 antes da 02) foi descartada.
+
+## Tabela completa
+
+| Sprint | Versão | Objetivo | Dependências | Status | Critérios de encerramento | Compl. |
+|---|---|---|---|---|---|---|
+| 00 | baseline | Documentação, testes automatizados, CI e baseline | Baseline 0.6.0.2 | AGUARDANDO VALIDAÇÃO MANUAL | Validação manual do proprietário | M |
+| 00.1 | baseline | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 | AGUARDANDO VALIDAÇÃO MANUAL | Emulador/E2E/WebKit na CI ✅; jogo manual pendente | G |
+| 00.2 | baseline | Desempenho: P1, P4, P5, P6 e painel F3 | Diagnóstico de desempenho | **APROVADA** | — | G |
+| 01 | 0.7.0 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | 00, 00.1, 00.2 | **AGUARDANDO VALIDAÇÃO** | Validação manual (§6 e §9 do relatório) e decisões do §8 | G |
+| 02 | 0.7.0 | Dia/noite, céu, iluminação e sincronização (KD-01) | 01 | PENDENTE | KD-01 promovido; visual noturno preservado | M |
+| 00.3 | técnica | Migração para Supabase e PostgreSQL + contratos de coordenadas e territórios | 01 homologada e 02 (D-01); projeto `polycity-dev` criado (D-09); ⏳ autenticação | PENDENTE | Paridade total nos dois adaptadores; RLS deny-by-default; migração idempotente | GG |
+| 00.4 | técnica | Motor de simulação, persistência inteligente, LOD de simulação, AR-01 | 00.3 | PENDENTE | Paridade com a Sprint 01; simulação sem aba aberta; GET sem escrita indevida | GG |
+| 00.5 | técnica | Escalabilidade e observabilidade; reavaliar P2/P3/P7; orçamento gráfico e de assets | 00.4 | PENDENTE | Relatório de benchmarks e orçamentos aprovado | G |
+| 03 | 0.7.0 | Imigração válida e emigração animada (KD-03, KD-12, KD-19) | 01–02; **00.3–00.5** | PENDENTE | KDs promovidos; ocupação decidida no servidor | G |
+| 04 | 0.7.0 | Primeiro clique de demarcação de bairros | 03 | PENDENTE | Defeito reproduzido e corrigido | P |
+| 05 | 0.7.0 | Mobile: câmera, gestos e HUD responsiva | 04 | PENDENTE | Testes em toque e orientações | M |
+| 06 | 0.7.0 | Pontes contínuas e altura dos veículos (+ regras de pontes/transporte) | 05 | PENDENTE | Superfície compartilhada por todos os veículos | M |
+| 07 | 0.7.0 | Fundação operacional dos serviços, verbas e manutenção (KD-06; ponte só em roads) | 06; 00.4 | PENDENTE | KD-06 promovido; ponte não gera cobertura de transit | GG |
+| 08 | 0.7.0 | Resíduos, aterro, incineração e reciclagem | 07 | PENDENTE | Cenários de resíduos | G |
+| 09 | 0.7.0 | Saúde, doenças, poluição e cemitérios | 08 | PENDENTE | Cenários de saúde | G |
+| 10 | 0.7.0 | Educação, segurança, prevenção e comunidade | 09 | PENDENTE | Cenários de serviços | G |
+| 11 | 0.7.0 | Indústria, comércio, importações e construção | 10 | PENDENTE | Cadeia econômica coerente | G |
+| 12 | 0.7.0 | Transporte urbano e pontos sobre a estrada (sem paradas sobre pontes) | 11 | PENDENTE | Linhas, garagem, terminal; `BUS_BRIDGE` auditado | GG |
+| 13 | 0.7.0 | Identidade, opinião e rede social (KD-04) | 12 | PENDENTE | KD-04 promovido; feed limitado e extensível | G |
+| 14 | 0.7.0 | Bancos e empréstimos | 13 | PENDENTE | Contratos reconciliados; idempotência | G |
+| 15 | 0.7.0 | Eleições semanais reais | 14 | PENDENTE | Relógio injetável; > 51% | G |
+| 16 | 0.7.0 | Integração, balanceamento e release 0.7.0 | 00–15 (+ 00.3–00.5) aprovadas | PENDENTE | Aceite explícito; versão 0.7.0 | G |
+| 17 | 0.8.0 | Relevo, ferramentas e contrato territorial (coordenadas globais, continuidade) | 0.7.0 aprovada | PENDENTE | Saves planos idênticos; bordas contínuas | GG |
+| 17.1 | 0.8.0 | Compra e desbloqueio de chunks | 17; 00.3 | PENDENTE | Compra atômica, sem duplicidade; construção bloqueada fora do território | G |
+| 17.2 | 0.8.0 | Chunk streaming | 17.1; 00.4; 00.5 | PENDENTE | Memória estável; simulação independente | GG |
+| 17.3 | 0.8.0 | LOD e otimização gráfica | 17.2; 00.5 | PENDENTE | Ganho medido em GPU real; visual aprovado | G |
+| 18 | 0.8.0 | Estradas, pontes e redes em elevação (+ entre chunks) | 17.3 | PENDENTE | Redes contínuas entre chunks | GG |
+| 19 | 0.8.0 | Edificações, fundações, overlays e tráfego em relevo (+ entre territórios) | 18 | PENDENTE | Tráfego entre territórios | GG |
+| 19.1 | 0.8.0 | Pipeline de assets (Tripo AI → Blender → GLB) e Asset Registry | 19; 17.3; 00.5 | PENDENTE | Pilotos aprovados; gameplay independente do visual | G |
+| 20 | 0.8.0 | Integração e release 0.8.0 (território, streaming, LOD, assets) | 17–19.1 aprovadas | PENDENTE | Aceite explícito; versão 0.8.0 | G |
+| 21 | 0.9.0 | Fundação do modo cidadão | 20; 00.4; 13 | PENDENTE | Alternar modos sem duplicar cidadão ou patrimônio | G |
+| 22 | 0.9.0 | Interiores procedurais | 21; 19.1 | PENDENTE | Layout determinístico; carregamento sob demanda | GG |
+| 23 | 0.9.0 | Sistema de mobília (executada depois da 25, D-02) | 22; **25** | PENDENTE | Conservação do dinheiro; idempotência | G |
+| 24 | 0.9.0 | Necessidades e rotinas individuais | 23 | PENDENTE | Reconciliação determinística; sem escrita por segundo | GG |
+| 25 | 0.9.0 | Economia pessoal e familiar (executada antes da 23, D-02) | 22; 11; 14 | PENDENTE | Paridade do tesouro; conservação | GG |
+| 26 | 0.9.0 | Famílias e relações sociais | 24; 25 | PENDENTE | Integridade referencial | G |
+| 27 | 0.9.0 | Integração e release 0.9.0 (+ avaliação do sandbox) | 21–26 | PENDENTE | Aceite explícito; versão 0.9.0 | G |
+| 28 | 0.10.0 | Criminalidade individual | 27; 25; 10 | PENDENTE | Multifatorial; conservação | G |
+| 29 | 0.10.0 | Polícia e ocorrências | 28 | PENDENTE | Autonomia offline | G |
+| 30 | 0.10.0 | Investigações | 29 | PENDENTE | Encaminhar ≠ condenar | M |
+| 31 | 0.10.0 | Sistema jurídico e prisional | 30 | PENDENTE | Devido processo | G |
+| 32 | 0.10.0 | Corrupção e abuso de poder (+ intervenção em bens privados) | 31; 25; 23 | PENDENTE | Rastreabilidade; consequências obrigatórias | G |
+| 33 | 0.10.0 | Integração e release 0.10.0 | 28–32 | PENDENTE | Aceite explícito; versão 0.10.0 | G |
+| 34 | 0.11.0 | Instituições e legislação | 33 | PENDENTE | Permissões por lei | G |
+| 35 | 0.11.0 | Partidos e oposição | 34; 15 | PENDENTE | Regras da 15 preservadas | G |
+| 36 | 0.11.0 | Regimes políticos | 35 | PENDENTE | Transições válidas | GG |
+| 37 | 0.11.0 | Instituições militares | 36 | PENDENTE | Eventos abstratos coerentes | M |
+| 38 | 0.11.0 | Protestos e crises sociais | 37; 13; 25 | PENDENTE | Cenário de 100% de imposto coerente | G |
+| 39 | 0.11.0 | Integração e release 0.11.0 | 34–38 | PENDENTE | Aceite explícito; versão 0.11.0 | G |
+| 40 | 1.0.0 | Integração geral | 39 | PENDENTE | Causalidade bidirecional comprovada | G |
+| 41 | 1.0.0 | Escalabilidade e balanceamento final | 40 | PENDENTE | Metas de desempenho e custo atingidas | GG |
+| 42 | 1.0.0 | Release 1.0.0 | 41 | PENDENTE | Aceite explícito; versão 1.0.0 | G |
+
+Prompts operacionais: `docs/sprints/SPRINT_<n>.md` (todos existem, de 00 a 42, incluindo 00.3–00.5, 17.1–17.3 e 19.1).
+
+### Texto original da organização (preservado)
 
 A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou versão. A Sprint 00.1 (inserida após a aprovação parcial da 00) resolve os bloqueios técnicos do relatório da 00, também sem alterar gameplay ou versão; ver `docs/sprints/SPRINT_00.1.md`. A Sprint 00.2 (inserida após `docs/DIAGNOSTICO_DESEMPENHO.md`) aplica só as otimizações autorizadas P1, P4, P5 e P6 e corrige o painel F3, sem mudar gameplay, visual ou versão; P2 (instancing), P3 (sombras) e P7 (respostas parciais) ficam como propostas, ver `docs/sprints/SPRINT_00.2.md` §5. Os defeitos remanescentes foram distribuídos entre as sprints na consolidação da baseline (tabela abaixo e `docs/BASELINE_0.6.0.2.md` §9.4). Todas as demais sprints devem manter a suíte cumulativa e a documentação técnica estabelecidas nela.
+
+## Análise de dependências (2026-12-14)
+
+| Dependência exigida | Situação no plano | Observação / proposta |
+|---|---|---|
+| Economia municipal antes da individual | ✅ 01 (feito) e 11/14 antes de 25 | — |
+| Persistência escalável antes da expansão populacional | ✅ 00.3 antes de 03 (recomendado) | A 03 aumenta a população; sem a 00.3 há risco de passar de 1 MiB |
+| Motor de simulação antes do modo cidadão | ✅ 00.4 antes de 21 | O AR-01 deve estar resolvido antes da 21 |
+| Identidade persistente antes de relacionamentos | ✅ 13 antes de 26 | — |
+| Propriedade antes de compra e venda de bens | ⚠️ na numeração proposta, a 23 (mobília: compra e venda) vem **antes** da 25 (patrimônio e contas) | **Proposta:** executar 25 antes de 23 (ordem 21 → 22 → 25 → 23 → 24 → 26 → 27), sem renumerar. Alternativa: a 21 cria o razão mínimo |
+| Patrimônio público e privado antes da corrupção | ✅ 25 antes de 32 | — |
+| Criminalidade → investigação → julgamento | ✅ 28 → 30 → 31 | — |
+| Instituições antes de mudança de regime | ✅ 34 antes de 36 | — |
+| Opinião política antes de revoltas | ✅ 13 antes de 38 | — |
+| Eleições antes de transições democráticas | ✅ 15 antes de 35/36 | — |
+| Legislação antes de permissões complexas | ⚠️ a intervenção em bens privados (32) precisa de base legal, mas as leis só chegam na 34 | **Proposta:** a 32 usa uma base legal padrão "democrática" fixa, e a variação por lei e regime entra na 34/36 |
+| Asset Registry antes de interiores e mobília | ✅ 19.1 antes de 22/23 | — |
+| Coordenadas globais antes da compra de chunks | ✅ contrato na 00.3, implementação na 17, compra na 17.1 | — |
+| Segurança municipal (10) antes da criminalidade individual (28) | ✅ | A 28 estende a 10 sem duplicar |
+
+## Riscos do roadmap
+
+| ID | Risco | Mitigação |
+|---|---|---|
+| R-01 | Limite de 1 MiB do documento Firestore antes da migração | 00.3 antes da 03; monitorar o tamanho (alerta > 800 KB) |
+| R-02 | Alíquota de 100% sem freio até as sprints de consequência (só a felicidade reage) | D-04: consequências progressivas a partir de 30% (`TAX_DISCONTENT_REFERENCE`), começando pela emigração por renda disponível (03) e pela opinião (13), sem alterar os limites |
+| R-03 | Dívida offline sem limite (≈ −$841 por dia real para infraestrutura sem moradores) | D-03: cobrança limitada a 24 h reais por ausência, a implementar na 00.4 (até lá, vale a regra atual sem limite). Empréstimos na 14 |
+| R-04 | Escopo da 1.0.0 muito grande (22 sprints novas) | Gates por versão; módulos nascem só quando necessários |
+| R-05 | Troca de provedor (Firebase → Supabase) | Adaptadores paralelos e paridade; cutover só com autorização |
+| R-06 | Desempenho com território grande e assets de IA | Orçamento gráfico (00.5), LOD (17.3), benchmark obrigatório (19.1) |
+| R-07 | Conteúdo sensível (crime, golpes) | Diretrizes de abstração (`docs/GAME_DESIGN_DOCUMENT.md` §7) |
+| R-08 | Não havia planejamento técnico de Supabase no repositório | ✅ Mitigado: planejamento aprovado (2026-12-14) e projeto `polycity-dev` criado (D-09) |
 
 ## Diretrizes de tributação para sprints futuras (retificação da Sprint 01, 2026-12-14)
 
@@ -42,20 +151,20 @@ Restrições: as regras de ideologia atuais não mudam sem autorização. A pena
 
 ## Propostas de expansão futura (não implementadas)
 
-Registradas por decisão do proprietário (2026-12-14) para consideração na arquitetura-alvo (`docs/ARQUITETURA.md` §7). **Não fazem parte da Sprint 01 nem de nenhuma sprint aprovada**: cada item exige sprint própria, autorizada pelo proprietário.
+Registradas por decisão do proprietário (2026-12-14) e **incorporadas ao roadmap** como Sprints 21–42 (expansão "simulador de sociedade", mesma data). A arquitetura-alvo está em `docs/ARQUITETURA_ALVO.md`. **Nada implementado:** cada sprint exige autorização própria do proprietário.
 
-| Proposta | Escopo |
-|---|---|
-| Modo prefeito × modo cidadão | Alternar entre a gestão da cidade (atual) e a vida de um morador |
-| Controle individual de moradores | Selecionar e comandar um cidadão |
-| Interior das residências | Visualizar e editar o interior das casas |
-| Mobília | Comprar e gerenciar móveis |
-| Necessidades individuais | Fome, descanso, lazer, saúde etc. por cidadão |
-| Propriedade privada | Imóveis e bens pertencentes a cidadãos |
-| Crime e corrupção governamental | Criminalidade e desvio de recursos públicos |
-| Polícia e sistema judicial | Investigação, prisão, julgamento |
-| Regimes políticos | Democracia, ditaduras e mudanças de governo |
-| Crises institucionais e revoltas populares | Consequência extrema de governança e tributação (ver diretrizes acima) |
+| Proposta | Escopo | Sprint(s) | Documento |
+|---|---|---|---|
+| Modo prefeito × modo cidadão | Alternar entre a gestão da cidade (atual) e a vida de um morador | 21 | `docs/VISAO_PRODUTO.md` §3 |
+| Controle individual de moradores | Selecionar e comandar um cidadão | 21 | `docs/SIMULACAO_INDIVIDUAL.md` §2 |
+| Interior das residências | Visualizar e editar o interior das casas | 22 | `docs/SIMULACAO_INDIVIDUAL.md` §4 |
+| Mobília | Comprar e gerenciar móveis | 23 | `docs/SIMULACAO_INDIVIDUAL.md` §5 |
+| Necessidades individuais | Fome, descanso, lazer, saúde etc. por cidadão | 24 | `docs/SIMULACAO_INDIVIDUAL.md` §3 |
+| Propriedade privada | Imóveis e bens pertencentes a cidadãos | 25 | `docs/ECONOMIA_PRIVADA.md` |
+| Crime e corrupção governamental | Criminalidade e desvio de recursos públicos | 28, 32 | `docs/CRIME_E_JUSTICA.md` |
+| Polícia e sistema judicial | Investigação, prisão, julgamento | 29–31 | `docs/CRIME_E_JUSTICA.md` |
+| Regimes políticos | Democracia, ditaduras e mudanças de governo | 36, 37 | `docs/GOVERNANCA_E_REGIMES.md` |
+| Crises institucionais e revoltas populares | Consequência extrema de governança e tributação (ver diretrizes acima) | 38 | `docs/GOVERNANCA_E_REGIMES.md` §6 |
 
 ## Defeitos conhecidos remanescentes (consolidação da baseline 0.6.0.2)
 

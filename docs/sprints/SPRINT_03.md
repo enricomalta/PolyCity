@@ -48,6 +48,13 @@ normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
 - A regra de conectividade e utilidades deve ser a mesma usada pelo KD-03 (residência
   válida), sem duplicação.
 
+## Complemento de planejamento (2026-12-14) — consequências tributárias (📋)
+
+- **Tributação extrema:** desde a retificação da Sprint 01, as alíquotas vão de 0% a 100% e hoje só a felicidade reage (risco R-02 em `docs/ROADMAP.md`). Esta sprint é o primeiro ponto natural de freio. ⏳ Proposta para decisão do proprietário: a **emigração** passa a considerar a renda disponível após os impostos (salário efetivo − imposto de renda/regional − seletivos sobre o consumo), com a referência `TAX_DISCONTENT_REFERENCE` (30%) de `lib/game/balance.ts` como início do efeito progressivo. Coeficientes provisórios e cenário de 100% testado (`TAX-C-01`, `docs/TESTES.md` §12).
+- **Persistência:** o aumento de população pressiona o documento único (AR-02). A ordem aprovada (Opção A, D-01) executa as Sprints 00.3–00.5 antes desta (`docs/PLANO_ESCALABILIDADE.md` §7).
+- **Ocupação no servidor:** OCCUPY/ARRIVE hoje são disparados pelo cliente (AR-01). Com o motor da 00.4, a ocupação passa a ser decidida no servidor.
+- **Restrições:** não alterar os limites de imposto (0–100%) nem `calculateCitizenOpinion`/`taxPenalty` sem decisão explícita.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.

@@ -14,6 +14,12 @@ Audite todas as entradas de `buildings.ts` e `BuildMenu`: fábrica comum, constr
 ## Critérios de aceite e validação
 Construção e loja sem fábrica, com fábrica parada, com cadeia completa e estoque insuficiente; custo externo maior e economia local efetiva. Testar cada loja, fluxo de estoque, preços, consumo, impostos e compra de carro. Sem duplicidade de inventário ou arbitragem por demolição/revenda (usar custo efetivamente pago quando pertinente).
 
+## Complemento de planejamento (2026-12-14) — consequências tributárias (📋)
+
+- **Falência e fuga de empresas:** ⏳ proposta de **falência ou fechamento de empresas** quando a carga tributária efetiva (renda, regional e seletivos sobre o consumo) tornar a operação inviável, com rastreio da perda de empregos e de arrecadação. Sem limite novo de alíquota. Cenário de 100% coerente (`TAX-C-01`).
+- **Empresas como entidades econômicas:** esta sprint cria `businesses`/`employment_contracts` conceitualmente (`docs/MODELO_DE_DADOS.md` §10). A Sprint 25 conecta as contas pessoais.
+- **Ledger:** importações e exportações já são rubricas separadas (Sprint 01). Transações empresa ↔ tesouro precisam de origem, destino e motivo (`docs/ECONOMIA_PRIVADA.md`).
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.

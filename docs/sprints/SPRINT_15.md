@@ -14,6 +14,16 @@ Adicionar opção explícita e persistente em `CityCreationOptions`, formulário
 ## Critérios de aceite e validação
 Relógio injetável: 119:59:59, 120h, 144h, 167:59:59, 168h; campanha exatas 24h, votação 24h. Aprovação 50%, 51%, 51.01% e 100%; repetir resultado sem duplicação. Offline durante campanha/votação/mais de um mandato, reload e duas abas, tentativa de alterar horário ou desativar modo; derrota bloqueia ações e novo jogo exige confirmação. Cidades antigas/desativadas sem eleição. Testar candidato válido, morte/saída e ausência de eleitores conforme regra aprovada.
 
+## Complemento de planejamento (2026-12-14)
+
+### Relação com o sistema político expandido (complemento 2026-12-14)
+As regras desta sprint são **preservadas integralmente** e continuam valendo enquanto o regime for democrático:
+- ciclo de 168 h reais;
+- vitória só com aprovação > 51%;
+- derrota encerra a partida.
+
+Partidos e oposição (35) e regimes (36) se integram depois, sem alterar estas regras (`docs/GOVERNANCA_E_REGIMES.md` §2–3).
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.

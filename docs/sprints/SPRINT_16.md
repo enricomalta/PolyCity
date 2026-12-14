@@ -14,6 +14,12 @@ Revisar Sprints 01–15 e respectivos commits/testes. Testar cenário completo: 
 ## Critérios de aceite e validação
 Todos os critérios de 01–15 aceitos ou bloqueios explicitados; nenhuma regressão crítica, build/typecheck/testes executados e evidências manuais. Dois perfis de partida com/sem eleição. Reversão em ambiente isolado demonstrada. Somente então versão 0.7.0.
 
+## Complemento de planejamento (2026-12-14) — decisões do proprietário
+
+- **D-07:** os coeficientes econômicos da Sprint 01 (`lib/game/balance.ts`) foram **aprovados provisoriamente**. Esta sprint é o ponto de revisão do balanceamento integrado (serviços da 07–12, bancos da 14, emigração da 03), com tabela antes × depois.
+- **D-03:** confirmar com testes de regressão que o limite financeiro offline de 24 horas reais por ausência (implementado na 00.4) continua coerente com os empréstimos da Sprint 14.
+- **D-04:** a faixa de 0% a 100% é mantida, e o cenário de 100% precisa mostrar as consequências progressivas implementadas até aqui (`TAX-C-01`).
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.

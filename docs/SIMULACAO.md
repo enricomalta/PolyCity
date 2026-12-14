@@ -85,6 +85,7 @@ importação = déficit de energia × 0,30 + déficit de água × 0,25 (só rede
 - **Sem piso**: o caixa pode ficar negativo; com caixa < 0 nenhuma construção é aceita (nem de custo zero) até voltar ao positivo [ECO-14, ECO-36, ECO-I-04].
 - **Aplicação centralizada** em `applyPendingBudget(doc, now)` (`server.ts`), chamada no GET e em toda ação *dentro da transação* antes de validar custo. Leituras/ações repetidas e duas abas não duplicam ticks [ECO-I-01, ECO-I-07]. Ticks vencidos são cobrados com a política **anterior** a um `SET_POLICY`, inclusive no instante exato da fronteira [POL-I-01, POL-I-05].
 - O `net` usa o estado do momento da reconciliação para todos os ticks vencidos (sem histórico): um período offline longo é reconciliado no primeiro acesso [ECO-I-08].
+- 📋 **Decisão aprovada, ainda não implementada (D-03, 2026-12-14):** a reconciliação financeira de cada período de ausência ficará limitada a 24 horas reais (2.880 ticks), para receitas e despesas, sem piso negativo e sem perdão de dívida. Implementação na Sprint 00.4 (`docs/sprints/SPRINT_01.md` §10). **Até lá, vale a regra acima, sem limite.**
 
 ### 2.4 Migração da política (KD-14) — `migratePolicy(raw)`
 Saves antigos sem `prices` (ou com campos ausentes/inválidos) recebem os defaults campo a campo na leitura e na ação; campos válidos são preservados; idempotente (política completa não gera escrita) [ECO-32..35, PER-06..08].
@@ -118,6 +119,13 @@ Cidade inicial (2 casas vagas + loja): −318 por tick. Cenário relatado: (8 ×
 - `createRoadSet(buildings)`: conjunto de tiles transitáveis (ROAD/BRIDGE não fechados). Base do BFS de alcance e do auto-tiling [VIA-01..04, VIA-08, VIA-10..12].
 - Entrada da cidade: via na **borda** do grid [VIA-05, VIA-06]. Uma ponte nunca é ponto de spawn [VIA-07].
 - Caminhos inexistentes → sem rota; trechos `CLOSED` cortam o alcance (inclusive para `OCCUPY`) [VIA-09, VIA-I-03].
+- **Regras de pontes para transporte** (decisão do proprietário, 2026-12-14; 📋 a implementar nas Sprints 06/07/12/18/19):
+  - a ponte é infraestrutura viária completa para carros, ônibus, caminhões e veículos de serviço, e participa das rotas;
+  - não pode ter ponto, terminal ou estação sobre si;
+  - não gera cobertura de transporte;
+  - sua manutenção conta só em `roads`, sem cobrança duplicada.
+
+  Estado atual: `SERVICE_INFRASTRUCTURE.roads = ["ROAD", "BRIDGE"]`, e cada segmento entra uma única vez na manutenção municipal (✅ no código). O teste ECO-28 cobre vias. **Não há** teste específico para ponte. Teste proposto: `BRG-T-04` (`docs/TESTES.md` §12). O tipo `BUS_BRIDGE` (edificação terrestre de SERVICES, contada em `transit`) tem a reclassificação pendente na Sprint 12.
 - Observação O-06: `createRoadSet` checa `closed`/`roadCondition`; `utilityNetwork` também checa `maintenance.status`. O servidor grava os três de forma coerente, então **não há efeito observável hoje**, mas os predicados estão duplicados.
 
 ### 4.1 Manutenção e desgaste — `server.ts` (no GET) 🟡
@@ -158,3 +166,14 @@ Normalização em `sanitizePolicy` (`server.ts`): alíquotas 0–100 (`TAX_RATE_
 | Spawn de moradores | ignora utilidades | só casas aceitas pelo servidor | KD-03 · S03 |
 | Desgaste de vias | depende do padrão de acesso | depende só do tempo | KD-06 · S07 |
 | Opinião | 6 de 12 dimensões | todas | KD-04 · S13 |
+
+## Planejamento: simulação futura (📋 não implementado)
+
+Este documento cobre só a simulação **atual**. O planejamento está nos documentos abaixo:
+- **Motor de simulação, persistência inteligente e LOD de simulação (S0–S3):** `docs/ARQUITETURA_ALVO.md` §3–4, Sprint 00.4.
+- **Simulação individual** (necessidades, rotinas, interiores, mobília): `docs/SIMULACAO_INDIVIDUAL.md`, Sprints 21–24.
+- **Economia privada e familiar:** `docs/ECONOMIA_PRIVADA.md`, Sprint 25.
+- **Crime e justiça:** `docs/CRIME_E_JUSTICA.md`, Sprints 28–32.
+- **Governança e regimes:** `docs/GOVERNANCA_E_REGIMES.md`, Sprints 34–38.
+- **Território e chunks:** `docs/EXPANSAO_TERRITORIAL.md` e `docs/CHUNK_STREAMING.md`, Sprints 17–17.2.
+

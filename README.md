@@ -15,6 +15,10 @@ Simulador de cidade 3D no navegador (Next.js + React Three Fiber), com estado au
 | [docs/MATRIZ_DE_TESTES.md](docs/MATRIZ_DE_TESTES.md) | Matriz caso a caso com resultado real (gerada) |
 | [docs/PROGRESSO.md](docs/PROGRESSO.md) · [docs/CHANGELOG.md](docs/CHANGELOG.md) | Status das sprints e histórico |
 | [docs/ROADMAP.md](docs/ROADMAP.md) · [docs/PROMPT_MESTRE.md](docs/PROMPT_MESTRE.md) · [docs/sprints/](docs/sprints/) | Planejamento (não descreve código pronto) |
+| [docs/VISAO_PRODUTO.md](docs/VISAO_PRODUTO.md) · [docs/GAME_DESIGN_DOCUMENT.md](docs/GAME_DESIGN_DOCUMENT.md) | Visão do simulador de sociedade e game design (📋 planejamento) |
+| [docs/ARQUITETURA_ALVO.md](docs/ARQUITETURA_ALVO.md) · [docs/PLANO_ESCALABILIDADE.md](docs/PLANO_ESCALABILIDADE.md) | Arquitetura-alvo (domínios, motor, Supabase/PostgreSQL, segurança) e escalabilidade (📋) |
+| [docs/SIMULACAO_INDIVIDUAL.md](docs/SIMULACAO_INDIVIDUAL.md) · [docs/ECONOMIA_PRIVADA.md](docs/ECONOMIA_PRIVADA.md) · [docs/CRIME_E_JUSTICA.md](docs/CRIME_E_JUSTICA.md) · [docs/GOVERNANCA_E_REGIMES.md](docs/GOVERNANCA_E_REGIMES.md) | Sistemas planejados das versões 0.9.0–0.11.0 (📋) |
+| [docs/EXPANSAO_TERRITORIAL.md](docs/EXPANSAO_TERRITORIAL.md) · [docs/CHUNK_STREAMING.md](docs/CHUNK_STREAMING.md) · [docs/RENDERIZACAO_E_LOD.md](docs/RENDERIZACAO_E_LOD.md) · [docs/PIPELINE_ASSETS.md](docs/PIPELINE_ASSETS.md) | Território, chunks, streaming, LOD e assets (📋) |
 | [docs/sprints/SPRINT_00.1.md](docs/sprints/SPRINT_00.1.md) | Saneamento técnico: requisitos, conflitos C-1..C-11, registro do KD-15 por erro e resultado |
 
 ## Instalação local
@@ -30,7 +34,8 @@ pnpm dev                     # http://localhost:3000
 Variáveis (somente nomes; nunca versione valores reais):
 
 - Cliente: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`. Sem elas, o app entra em modo **convidado local** e as rotas `/api` respondem 401.
-- Servidor (segredos): `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (com `\n` escapados). Ainda não constam em `.env.example`.
+- Servidor (segredos): `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (com `\n` escapados), declarados vazios em `.env.example`.
+- Supabase/PostgreSQL (📋 reservadas para a Sprint 00.3; **o código atual não usa**): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (cliente), `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` (servidor). Ver `docs/sprints/SPRINT_00.3.md` §4.
 - Emulador (somente desenvolvimento/teste, projeto `demo-*`): `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` (cliente), `FIREBASE_AUTH_EMULATOR_HOST` e `FIRESTORE_EMULATOR_HOST` (servidor). Com projeto não-demo ou host remoto, a aplicação **recusa** iniciar o Auth (fail-closed). Ver [docs/API_E_SEGURANCA.md](docs/API_E_SEGURANCA.md) §9.
 
 ## Testes

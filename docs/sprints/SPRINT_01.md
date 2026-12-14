@@ -140,9 +140,9 @@ Novos/alterados: ECO-01..06, 09..15, 19, 23..36 (`unit/economy`); ECO-I-02..09, 
 ## 8. Decisões de balanceamento pendentes (para o proprietário)
 
 1. ~~**Alíquotas altas lucrativas demais:** limitar alíquotas, reduzir a base sob alíquota alta, ou aceitar como está?~~ **Resolvida pela retificação (§9):** faixa 0–100% sem teto. O freio virá das consequências simuladas nas sprints de população e governança.
-2. **Dívida offline:** limitar os dias cobrados offline? Ou definir um piso negativo até os empréstimos (Sprint 14)?
-3. Coeficientes de `balance.ts` (admin 0,5, operação 0,1/morador/nível, manutenção 0,2%/dia, importação 0,30/0,25, exportação 0,10/0,08): confirmar ou ajustar.
-4. Serviço de transporte entra em operação com ponto/terminal de ônibus ou **ponte** (catálogo atual). Confirmar se ponte deve contar.
+2. ~~**Dívida offline:** limitar os dias cobrados offline? Ou definir um piso negativo até os empréstimos (Sprint 14)?~~ **Decidida (D-03, 2026-12-14):** a reconciliação financeira offline fica limitada a 24 horas reais por período de ausência, para receitas e despesas, sem piso negativo e sem apagar dívidas. Implementação na Sprint 00.4 (§10).
+3. ~~Coeficientes de `balance.ts` (admin 0,5, operação 0,1/morador/nível, manutenção 0,2%/dia, importação 0,30/0,25, exportação 0,10/0,08): confirmar ou ajustar.~~ **Aprovados provisoriamente (D-07, 2026-12-14)** como parâmetros de balanceamento ajustáveis, a revisar na Sprint 16.
+4. Serviço de transporte entra em operação com ponto/terminal de ônibus ou **ponte** (catálogo atual). Confirmar se ponte deve contar. **Encaminhada (D-05/D-06, 2026-12-14):** a ponte viária (`BRIDGE`) não gera cobertura de transporte e não pode ter parada. A classificação do `BUS_BRIDGE` será investigada na Sprint 12.
 
 ## 9. Retificação — tributação (proprietário, 2026-12-14)
 
@@ -191,4 +191,50 @@ Novos/alterados: ECO-01..06, 09..15, 19, 23..36 (`unit/economy`); ECO-I-02..09, 
 - A. No Gabinete, arrastar o slider até o fim. **Esperado:** 100%, com marcas 0/25/50/75/100; a estimativa do rascunho mostra o imposto de renda igual à soma dos salários dos trabalhadores.
 - B. Digitar 85 em "Média · imposto" e 150 em "Consumo · alíquota". **Esperado:** 85 permanece; 150 vira 100.
 - C. Salvar. **Esperado:** após recarregar, as alíquotas acima de 50% foram mantidas e os valores reais são iguais aos estimados.
+
+## 10. Avaliação final — dívida offline e progressão (2026-12-14, documental)
+
+Conversão direta dos valores medidos nos §3 e §4 (média de 20 seeds), com 1 dia real = 60 dias de jogo (1 dia de jogo = 24 min reais). **Nenhuma regra foi alterada.**
+
+| Cenário (§3/§4) | $/dia de jogo | $/dia real (× 60) | Caixa inicial de $5.000 zera em |
+|---|---|---|---|
+| Cidade nova sem ação | −4,04 | ≈ −242 | ≈ 20,6 dias reais |
+| Infraestrutura sem moradores | −14,02 | ≈ −841 | ≈ 5,9 dias reais |
+| Alíquotas a 0% | −15,62 | ≈ −937 | ≈ 5,3 dias reais |
+| Inicial, política padrão | +0,41 | ≈ +25 | — (média; há seeds com −7,54/dia ≈ −452/dia real) |
+| Vila | +22,93 | ≈ +1.376 | — |
+| Vila + usina + caixa d'água | +44,60 | ≈ +2.676 | — |
+| Inicial a 100% | +204,78 | ≈ +12.287 | — (sem freio social; risco R-02) |
+
+**Leitura:**
+1. **Progressão.** O caminho do §4 é viável sem impostos altos nem receita artificial: equilíbrio na cidade inicial e superávit a partir da vila. O ponto frágil é a **variância entre seeds**: na cidade inicial, há famílias que deixam −$7,54/dia.
+2. **Dívida offline.** Hoje é **ilimitada**. Um jogador que abandona uma cidade deficitária por uma semana volta com dívida grande (cerca de −$5.900 para infraestrutura sem moradores), e com caixa negativo a construção fica bloqueada. Sem empréstimos (Sprint 14), a única saída é demolir ou subir impostos, o que pode tornar a recuperação frustrante, mas não impossível: demolir reembolsa, e os impostos sobem até 100%.
+3. **Tributação de 100%.** É a saída de crise mais forte e hoje não tem custo social além da felicidade (R-02 em `docs/ROADMAP.md`). As consequências estão planejadas nas Sprints 03, 11, 13, 25 e 38.
+
+**Opções avaliadas (histórico da análise; a decisão aprovada está logo abaixo):**
+
+| Opção | Efeito | Sprint |
+|---|---|---|
+| a) Manter sem piso | Consequência pura; risco de abandono | — |
+| b) Limitar os dias offline cobrados (por exemplo, máx. N dias de jogo por ausência) | Protege quem se ausenta; não altera o online | 00.4 |
+| c) Piso negativo provisório (por exemplo, −$5.000) até os empréstimos | Dívida limitada e recuperável | 00.4 → removido/revisto na 14 |
+| d) Combinar b + c | Mais previsível | 00.4 |
+
+Recomendação técnica da época: (d).
+
+**Decisão do proprietário (D-03, 2026-12-14), distinta das opções acima:**
+- **Limite:** a reconciliação financeira offline fica limitada a **24 horas reais por período de ausência** (= 60 dias de jogo = 2.880 ticks de orçamento). Vale para **receitas e despesas**.
+- **Sem piso negativo.** O caixa pode continuar negativo, e a construção segue bloqueada com caixa < 0, como hoje.
+- **Sem perdão de dívida.** Nenhuma dívida existente é apagada. O tempo acima de 24 horas simplesmente não gera lançamentos financeiros.
+- **Efeito no pior caso medido:** infraestrutura sem moradores perde no máximo ≈ $841 por ausência, em vez de ≈ $5.900 por semana.
+- **Situação atual:** ✅ continua a regra da Sprint 01, sem limite. O limite é 📋, a implementar na **Sprint 00.4**, no motor de reconciliação. Não foi implementado agora porque o proprietário não autorizou início de sprint.
+
+**Contrato para a implementação (00.4):**
+1. **Período de ausência:** intervalo entre a última reconciliação feita por atividade do jogador (GET ou ação) e a atual. Quando o motor passar a simular sem o jogador conectado (agendador), o limite continua sendo contado **por ausência do jogador**, e não por execução do agendador (marcador de última atividade, por exemplo `lastPlayerActivityAt`). Assim, o agendador não multiplica o limite.
+2. **Tempo excedente:** só lançamentos financeiros entram no limite (orçamento discriminado da Sprint 01: impostos, custos, manutenção, importação e exportação). O tempo excedente é descartado, sem lançamentos, e o marcador avança até o tick atual, sem recobrança posterior.
+3. **Escopo:** relógio do jogo, dia e noite e estado não financeiro **não** são afetados por esta decisão. ⏳ Fica para decidir na 00.4 se o desgaste das vias (hoje proporcional ao tempo real, sem limite) segue o mesmo limite.
+4. **Intervalos de até 24 horas:** a regra da Sprint 01 continua intacta (mesma tabela ECO-S e particionamento invariante, ECO-13).
+5. **Ausências acima de 24 horas:** o resultado difere, **de propósito**, do de um jogador que entrou todo dia. Por isso, o teste de paridade "offline = online" só vale até 24 horas.
+
+Observação de balanceamento: o limite simétrico favorece quem se ausenta com caixa deficitário e reduz o ganho de quem se ausenta com superávit. Esse efeito é esperado e foi aceito na decisão. A saída permanente para dívidas continua sendo a Sprint 14 (empréstimos).
 

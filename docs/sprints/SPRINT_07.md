@@ -30,6 +30,24 @@ normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
 A fórmula atual foi preservada nas Sprints 00/00.1 (decisão C-11). O novo motor de
 desgaste desta sprint deve tornar o resultado independente do padrão de acesso.
 
+## Complemento de planejamento (2026-12-14)
+
+### Regras de pontes e transporte (decisão do proprietário, 2026-12-14)
+Pontes são parte integral da infraestrutura viária e da circulação urbana. Elas permitem a passagem de automóveis, ônibus, caminhões e veículos de serviço público, integram a malha viária, participam do cálculo de rotas e, no futuro, ligam territórios e chunks. Regras gerais:
+- não é permitido instalar pontos de ônibus, terminais ou estações sobre pontes;
+- linhas de ônibus atravessam pontes normalmente;
+- paradas podem ficar em terreno terrestre adjacente, desde que respeitem as regras de acesso, elevação e conectividade;
+- a existência de uma ponte não gera cobertura de transporte público;
+- a manutenção das pontes pertence à infraestrutura viária e não é cobrada de novo quando o transporte público usa a ponte.
+
+Estado atual (✅, HEAD `f63c7eb`): `SERVICE_INFRASTRUCTURE.roads = ["ROAD", "BRIDGE"]` e `transit = ["BUS_STOP", "BUS_TERMINAL", "BUS_BRIDGE"]` (`lib/game/balance.ts`). A ponte viária (`BRIDGE`) **não** ativa o serviço de transporte, e sua manutenção é contada uma única vez (0,2%/dia). `BUS_BRIDGE` ("Ponte de Ônibus") é outra construção, terrestre, de categoria SERVICES. Sua semântica será auditada na Sprint 12.
+
+**Responsabilidade desta sprint:**
+- a conservação, o desgaste e a interdição de pontes pertencem ao serviço **roads**, e o motor de serviços conta cada ponte uma única vez;
+- a passagem de ônibus soma desgaste pela mesma regra de passagem de veículos, sem custo de manutenção adicional para o transporte;
+- a cobertura do serviço **transit** só pode vir de equipamentos de transporte (pontos e terminais), nunca da ponte;
+- um teste deve provar que adicionar uma ponte não altera a cobertura nem o custo de transit.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
