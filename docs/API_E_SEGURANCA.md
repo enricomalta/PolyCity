@@ -210,4 +210,8 @@ Contexto: `docs/ARQUITETURA_ALVO.md` §7. Cada sprint que introduzir as superfí
 | S-13 | Assets: arquivos estáticos com `asset_id` validado; nada de URL livre vinda do cliente | 19.1 | referência a asset inexistente → fallback |
 | S-14 | Dados sensíveis de jogadores nunca são expostos a outras cidades, em feeds, rankings ou integrações futuras | 13+ | revisão por sprint |
 | S-15 | Regras de produção do Firebase permanecem deny-all até o fim do cutover autorizado | 00.3 | teste RUL existente + checklist |
+| S-16 | Testes automatizados só contra banco **local e isolado**; nenhum teste destrutivo no banco hospedado (D-14, T-1/T-2) | 00.3 | guarda que recusa host não local |
+| S-17 | Uma única fonte autoritativa por etapa e por ambiente, selecionada por `PERSISTENCE_BACKEND` (`firebase` \| `postgresql`, D-16), sem escrita dupla indiscriminada (T-4/T-5) | 00.3 | teste de configuração (PBK-01): só o adaptador selecionado recebe escritas |
+| S-18 | Sem fallback silencioso para o Firebase após a migração definitiva; falha do PostgreSQL gera erro explícito (T-6) | 00.3 (E4) | indisponibilidade simulada → 503, sem leitura nem escrita no Firebase |
+| S-19 | Credenciais nunca em logs, mensagens de erro, documentação ou commits (T-7) | 00.3 | erro de conexão simulado sem valores de variáveis; verificação de segredos antes do commit |
 

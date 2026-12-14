@@ -2,7 +2,7 @@
 
 > Atualizado em 2026-12-14 (expansão para simulador de sociedade + território, streaming, LOD e assets). Os requisitos originais da 0.7.0 e da 0.8.0 foram **preservados integralmente**. A numeração original não mudou. Sprints inseridas usam sufixo (00.3–00.5, 17.1–17.3, 19.1) ou números novos (21–42).
 > Legenda de status: PENDENTE · EM EXECUÇÃO · AGUARDANDO VALIDAÇÃO · APROVADA. Complexidade estimada: P (pequena) · M (média) · G (grande) · GG (muito grande). A estimativa é relativa e **não** é percentual de esforço.
-> **Planejamento aprovado pelo proprietário em 2026-12-14** (decisões D-01..D-09, complementadas por D-10..D-12 na aprovação final). A aprovação não homologa sprints implementadas.
+> **Planejamento aprovado pelo proprietário em 2026-12-14** (decisões D-01..D-09, complementadas por D-10..D-12 na aprovação final e por D-13..D-16 na decisão sobre o KD-06 e os ambientes). A aprovação não homologa sprints implementadas.
 > Visão e princípios: `docs/VISAO_PRODUTO.md`. Arquitetura-alvo: `docs/ARQUITETURA_ALVO.md`. Escalabilidade: `docs/PLANO_ESCALABILIDADE.md`.
 
 ## Decisões do proprietário — aprovação do planejamento (2026-12-14)
@@ -26,9 +26,13 @@ O proprietário aprovou o planejamento consolidado das **52 sprints** (aprovaç�
 | D-07 | Coeficientes econômicos da Sprint 01 **aprovados provisoriamente**, como parâmetros de balanceamento ajustáveis | `lib/game/balance.ts`; Sprint 16 |
 | D-08 | Planejamento de chunks, streaming, LOD e substituição progressiva dos assets pelo pipeline Tripo AI → Blender mantido | Sprints 17–17.3, 19.1 e 20 |
 | D-09 | Projeto Supabase **polycity-dev** criado pelo proprietário (RLS automático), com as cinco variáveis cadastradas na Vercel e em `.env.example` (commit `a848d65`). As variáveis do Firebase continuam disponíveis para a migração. Nenhuma migration foi executada | Sprint 00.3 |
-| D-10 | **Desgaste offline:** na Sprint 00.4, o mesmo limite de **24 horas reais por período contínuo de ausência** passa a valer para o desgaste das vias e a deterioração da infraestrutura. O desgaste já acumulado é preservado. Relógio global e ciclo dia/noite não são afetados. Recarregamentos, reconexões e várias abas não podem gerar processamento duplicado. **Somente documentado** | `docs/sprints/SPRINT_00.4.md`; `docs/sprints/SPRINT_01.md` §10; relação com o KD-06 (Sprint 07) |
+| D-10 | **Desgaste offline:** na Sprint 00.4, o mesmo limite de **24 horas reais por período contínuo de ausência** passa a valer para o desgaste das vias e a deterioração da infraestrutura. O desgaste já acumulado é preservado. Relógio global e ciclo dia/noite não são afetados. Recarregamentos, reconexões e várias abas não podem gerar processamento duplicado. **Somente documentado** | `docs/sprints/SPRINT_00.4.md`; `docs/sprints/SPRINT_01.md` §10; relação com o KD-06, antecipado para a 00.4 (D-13) |
 | D-11 | **Ambiente hospedado:** as cinco variáveis do Supabase estão no ambiente **Production** da Vercel, que hoje é o **único** ambiente hospedado e é usado para desenvolvimento e testes. A separação definitiva entre homologação e produção virá depois. As variáveis do Firebase continuam disponíveis durante a migração. Valores de credenciais nunca são pedidos nem registrados | `docs/sprints/SPRINT_00.3.md` §4; `docs/API_E_SEGURANCA.md` §6 |
 | D-12 | **Correção documental:** `.env.example` passou de `NODE_ENV=prodution` para `NODE_ENV=production`. Os campos de credenciais continuam vazios | `.env.example`; O-11 |
+| D-13 | **KD-06 antecipado da Sprint 07 para a Sprint 00.4.** A correção integra o motor de simulação e a reconciliação temporal, com: desgaste proporcional ao tempo efetivamente processado; checkpoints temporais autoritativos; idempotência e ausência de processamento duplicado; consistência entre abas e após recarregamento; limite de 24 h reais por período contínuo de ausência; preservação do desgaste acumulado; independência entre renderização e simulação. **Não implementado nesta tarefa.** O `it.fails` do KD-06 permanece intacto até a correção efetiva | `docs/sprints/SPRINT_00.4.md` §2 e §11; `docs/sprints/SPRINT_07.md`; R-09 |
+| D-14 | **Supabase e ambientes na Sprint 00.3:** as variáveis continuam na Vercel Production. As regras são:<br>• desenvolvimento e testes em ambiente **local e isolado**;<br>• **nenhum teste destrutivo** no banco hospedado;<br>• Firebase preservado durante a transição;<br>• **sem escritas simultâneas indiscriminadas** nos dois bancos;<br>• **fonte autoritativa definida em cada etapa**;<br>• **sem fallback silencioso** para o Firebase após a migração definitiva;<br>• credenciais nunca em logs, documentação ou commits.<br>A separação entre homologação e produção acontece depois, antes do lançamento oficial | `docs/sprints/SPRINT_00.3.md` §4 (etapas E0–E4); `docs/API_E_SEGURANCA.md` §10 |
+| D-15 | **Critérios de atividade e reformulação do teste do KD-06** (aprovação de D-13/D-14). A reformulação na 00.4 verifica: ausência de processamento duplicado; equivalência entre frequências de requisição para a mesma sequência de atividade e ausência; limite de 24 h por período contínuo de ausência; preservação do desgaste acumulado; independência entre renderização e simulação; consistência entre abas. **Requisição automática, polling ou reconexão não caracteriza, sozinha, nova sessão ativa.** Critérios confiáveis de atividade definidos na 00.4. Atualizações descritivas autorizadas: mapeamento da matriz, rótulo do `describe` e comentário do código para "00.4", sem mudar asserções nem comportamento | `docs/sprints/SPRINT_00.4.md` §11; `docs/sprints/SPRINT_01.md` §10 |
+| D-16 | **`PERSISTENCE_BACKEND` aprovado** como nome da variável de seleção de persistência, com os valores conceituais `firebase` e `postgresql`. Implementação e validação **exclusivamente na Sprint 00.3**. Uma única fonte autoritativa por ambiente. Nenhuma variável nova foi configurada na Vercel nesta etapa | `docs/sprints/SPRINT_00.3.md` §4.1 (T-5) |
 
 ## Sequência real de execução (histórico, sem reescrita)
 
@@ -55,13 +59,13 @@ As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. 
 | 01 | 0.7.0 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | 00, 00.1, 00.2 | **AGUARDANDO VALIDAÇÃO** | Validação manual (§6 e §9 do relatório) e decisões do §8 | G |
 | 02 | 0.7.0 | Dia/noite, céu, iluminação e sincronização (KD-01) | 01 | PENDENTE | KD-01 promovido; visual noturno preservado | M |
 | 00.3 | técnica | Migração para Supabase e PostgreSQL + contratos de coordenadas e territórios | 01 homologada e 02 (D-01); projeto `polycity-dev` criado (D-09); ⏳ autenticação | PENDENTE | Paridade total nos dois adaptadores; RLS deny-by-default; migração idempotente | GG |
-| 00.4 | técnica | Motor de simulação, persistência inteligente, LOD de simulação, AR-01 | 00.3 | PENDENTE | Paridade com a Sprint 01; simulação sem aba aberta; GET sem escrita indevida | GG |
+| 00.4 | técnica | Motor de simulação, persistência inteligente, LOD de simulação, AR-01, limites offline (D-03/D-10) e **KD-06** (antecipado, D-13) | 00.3 | PENDENTE | Paridade com a Sprint 01; simulação sem aba aberta; GET sem escrita indevida; **KD-06 promovido** (regra reformulada para a D-10) | GG |
 | 00.5 | técnica | Escalabilidade e observabilidade; reavaliar P2/P3/P7; orçamento gráfico e de assets | 00.4 | PENDENTE | Relatório de benchmarks e orçamentos aprovado | G |
 | 03 | 0.7.0 | Imigração válida e emigração animada (KD-03, KD-12, KD-19) | 01–02; **00.3–00.5** | PENDENTE | KDs promovidos; ocupação decidida no servidor | G |
 | 04 | 0.7.0 | Primeiro clique de demarcação de bairros | 03 | PENDENTE | Defeito reproduzido e corrigido | P |
 | 05 | 0.7.0 | Mobile: câmera, gestos e HUD responsiva | 04 | PENDENTE | Testes em toque e orientações | M |
 | 06 | 0.7.0 | Pontes contínuas e altura dos veículos (+ regras de pontes/transporte) | 05 | PENDENTE | Superfície compartilhada por todos os veículos | M |
-| 07 | 0.7.0 | Fundação operacional dos serviços, verbas e manutenção (KD-06; ponte só em roads) | 06; 00.4 | PENDENTE | KD-06 promovido; ponte não gera cobertura de transit | GG |
+| 07 | 0.7.0 | Fundação operacional dos serviços, verbas e manutenção (ponte só em roads; reparo de vias). KD-06 antecipado para a 00.4 (D-13) | 06; 00.4 | PENDENTE | Regressão do KD-06 preservada; ponte não gera cobertura de transit | GG |
 | 08 | 0.7.0 | Resíduos, aterro, incineração e reciclagem | 07 | PENDENTE | Cenários de resíduos | G |
 | 09 | 0.7.0 | Saúde, doenças, poluição e cemitérios | 08 | PENDENTE | Cenários de saúde | G |
 | 10 | 0.7.0 | Educação, segurança, prevenção e comunidade | 09 | PENDENTE | Cenários de serviços | G |
@@ -134,10 +138,10 @@ A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou vers
 | R-01 | Limite de 1 MiB do documento Firestore antes da migração | 00.3 antes da 03; monitorar o tamanho (alerta > 800 KB) |
 | R-02 | Alíquota de 100% sem freio até as sprints de consequência (só a felicidade reage) | D-04: consequências progressivas a partir de 30% (`TAX_DISCONTENT_REFERENCE`), começando pela emigração por renda disponível (03) e pela opinião (13), sem alterar os limites |
 | R-03 | Dívida offline sem limite (≈ −$841 por dia real para infraestrutura sem moradores) | D-03: cobrança limitada a 24 h reais por ausência, a implementar na 00.4 (até lá, vale a regra atual sem limite). Empréstimos na 14 |
-| R-09 | O limite de desgaste (D-10) exige uma âncora de desgaste idempotente, cuja falta é a causa do KD-06 (atribuído à Sprint 07). Implementar D-10 na 00.4 sem resolver a âncora não garante a ausência de processamento duplicado | ⏳ Proprietário decide se o KD-06 é antecipado para a 00.4, junto com a D-10 (recomendado), ou se a 00.4 só aplica o limite e a 07 corrige a âncora. Até a decisão, o KD-06 permanece na 07 |
-| R-10 | Um único ambiente hospedado (Vercel Production) serve de desenvolvimento e teste (D-11). Se as variáveis do Supabase estiverem cadastradas só em Production, os deploys de preview (PRs) não as recebem | A 00.3 deve tolerar a ausência das variáveis (adaptador Firebase como padrão) e não fazer deploy. Separar homologação e produção antes de dados reais de jogadores no PostgreSQL |
+| R-09 | O limite de desgaste (D-10) exige uma âncora de desgaste idempotente, cuja falta é a causa do KD-06 (atribuído à Sprint 07). Implementar D-10 na 00.4 sem resolver a âncora não garante a ausência de processamento duplicado | 📋 **Mitigação planejada (D-13/D-15):** KD-06 antecipado para a 00.4, junto com a D-10, com critérios de atividade e reformulação do teste. **O risco continua aberto** até a correção ser implementada e aprovada pelo proprietário |
+| R-10 | Um único ambiente hospedado (Vercel Production) serve de desenvolvimento e teste (D-11). Se as variáveis do Supabase estiverem cadastradas só em Production, os deploys de preview (PRs) não as recebem | D-14: seleção explícita do banco por configuração e por etapa, sem fallback silencioso. Até o cutover, o Firebase é a fonte autoritativa declarada. Desenvolvimento e testes em banco local isolado. Separar homologação e produção antes do lançamento oficial |
 | R-04 | Escopo da 1.0.0 muito grande (22 sprints novas) | Gates por versão; módulos nascem só quando necessários |
-| R-05 | Troca de provedor (Firebase → Supabase) | Adaptadores paralelos e paridade; cutover só com autorização |
+| R-05 | Troca de provedor (Firebase → Supabase) | Adaptadores paralelos e paridade; fonte autoritativa única por etapa (D-14); cutover só com autorização |
 | R-06 | Desempenho com território grande e assets de IA | Orçamento gráfico (00.5), LOD (17.3), benchmark obrigatório (19.1) |
 | R-07 | Conteúdo sensível (crime, golpes) | Diretrizes de abstração (`docs/GAME_DESIGN_DOCUMENT.md` §7) |
 | R-08 | Não havia planejamento técnico de Supabase no repositório | ✅ Mitigado: planejamento aprovado (2026-12-14) e projeto `polycity-dev` criado (D-09) |
@@ -178,13 +182,15 @@ Distribuição definida pelo proprietário. Cada KD tem um par evidência + `it.
 para o gate (protocolo em `docs/TESTES.md`). Nenhum deles foi corrigido nas Sprints
 00/00.1.
 
+> **Atualização (2026-12-14, D-13):** o KD-06 foi antecipado da Sprint 07 para a Sprint 00.4. Distribuição vigente dos KDs abertos: **02** KD-01 · **03** KD-03, KD-12, KD-19 · **00.4** KD-06 · **13** KD-04.
+
 | KD | Defeito | Sprint |
 |---|---|---|
 | KD-01 | Relógio perde 1 min em fronteiras exatas de segundo | **02** |
 | KD-02 | Gabinete prevê arrecadação contando casas vagas | **01** |
 | KD-03 | Spawn de moradores ignora energia/água | **03** |
 | KD-04 | `calculateCitizenOpinion` devolve 6 de 12 dimensões | **13** |
-| KD-06 | Desgaste das vias depende do padrão de acesso | **07** |
+| KD-06 | Desgaste das vias depende do padrão de acesso | **00.4** (antecipado da 07, D-13) |
 | KD-12 | `MOVE` ignora a regra de terreno no servidor | **03** |
 | KD-13 | `/game` trata qualquer erro de carga como "cidade não criada" | **01** |
 | KD-14 | Save sem `prices` + cidadãos → 500 no carregamento | **01** |

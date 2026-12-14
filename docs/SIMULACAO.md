@@ -135,10 +135,10 @@ wear        = min(100, wear + elapsedDays × degradationRate × 100)   # padrão
 status      = wear ≥ 85 ? CLOSED : wear ≥ 55 ? IRREGULAR : REGULAR  # CLOSED é terminal
 ```
 - Limiares fixados por [VIA-I-02] (1 dia → 2; 30 dias → 60 IRREGULAR; 45 dias → 90 CLOSED).
-- 🐞 **KD-06**: o desgaste só é aplicado no GET e usa como âncora o `lastTickAt` do orçamento, que as **ações** também avançam. Resultado: o desgaste depende do padrão de acesso (com uma ação no meio do período, a via desgasta menos).
+- 🐞 **KD-06** (correção antecipada para a Sprint 00.4, D-13): o desgaste só é aplicado no GET e usa como âncora o `lastTickAt` do orçamento, que as **ações** também avançam. Resultado: o desgaste depende do padrão de acesso (com uma ação no meio do período, a via desgasta menos).
 - Observação: como `lastTickAt` só avança em múltiplos de 30 s, o resto (< 30 s) é contado de novo no GET seguinte (dupla contagem desprezível, < 0,0007 ponto por leitura).
 - Não há ação de reparo no código atual. 📋 Sprint 07.
-- 📋 **Decisão aprovada, ainda não implementada (D-10, 2026-12-14):** o desgaste offline fica limitado a 24 horas reais por período contínuo de ausência, preservando o acumulado e sem duplicação por recarga ou várias abas. Implementação na Sprint 00.4. A relação com o KD-06 está no risco R-09 (`docs/ROADMAP.md`). **Até lá, vale a fórmula acima.**
+- 📋 **Decisão aprovada, ainda não implementada (D-10, 2026-12-14):** o desgaste offline fica limitado a 24 horas reais por período contínuo de ausência, preservando o acumulado e sem duplicação por recarga ou várias abas. Implementação na Sprint 00.4. O KD-06 foi antecipado para a mesma sprint (D-13; garantias G-1..G-9 em `docs/sprints/SPRINT_00.4.md` §2). **Até lá, vale a fórmula acima.**
 
 ## 5. Água e energia — `utilityNetwork.ts` ✅
 - Uma edificação tem utilidade quando está ligada por rede (ELECTRIC_GRID / WATER_PIPE, inclusive sobre vias) a um produtor, ou quando produz localmente [UTL-01..09].
@@ -165,7 +165,7 @@ Normalização em `sanitizePolicy` (`server.ts`): alíquotas 0–100 (`TAX_RATE_
 | Unidade do orçamento | por tick de 30 s, rotulado "/ mês" | unidade confirmada | O-08 · S01 |
 | Saldo inicial | −318/tick | decisão de balanceamento | ECO-06 · S01 |
 | Spawn de moradores | ignora utilidades | só casas aceitas pelo servidor | KD-03 · S03 |
-| Desgaste de vias | depende do padrão de acesso | depende só do tempo | KD-06 · S07 |
+| Desgaste de vias | depende do padrão de acesso | proporcional ao tempo efetivamente processado, com limite de 24 h por ausência (D-10/D-13) | KD-06 · S00.4 (antecipado da S07) |
 | Opinião | 6 de 12 dimensões | todas | KD-04 · S13 |
 
 ## Planejamento: simulação futura (📋 não implementado)

@@ -16,19 +16,18 @@ Zero, baixa, média, máxima sob tempo controlado; redução afeta serviço real
 
 ## Defeitos conhecidos atribuídos a esta sprint (consolidação da baseline 0.6.0.2)
 
-Os defeitos abaixo estão reproduzidos em `tests/regression/pending/` com um par
-evidência + `it.fails`. Ao corrigi-los, o `it.fails` passa a falhar ("Expect test to
-fail"). Mova a regra desejada para `tests/unit` ou `tests/integration` como teste
-normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
-`docs/MATRIZ_DE_TESTES.md` (`pnpm test:matrix`) e `docs/PROGRESSO.md`. Nunca use
-`it.skip` nem apague sem promover. Detalhes de cada KD em `docs/BASELINE_0.6.0.2.md`.
+> **Atualização (2026-12-14, D-13):** o **KD-06 foi antecipado para a Sprint 00.4** e integra o motor de simulação e a reconciliação temporal (`docs/sprints/SPRINT_00.4.md` §2, garantias G-1..G-9). **Esta sprint não tem mais KD atribuído.** O registro original fica abaixo como histórico.
 
-| KD | Defeito | Teste atual |
-|---|---|---|
-| KD-06 | Desgaste das vias depende do padrão de acesso: só degrada no GET, com âncora em `lastTickAt` (dia 20: 40 com só GET × 20 com uma ação no dia 10) | `tests/regression/pending/server.test.ts` |
+| KD | Defeito | Teste atual | Sprint vigente |
+|---|---|---|---|
+| KD-06 | Desgaste das vias depende do padrão de acesso: só degrada no GET, com âncora em `lastTickAt` (dia 20: 40 com só GET × 20 com uma ação no dia 10) | `tests/regression/pending/server.test.ts` | **00.4** (antecipado, D-13) |
 
-A fórmula atual foi preservada nas Sprints 00/00.1 (decisão C-11). O novo motor de
-desgaste desta sprint deve tornar o resultado independente do padrão de acesso.
+Histórico: a fórmula atual foi preservada nas Sprints 00/00.1 (decisão C-11), e o plano original era tornar o desgaste independente do padrão de acesso nesta sprint.
+
+**Responsabilidade remanescente desta sprint em relação ao desgaste:**
+- usar o checkpoint autoritativo de desgaste criado na 00.4, sem recriar uma âncora própria;
+- implementar o **reparo de vias** e a deterioração ligada à verba, sobre o motor da 00.4, preservando o limite de 24 horas por ausência (D-10);
+- manter verde a regressão do KD-06 promovida na 00.4.
 
 ## Complemento de planejamento (2026-12-14)
 
@@ -42,7 +41,7 @@ Pontes são parte integral da infraestrutura viária e da circulação urbana. E
 
 Estado atual (✅, HEAD `f63c7eb`): `SERVICE_INFRASTRUCTURE.roads = ["ROAD", "BRIDGE"]` e `transit = ["BUS_STOP", "BUS_TERMINAL", "BUS_BRIDGE"]` (`lib/game/balance.ts`). A ponte viária (`BRIDGE`) **não** ativa o serviço de transporte, e sua manutenção é contada uma única vez (0,2%/dia). `BUS_BRIDGE` ("Ponte de Ônibus") é outra construção, terrestre, de categoria SERVICES. Sua semântica será auditada na Sprint 12.
 
-**Relação com a D-10 (2026-12-14):** a Sprint 00.4 aplica o limite de 24 horas ao desgaste offline. Se o proprietário antecipar o KD-06 para a 00.4 (R-09), esta sprint só confirma a regressão. Caso contrário, a âncora idempotente do desgaste continua sendo responsabilidade desta sprint, junto com o reparo.
+**Relação com a D-10 e a D-13 (2026-12-14):** a Sprint 00.4 aplica o limite de 24 horas ao desgaste offline e corrige o KD-06 (antecipado). Esta sprint só confirma a regressão e implementa o reparo sobre o checkpoint da 00.4.
 
 **Responsabilidade desta sprint:**
 - a conservação, o desgaste e a interdição de pontes pertencem ao serviço **roads**, e o motor de serviços conta cada ponte uma única vez;

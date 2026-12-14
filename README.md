@@ -37,6 +37,7 @@ Variáveis (somente nomes; nunca versione valores reais):
 - Cliente: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`. Sem elas, o app entra em modo **convidado local** e as rotas `/api` respondem 401.
 - Servidor (segredos): `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (com `\n` escapados), declarados vazios em `.env.example`.
 - Supabase/PostgreSQL (📋 reservadas para a Sprint 00.3; **o código atual não usa**): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (cliente), `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` (servidor). Ver `docs/sprints/SPRINT_00.3.md` §4.
+- Seleção de persistência (📋 nome aprovado, implementado só na Sprint 00.3; **ainda não existe no código nem no `.env.example`**): `PERSISTENCE_BACKEND` = `firebase` | `postgresql`.
 - Emulador (somente desenvolvimento/teste, projeto `demo-*`): `NEXT_PUBLIC_FIREBASE_AUTH_EMULATOR_HOST` (cliente), `FIREBASE_AUTH_EMULATOR_HOST` e `FIRESTORE_EMULATOR_HOST` (servidor). Com projeto não-demo ou host remoto, a aplicação **recusa** iniciar o Auth (fail-closed). Ver [docs/API_E_SEGURANCA.md](docs/API_E_SEGURANCA.md) §9.
 
 ## Testes
