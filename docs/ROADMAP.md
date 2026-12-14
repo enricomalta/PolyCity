@@ -28,6 +28,35 @@
 
 A Sprint 00 é o gate obrigatório de preparação; não altera gameplay ou versão. A Sprint 00.1 (inserida após a aprovação parcial da 00) resolve os bloqueios técnicos do relatório da 00, também sem alterar gameplay ou versão; ver `docs/sprints/SPRINT_00.1.md`. A Sprint 00.2 (inserida após `docs/DIAGNOSTICO_DESEMPENHO.md`) aplica só as otimizações autorizadas P1, P4, P5 e P6 e corrige o painel F3, sem mudar gameplay, visual ou versão; P2 (instancing), P3 (sombras) e P7 (respostas parciais) ficam como propostas, ver `docs/sprints/SPRINT_00.2.md` §5. Os defeitos remanescentes foram distribuídos entre as sprints na consolidação da baseline (tabela abaixo e `docs/BASELINE_0.6.0.2.md` §9.4). Todas as demais sprints devem manter a suíte cumulativa e a documentação técnica estabelecidas nela.
 
+## Diretrizes de tributação para sprints futuras (retificação da Sprint 01, 2026-12-14)
+
+Decisão do proprietário: as alíquotas vão de **0% a 100%** da base de cada imposto (`TAX_RATE_LIMITS`, `lib/game/balance.ts`), sem teto de 30% ou 50%, preservando a liberdade do jogador mesmo em decisões extremas. O freio para impostos altos deve vir das **consequências** simuladas, não de um limite. 📋 Nada abaixo está implementado na Sprint 01; serve de requisito para as sprints de economia, população e governança (03 imigração/emigração, 11 indústria e comércio, 13 identidade e opinião, 14 bancos, 15 eleições e as sprints de governança abaixo).
+
+1. Tributação acima de **30%** (`TAX_DISCONTENT_REFERENCE`, só documental) poderá gerar descontentamento **progressivo**.
+2. Tributação excessiva poderá reduzir consumo, qualidade de vida, produtividade e aprovação.
+3. Impostos extremos poderão causar emigração, sonegação, greves, protestos, crises econômicas e revoltas.
+4. A reação da população deve considerar renda disponível, custo de vida, qualidade dos serviços públicos, ideologia e características individuais de cada cidadão.
+5. A arrecadação continua baseada em **atividade econômica real** (trabalhadores empregados e consumo efetivo, regra da Sprint 01). Sonegação, queda de consumo e emigração devem reduzir a base, nunca criar receita artificial.
+
+Restrições: as regras de ideologia atuais não mudam sem autorização. A penalidade de felicidade vigente (`taxRate × 0,8`) continua sendo a única consequência até essas sprints.
+
+## Propostas de expansão futura (não implementadas)
+
+Registradas por decisão do proprietário (2026-12-14) para consideração na arquitetura-alvo (`docs/ARQUITETURA.md` §7). **Não fazem parte da Sprint 01 nem de nenhuma sprint aprovada**: cada item exige sprint própria, autorizada pelo proprietário.
+
+| Proposta | Escopo |
+|---|---|
+| Modo prefeito × modo cidadão | Alternar entre a gestão da cidade (atual) e a vida de um morador |
+| Controle individual de moradores | Selecionar e comandar um cidadão |
+| Interior das residências | Visualizar e editar o interior das casas |
+| Mobília | Comprar e gerenciar móveis |
+| Necessidades individuais | Fome, descanso, lazer, saúde etc. por cidadão |
+| Propriedade privada | Imóveis e bens pertencentes a cidadãos |
+| Crime e corrupção governamental | Criminalidade e desvio de recursos públicos |
+| Polícia e sistema judicial | Investigação, prisão, julgamento |
+| Regimes políticos | Democracia, ditaduras e mudanças de governo |
+| Crises institucionais e revoltas populares | Consequência extrema de governança e tributação (ver diretrizes acima) |
+
 ## Defeitos conhecidos remanescentes (consolidação da baseline 0.6.0.2)
 
 Distribuição definida pelo proprietário. Cada KD tem um par evidência + `it.fails` em

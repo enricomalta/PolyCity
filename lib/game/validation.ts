@@ -14,6 +14,7 @@
 
 import { BUILDINGS } from "./buildings"
 import { GRID_SIZE } from "./constants"
+import { TAX_RATE_LIMITS } from "./balance"
 import type { BuildingType, GameAction, TerrainType } from "@/types/game"
 import type { CitizenClass, CityPolicy, CityRegion, RegionZone } from "@/types/city"
 
@@ -142,8 +143,8 @@ function finiteNumber(value: unknown, field: string, min: number, max: number) {
   if (value < min || value > max) fail(`Valor fora do intervalo permitido (${field}).`)
 }
 
-// Valida os campos PRESENTES da política. Faixas como 0–50 (alíquotas) e 0–3
-// (verbas) continuam sendo normalizadas pelo servidor (regra atual, POL-I-02);
+// Valida os campos PRESENTES da política. Faixas como 0–100 (alíquotas,
+// TAX_RATE_LIMITS) e 0–3 (verbas) são normalizadas pelo servidor (POL-I-02);
 // aqui só se recusa o que não é um número finito, enums desconhecidos, mapas
 // malformados e valores monetários absurdos.
 function validatePolicy(value: unknown): CityPolicy {
@@ -184,7 +185,7 @@ function validateRegion(value: unknown): CityRegion {
   const zone = oneOf(value.zone, REGION_ZONES, "Zona inválida.")
   const citizenClass = value.citizenClass === undefined ? undefined : oneOf(value.citizenClass, CITIZEN_CLASSES, "Classe social inválida.")
   const tiles = tileList(value.tiles, "region.tiles", true)
-  if (value.taxRate !== undefined) finiteNumber(value.taxRate, "region.taxRate", 0, 50)
+  if (value.taxRate !== undefined) finiteNumber(value.taxRate, "region.taxRate", TAX_RATE_LIMITS.regional.min, TAX_RATE_LIMITS.regional.max)
   if (value.createdAt !== undefined && (typeof value.createdAt !== "string" || value.createdAt.length > 64)) fail("Data da região inválida.")
   const createdAt = typeof value.createdAt === "string" && Number.isFinite(Date.parse(value.createdAt)) ? value.createdAt : ""
 

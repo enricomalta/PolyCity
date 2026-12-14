@@ -142,3 +142,13 @@ Pontos importantes do fluxo atual:
 | `tsconfig.tsbuildinfo` e `next-env.d.ts` versionados | Observação O-13 | `next build` os reescreve; reverter antes de commitar |
 
 📋 Planejado (não implementado): relevo, bancos, eleições, serviços operacionais etc. — ver `docs/ROADMAP.md`. Nada disso existe no código atual além de tipos/catálogo citados no ROADMAP.
+
+## 7. Arquitetura-alvo — expansões propostas (📋 não implementadas)
+
+Registro da retificação da Sprint 01 (2026-12-14). Nada desta seção existe no código. Ela serve para que as sprints atuais não fechem portas para as propostas listadas em `docs/ROADMAP.md` → "Propostas de expansão futura" e para as diretrizes de tributação.
+
+- **Tributação:** os limites ficam numa fonte única (`TAX_RATE_LIMITS`/`clampTaxRate` em `lib/game/balance.ts`), já usada por servidor, validação e Gabinete. Reações a impostos (descontentamento, sonegação, emigração, greves, revoltas) devem entrar como regras de simulação **no servidor**, alimentadas pelo orçamento discriminado (`computeBudget`, bases efetivas) e pelo custo de vida do cidadão (`computeCitizenFinances`), nunca como teto de alíquota.
+- **Cidadão como entidade:** o modo cidadão, o controle individual, as necessidades, a propriedade privada, a mobília e o interior das casas exigem dados por cidadão (renda disponível, bens, necessidades, traços) persistidos de forma escalável. Hoje `citizens` fica no documento da cidade. Provavelmente será preciso uma subcoleção, com a mesma regra atual: escrita só pelo backend (Admin SDK) e regras deny-all mantidas.
+- **Governança:** crime, corrupção, polícia/judiciário, regimes políticos, mudanças de governo, crises institucionais e revoltas dependem de opinião/identidade (Sprint 13) e eleições (Sprint 15). O estado de governo (regime, legitimidade, estabilidade) deve ser um campo explícito da cidade, migrado como em `migratePolicy`.
+- **Modo de jogo:** a UI atual (`MayorPanel`, HUD, cena) é o "modo prefeito". Um "modo cidadão" exigiria rotas/cena separadas reaproveitando o mesmo contrato de ações do servidor (`POST /api/game/action`).
+

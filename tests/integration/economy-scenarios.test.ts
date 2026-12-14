@@ -4,7 +4,7 @@ import { freezeTime, T0 } from "../support/clock"
 import { seedMathRandom } from "../support/rng"
 import { seedCity } from "../support/seed"
 import { building, clonePolicy, policyWith, roadLine } from "../fixtures/cities"
-import { PUBLIC_SERVICES, TICKS_PER_GAME_DAY } from "@/lib/game/economy"
+import { DEFAULT_POLICY, PUBLIC_SERVICES, TICKS_PER_GAME_DAY } from "@/lib/game/economy"
 import { getBuilding } from "@/lib/game/buildings"
 import type { Budget, Building, CityPolicy, FundingLevel, PublicService } from "@/types/city"
 
@@ -40,6 +40,7 @@ const SCENARIOS: Scenario[] = [
   { id: "empty", label: "Cidade vazia (rede + 2 casas vagas + loja)", buildings: () => [...network(), ...houses(2), ...withShop()] },
   { id: "initial", label: "Inicial: 2 casas ocupadas + loja, política padrão", buildings: () => [...network(), ...houses(2), ...withShop()] },
   { id: "initial50", label: "Inicial com todas as alíquotas a 50%", buildings: () => [...network(), ...houses(2), ...withShop()], policy: allRates(50) },
+  { id: "initial100", label: "Inicial com todas as alíquotas a 100% (retificação: sem teto)", buildings: () => [...network(), ...houses(2), ...withShop()], policy: allRates(100) },
   { id: "initial0", label: "Inicial com todas as alíquotas a 0%", buildings: () => [...network(), ...houses(2), ...withShop()], policy: allRates(0) },
   { id: "town", label: "Vila: 6 casas + loja + mercado", buildings: () => [...network(), ...houses(6), ...withShop(), building("GROCERY_STORE", 10, 11)] },
   { id: "town-l3", label: "Vila com todos os serviços no nível 3", buildings: () => [...network(), ...houses(6), ...withShop(), building("GROCERY_STORE", 10, 11)], policy: policyWith({ services: levels(3) }) },
@@ -140,6 +141,19 @@ describe("cenários de balanceamento (20 seeds, servidor real)", () => {
       expect(run.budget.otherRevenue).toBeGreaterThan(0)
     }
     for (const run of await runsOf("town")) expect(run.budget.importExpenses).toBeGreaterThan(0)
+  })
+
+  it("ECO-S-07: 100% é aceito e a arrecadação segue a base real — exatamente o dobro de 50%, nunca acima da base", async () => {
+    const half = await runsOf("initial50")
+    const full = await runsOf("initial100")
+    full.forEach((run, index) => {
+      // Mesmos seeds → mesmos cidadãos: a base não muda com a alíquota (Sprint 01).
+      expect(run.budget.bases).toEqual(half[index].budget.bases)
+      expect(run.budget.taxRevenue).toBeCloseTo(half[index].budget.taxRevenue * 2, 2)
+      // Renda a 100% = soma dos salários efetivos dos trabalhadores; vagas e desempregados fora.
+      expect(run.budget.revenue.incomeTax).toBeLessThanOrEqual(run.budget.bases.workers * DEFAULT_POLICY.prices.salary.HIGH)
+    })
+    expect(await avgNet("initial100")).toBeGreaterThan(await avgNet("initial50"))
   })
 
   it("ECO-S-06: tabela antes/depois (impressa com ECONOMY_REPORT=1)", async () => {

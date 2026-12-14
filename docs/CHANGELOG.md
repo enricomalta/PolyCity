@@ -2,6 +2,21 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Sprint 01 (retificação): tributação de 0% a 100%
+
+Decisão do proprietário de 2026-12-14. Detalhes em `docs/sprints/SPRINT_01.md` §9.
+
+### Alterado
+- **Alíquotas de 0% a 100%** da base de cada imposto (renda e regional sobre o salário efetivo, seletivos sobre o preço do consumo efetivo). Sem teto de 30% ou 50%: decisões extremas do prefeito são permitidas.
+- **Limites centralizados** em `lib/game/balance.ts` (`TAX_RATE_LIMITS`, `clampTaxRate`) e usados pelo servidor, pela migração de saves, pela validação da API (`region.taxRate`) e pelo Gabinete (campos, slider 0–100 e nota informativa).
+
+### Documentado (não implementado)
+- Diretrizes de tributação para as sprints de população e governança, mais as propostas de expansão futura: `docs/ROADMAP.md` e `docs/ARQUITETURA.md` §7.
+
+### Testes
+- Novos: ECO-37..41, POL-I-06, ECO-S-07, UI-24, UI-25.
+- Ajustados para a nova faixa: POL-I-02, VAL-I-11, VAL-I-13, VAL-I-17.
+
 ## [Não lançado] — Sprint 01: economia e arrecadação
 
 Versão inalterada (0.6.0.2). Detalhes, tabela antes × depois e decisões pendentes em `docs/sprints/SPRINT_01.md`.

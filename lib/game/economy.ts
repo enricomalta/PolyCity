@@ -33,6 +33,8 @@ import {
   TICKS_PER_GAME_DAY,
   WATER_EXPORT_PRICE,
   WATER_IMPORT_PRICE,
+  clampTaxRate,
+  type TaxKind,
 } from "./balance"
 
 // Preços editáveis pelo prefeito: valores POR DIA DE JOGO (Sprint 01).
@@ -572,8 +574,20 @@ export function migratePolicy(raw: unknown): { policy: CityPolicy; changed: bool
   const ideology = IDEOLOGIES.includes(source.ideology as CityPolicy["ideology"])
     ? (source.ideology as CityPolicy["ideology"])
     : ((changed = true), DEFAULT_POLICY.ideology)
-  const classTaxRates = numbers(source.classTaxRates, DEFAULT_POLICY.classTaxRates)
-  const selectiveTaxes = numbers(source.selectiveTaxes, DEFAULT_POLICY.selectiveTaxes)
+  // Alíquotas fora de TAX_RATE_LIMITS (0–100%) são normalizadas com a mesma
+  // função do servidor e da interface.
+  const taxRates = <K extends string>(map: Record<K, number>, kind: TaxKind): Record<K, number> => {
+    for (const key of Object.keys(map) as K[]) {
+      const bounded = clampTaxRate(map[key], kind)
+      if (bounded !== map[key]) {
+        map[key] = bounded
+        changed = true
+      }
+    }
+    return map
+  }
+  const classTaxRates = taxRates(numbers(source.classTaxRates, DEFAULT_POLICY.classTaxRates), "income")
+  const selectiveTaxes = taxRates(numbers(source.selectiveTaxes, DEFAULT_POLICY.selectiveTaxes), "selective")
   const rawServices = record(source.services)
   const services = {} as Record<PublicService, FundingLevel>
   for (const service of PUBLIC_SERVICES) services[service] = level(rawServices[service], DEFAULT_POLICY.services[service])

@@ -139,7 +139,56 @@ Novos/alterados: ECO-01..06, 09..15, 19, 23..36 (`unit/economy`); ECO-I-02..09, 
 
 ## 8. Decisões de balanceamento pendentes (para o proprietário)
 
-1. **Alíquotas altas lucrativas demais:** a 50% a cidade inicial ganha +$94,58/dia. Hoje o único freio é a felicidade (−0,8 por ponto da média), que ainda não tem consequência no jogo até as Sprints 03/13. Opções: limitar alíquotas, reduzir a base sob alíquota alta, ou aceitar como está.
+1. ~~**Alíquotas altas lucrativas demais:** limitar alíquotas, reduzir a base sob alíquota alta, ou aceitar como está?~~ **Resolvida pela retificação (§9):** faixa 0–100% sem teto. O freio virá das consequências simuladas nas sprints de população e governança.
 2. **Dívida offline:** limitar os dias cobrados offline? Ou definir um piso negativo até os empréstimos (Sprint 14)?
 3. Coeficientes de `balance.ts` (admin 0,5, operação 0,1/morador/nível, manutenção 0,2%/dia, importação 0,30/0,25, exportação 0,10/0,08): confirmar ou ajustar.
 4. Serviço de transporte entra em operação com ponto/terminal de ônibus ou **ponte** (catálogo atual). Confirmar se ponte deve contar.
+
+## 9. Retificação — tributação (proprietário, 2026-12-14)
+
+**Decisão:** as alíquotas **não** são limitadas a 30% (nem aos 50% herdados da baseline). A faixa permitida é **0% a 100%** da base de cálculo de cada imposto, preservando a liberdade do jogador, inclusive em decisões extremas ou economicamente prejudiciais. As demais decisões econômicas aprovadas (diaJogo, admin, ativar, negativo) e os coeficientes ficam inalterados.
+
+**Diagnóstico:** o limite 0–50 estava espalhado em quatro lugares: `server.ts` (`sanitizePolicy`), `validation.ts` (`region.taxRate`), `MayorPanel.tsx` (três `Math.min(50, …)`, campos `max={50}`, slider `max={50}`) e o comentário da validação. `migratePolicy` não limitava as alíquotas.
+
+**Implementação:**
+- `lib/game/balance.ts`: `TAX_RATE_LIMITS` (renda, regional, seletivos: `{ min: 0, max: 100 }`) e `clampTaxRate(valor, tipo)`, que arredonda, limita e transforma valores não finitos no mínimo. Também `TAX_DISCONTENT_REFERENCE = 30`, apenas documental, sem efeito em cálculo.
+- O servidor (`sanitizePolicy`), a migração de saves (`migratePolicy`), a validação da API (`region.taxRate`, que continua recusando valores fora da faixa com 400) e o Gabinete (campos, slider com marcas 0/25/50/75/100 e normalização do rascunho) usam essa fonte única.
+- Nota informativa no Gabinete: "Cada alíquota vai de 0% a 100% da sua base (salário ou preço do consumo) — a decisão é sua, mesmo extrema." O texto "recomendado: 5% – 12%" foi mantido.
+- **Natureza de cada imposto:**
+  - Renda por classe e regional: % do salário efetivo. O regional substitui o da classe.
+  - Seletivos: % do preço do consumo efetivo.
+  - 100% equivale à própria base, e a arrecadação continua sobre atividade econômica real. Vagas, desempregados e crianças continuam fora da base.
+- **Sem alteração:** fórmulas do orçamento, penalidade de felicidade (`taxRate × 0,8`), opinião do cidadão e regras de ideologia.
+
+**Cidade inicial a 100%** (mesmo cenário da tabela do §3, 20 seeds): +$204,78/dia (+144,38..+302,38), com receitas de $220,40 = 2 × $110,20 a 50%, sobre os mesmos 3,1 trabalhadores e 8 moradores.
+
+**Testes:**
+- Novos:
+  - ECO-37..41 (`unit/economy`): limites, `clampTaxRate`, 100% = base, regional a 100% substitui e migração.
+  - POL-I-06 (`integration/economy-time`): 31/51/75/100% aceitos e persistidos, cobrança sobre a base real.
+  - ECO-S-07 (`integration/economy-scenarios`): 100% = 2 × 50% sobre a mesma base.
+  - UI-24/UI-25 (`mayor-panel.dom`): limites da UI iguais aos do backend; prévia = servidor a 100%.
+- Ajustados:
+  - POL-I-02 e VAL-I-17: a normalização agora é 0–100. O valor 70 passa a ser preservado, e 170/250 viram 100.
+  - VAL-I-11: 999 e 100,01 continuam recusados.
+  - VAL-I-13: as fronteiras 0, 50 e 100 são aceitas.
+- **Nenhum teste de falha esperada foi enfraquecido.**
+
+**Resultados reais desta execução:**
+- `pnpm lint`: 0 problemas.
+- `tsc --noEmit`: 0 erros.
+- Vitest: 431 aprovados + 6 falhas esperadas (KD-01, 03, 04, 06, 12, 19).
+- `CI_GATE_BUILD=offline pnpm test:ci`: APROVADO.
+- Matriz: 437 casos.
+- Emuladores e E2E: não executados no sandbox (sem Java e sem navegadores); rodam na CI.
+
+**Documentado para o futuro (não implementado):**
+- Diretrizes de tributação (descontentamento progressivo acima de 30%, efeitos sobre consumo, produtividade e aprovação, emigração, sonegação, greves, protestos, crises e revoltas, reação ponderada por renda disponível, custo de vida, serviços, ideologia e traços individuais).
+- Propostas de expansão (modo prefeito/cidadão, controle individual, interiores, mobília, necessidades, propriedade privada, crime, corrupção, polícia/judiciário, regimes, ditaduras, mudanças de governo, crises institucionais e revoltas).
+- Onde ver: `docs/ROADMAP.md`, `docs/ARQUITETURA.md` §7 e `docs/SIMULACAO.md` §2.2.
+
+**Validação manual (complementa o §6):**
+- A. No Gabinete, arrastar o slider até o fim. **Esperado:** 100%, com marcas 0/25/50/75/100; a estimativa do rascunho mostra o imposto de renda igual à soma dos salários dos trabalhadores.
+- B. Digitar 85 em "Média · imposto" e 150 em "Consumo · alíquota". **Esperado:** 85 permanece; 150 vira 100.
+- C. Salvar. **Esperado:** após recarregar, as alíquotas acima de 50% foram mantidas e os valores reais são iguais aos estimados.
+

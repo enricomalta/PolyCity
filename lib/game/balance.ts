@@ -15,6 +15,47 @@ import { DEFAULT_GAME_CLOCK_CONFIG } from "./clock"
 // jogador não edita.
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Limites tributários — FONTE ÚNICA (retificação da Sprint 01, proprietário).
+//
+// Toda alíquota vai de 0% a 100% da SUA base de cálculo. A liberdade
+// administrativa do prefeito é preservada, inclusive para decisões extremas
+// ou economicamente prejudiciais: não há teto "de segurança" (nem 30%, nem
+// 50%). As consequências de impostos altos (descontentamento, evasão,
+// emigração etc.) são das sprints de população/governança — ver
+// docs/ROADMAP.md, "Diretrizes de tributação".
+//
+// Usado por: sanitizePolicy e migratePolicy (backend), validateRegion
+// (validação da API) e MayorPanel (interface).
+// ---------------------------------------------------------------------------
+export const TAX_RATE_LIMITS = {
+  /** Imposto de renda por classe: % do salário efetivo do trabalhador empregado. */
+  income: { min: 0, max: 100 },
+  /** Imposto regional: % do salário efetivo; SUBSTITUI o da classe (nunca soma). */
+  regional: { min: 0, max: 100 },
+  /** Impostos seletivos (consumo, energia, água, combustível): % do preço do consumo efetivo. */
+  selective: { min: 0, max: 100 },
+} as const
+
+export type TaxKind = keyof typeof TAX_RATE_LIMITS
+
+/**
+ * Normaliza uma alíquota para o intervalo do seu tipo (inteiro, em %). Valores
+ * não numéricos viram o mínimo; a API já recusa não-finitos antes daqui.
+ */
+export function clampTaxRate(value: number, kind: TaxKind): number {
+  const { min, max } = TAX_RATE_LIMITS[kind]
+  if (!Number.isFinite(value)) return min
+  return Math.max(min, Math.min(max, Math.round(value)))
+}
+
+/**
+ * Referência DOCUMENTAL para as sprints de população e governança: acima
+ * deste ponto a tributação poderá gerar descontentamento progressivo. NÃO é
+ * limite e não altera nenhum cálculo na Sprint 01.
+ */
+export const TAX_DISCONTENT_REFERENCE = 30
+
 /** Intervalo real entre dois lançamentos no caixa (ms). Preservado da baseline. */
 export const TICK_MS = 30_000
 

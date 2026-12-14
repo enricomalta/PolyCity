@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { DEFAULT_POLICY, computeBudget, deriveState } from "@/lib/game/economy"
+import { TAX_RATE_LIMITS } from "@/lib/game/balance"
 import type { CityState } from "@/types/city"
 import { building, citizen, clonePolicy, roadLine } from "../../fixtures/cities"
 import { T0 } from "../../support/clock"
@@ -83,6 +84,41 @@ describe("Gabinete — mesma fonte de cálculo do servidor", () => {
     const draft = { ...clonePolicy(), classTaxRates: { ...DEFAULT_POLICY.classTaxRates, MIDDLE: 20 } }
     const expected = computeBudget({ buildings: state.buildings, citizens: state.citizens, regions: state.regions, policy: draft })
     expect(expected.revenue.incomeTax).toBeGreaterThan(state.budget.revenue.incomeTax)
+    expect(cardValue("Receitas / dia")).toBe(money(expected.totalRevenue))
+    expect(within(screen.getByTestId("budget-income-tax")).getByText(money(expected.revenue.incomeTax))).toBeTruthy()
+  })
+
+  it("UI-24: interface usa os mesmos limites do backend (0–100%) e aceita alíquotas extremas", async () => {
+    await renderPanel(state)
+    const slider = screen.getByLabelText("Alíquota de imposto")
+    expect(slider.getAttribute("min")).toBe(String(TAX_RATE_LIMITS.income.min))
+    expect(slider.getAttribute("max")).toBe(String(TAX_RATE_LIMITS.income.max))
+    for (const label of [/Baixa · imposto/, /Média · imposto/, /Alta · imposto/]) {
+      expect(screen.getByLabelText(label).getAttribute("max")).toBe(String(TAX_RATE_LIMITS.income.max))
+    }
+    for (const label of [/Consumo · alíquota/, /Energia · alíquota/, /Água · alíquota/, /Combustível · alíquota/]) {
+      expect(screen.getByLabelText(label).getAttribute("max")).toBe(String(TAX_RATE_LIMITS.selective.max))
+    }
+    // 85% é aceito no rascunho (antes o painel cortava em 50%); 150% é normalizado para 100%.
+    fireEvent.change(screen.getByLabelText(/Média · imposto/), { target: { value: "85" } })
+    expect(screen.getByLabelText<HTMLInputElement>(/Média · imposto/).value).toBe("85")
+    fireEvent.change(screen.getByLabelText(/Consumo · alíquota/), { target: { value: "150" } })
+    expect(screen.getByLabelText<HTMLInputElement>(/Consumo · alíquota/).value).toBe("100")
+    fireEvent.change(slider, { target: { value: "100" } })
+    expect((slider as HTMLInputElement).value).toBe("100")
+  })
+
+  it("UI-25: a 100% a prévia do Gabinete continua idêntica ao cálculo do servidor (renda = salário dos empregados)", async () => {
+    await renderPanel(state)
+    fireEvent.change(screen.getByLabelText("Alíquota de imposto"), { target: { value: "100" } })
+    const draft = {
+      ...clonePolicy(),
+      taxRate: 100,
+      classTaxRates: { LOW: 100, MIDDLE: 100, HIGH: 100 },
+      selectiveTaxes: { consumption: 100, energy: 100, water: 100, fuel: 100 },
+    }
+    const expected = computeBudget({ buildings: state.buildings, citizens: state.citizens, regions: state.regions, policy: draft })
+    expect(expected.revenue.incomeTax).toBe(state.budget.bases.workers * DEFAULT_POLICY.prices.salary.MIDDLE)
     expect(cardValue("Receitas / dia")).toBe(money(expected.totalRevenue))
     expect(within(screen.getByTestId("budget-income-tax")).getByText(money(expected.revenue.incomeTax))).toBeTruthy()
   })

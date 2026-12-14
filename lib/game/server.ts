@@ -22,6 +22,7 @@ import { adminDb } from "@/lib/firebase/admin"
 
 import { getBuilding } from "./buildings"
 import { hasBuildingUtility } from "./utilityNetwork"
+import { clampTaxRate } from "./balance"
 
 import {
   applyBudgetTicks,
@@ -282,8 +283,9 @@ function sanitizePolicy(
     consumption: { ...DEFAULT_PRICES.consumption },
   }
   const rawPolicy = p as CityPolicy & { classTaxRates?: Record<string, number>; selectiveTaxes?: Record<string, number>; prices?: typeof DEFAULT_PRICES }
-  for (const key of ["LOW", "MIDDLE", "HIGH"] as const) classTaxRates[key] = Math.max(0, Math.min(50, Math.round(Number(rawPolicy.classTaxRates?.[key] ?? classTaxRates[key]))))
-  for (const key of ["consumption", "energy", "water", "fuel"] as const) selectiveTaxes[key] = Math.max(0, Math.min(50, Math.round(Number(rawPolicy.selectiveTaxes?.[key] ?? selectiveTaxes[key]))))
+  // Limites centralizados em lib/game/balance.ts (0–100% da base de cada imposto).
+  for (const key of ["LOW", "MIDDLE", "HIGH"] as const) classTaxRates[key] = clampTaxRate(Number(rawPolicy.classTaxRates?.[key] ?? classTaxRates[key]), "income")
+  for (const key of ["consumption", "energy", "water", "fuel"] as const) selectiveTaxes[key] = clampTaxRate(Number(rawPolicy.selectiveTaxes?.[key] ?? selectiveTaxes[key]), "selective")
   for (const key of ["LOW", "MIDDLE", "HIGH"] as const) {
     prices.salary[key] = Math.max(1, Number(rawPolicy.prices?.salary?.[key] ?? prices.salary[key]))
     prices.rent[key] = Math.max(0, Number(rawPolicy.prices?.rent?.[key] ?? prices.rent[key]))

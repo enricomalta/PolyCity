@@ -15,6 +15,9 @@ import {
   type BudgetInput,
 } from "@/lib/game/economy"
 import {
+  TAX_DISCONTENT_REFERENCE,
+  TAX_RATE_LIMITS,
+  clampTaxRate,
   ENERGY_EXPORT_PRICE,
   ENERGY_IMPORT_PRICE,
   MUNICIPAL_UPKEEP_RATE_PER_DAY,
@@ -463,5 +466,58 @@ describe("affordable (mesma regra do servidor)", () => {
     expect(affordable(at(0), 0)).toBe(true)
     expect(affordable(at(99.99), 100)).toBe(false)
     expect(affordable(at(100), 100)).toBe(true)
+  })
+})
+
+describe("limites tributários (retificação da Sprint 01)", () => {
+  it("ECO-37: fonte única — renda, regional e seletivos vão de 0% a 100% da própria base", () => {
+    expect(TAX_RATE_LIMITS).toEqual({ income: { min: 0, max: 100 }, regional: { min: 0, max: 100 }, selective: { min: 0, max: 100 } })
+    // 30% é só referência documental para sprints futuras, não teto.
+    expect(TAX_DISCONTENT_REFERENCE).toBe(30)
+    expect(TAX_RATE_LIMITS.income.max).toBeGreaterThan(TAX_DISCONTENT_REFERENCE)
+  })
+
+  it("ECO-38: clampTaxRate arredonda e normaliza ao intervalo do tipo; não-finito vira o mínimo", () => {
+    for (const kind of ["income", "regional", "selective"] as const) {
+      expect(clampTaxRate(-5, kind)).toBe(0)
+      expect(clampTaxRate(0, kind)).toBe(0)
+      expect(clampTaxRate(30.4, kind)).toBe(30)
+      expect(clampTaxRate(51, kind)).toBe(51)
+      expect(clampTaxRate(99.6, kind)).toBe(100)
+      expect(clampTaxRate(100, kind)).toBe(100)
+      expect(clampTaxRate(250, kind)).toBe(100)
+      expect(clampTaxRate(Number.NaN, kind)).toBe(0)
+    }
+  })
+
+  it("ECO-39: 100% tributa exatamente a base (renda = salário; seletivo = preço do consumo), nunca além", () => {
+    const at100 = policyWith({ classTaxRates: { LOW: 100, MIDDLE: 100, HIGH: 100 }, selectiveTaxes: { consumption: 100, energy: 100, water: 100, fuel: 100 } })
+    const b = computeBudget(input({ policy: at100, citizens: [worker("w1")] }))
+    const prices = DEFAULT_POLICY.prices
+    expect(b.revenue.incomeTax).toBe(prices.salary.MIDDLE)
+    expect(b.revenue.consumptionTax).toBe(prices.consumption.market)
+    expect(b.revenue.energyTax).toBe(prices.consumption.energy)
+    expect(b.revenue.waterTax).toBe(prices.consumption.water)
+    // Desempregados, crianças e vagas continuam fora da base mesmo a 100%.
+    const withIdle = computeBudget(input({ policy: at100 }))
+    expect(withIdle.revenue.incomeTax).toBe(prices.salary.MIDDLE)
+  })
+
+  it("ECO-40: imposto regional a 100% substitui o da classe (não soma: 100% + 8% nunca ocorre)", () => {
+    const policy = policyWith({ selectiveTaxes: zeroSelective })
+    const region = { id: "r1", name: "Centro", zone: "MIXED" as const, tiles: [{ x: 1, z: 11 }], taxRate: 100, createdAt: new Date(T0).toISOString() }
+    const b = computeBudget(input({ policy, citizens: [worker("w1", H1)], regions: [region] }))
+    expect(b.revenue.incomeTax).toBe(DEFAULT_POLICY.prices.salary.MIDDLE)
+  })
+
+  it("ECO-41: migratePolicy normaliza alíquotas armazenadas fora de 0–100 (idempotente) e preserva as válidas, inclusive acima de 50%", () => {
+    const kept = migratePolicy({ ...clonePolicy(), classTaxRates: { LOW: 60, MIDDLE: 85, HIGH: 100 } })
+    expect(kept.changed).toBe(false)
+    expect(kept.policy.classTaxRates).toEqual({ LOW: 60, MIDDLE: 85, HIGH: 100 })
+    const fixed = migratePolicy({ ...clonePolicy(), classTaxRates: { LOW: -3, MIDDLE: 8, HIGH: 140 }, selectiveTaxes: { consumption: 4, energy: 3, water: 2, fuel: 101 } })
+    expect(fixed.changed).toBe(true)
+    expect(fixed.policy.classTaxRates).toEqual({ LOW: 0, MIDDLE: 8, HIGH: 100 })
+    expect(fixed.policy.selectiveTaxes.fuel).toBe(100)
+    expect(migratePolicy(fixed.policy).changed).toBe(false)
   })
 })
