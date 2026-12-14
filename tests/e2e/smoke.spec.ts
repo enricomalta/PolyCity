@@ -63,14 +63,16 @@ test.describe("smoke sem backend", () => {
   })
 
   test("E2E-04: convidado local entra em /game; sem backend autenticado a UI não quebra", async ({ page }) => {
-    // Limitação documentada: sem Firebase o backend responde 401 e a página
-    // cai no modal de criação (ver KD-13). O smoke garante apenas navegação e
-    // ausência de exceções não tratadas; o fluxo completo exige o emulador.
+    // Sem Firebase o backend recusa a sessão. Desde a Sprint 01 (KD-13) a
+    // página mostra o cartão de falha em vez do modal de criação; o fluxo
+    // completo exige o emulador.
     const errors = collectPageErrors(page)
     await page.goto("/")
     await page.getByRole("button", { name: /jogar/i }).first().click()
     await expect(page).toHaveURL(/\/game$/)
-    await expect(page.locator("body")).not.toBeEmpty()
+    await expect(page.getByTestId("city-load-error")).toBeVisible()
+    await expect(page.getByRole("button", { name: "Entrar novamente" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Criar cidade e abrir gabinete" })).toHaveCount(0)
     await page.waitForLoadState("networkidle")
     expect(errors).toEqual([])
   })

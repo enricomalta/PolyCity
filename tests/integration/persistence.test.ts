@@ -4,7 +4,8 @@ import { fakeDb, registerTestUser } from "../support/firebaseAdminFake"
 import { freezeTime, T0 } from "../support/clock"
 import { seedMathRandom } from "../support/rng"
 import { readCity, seedCity } from "../support/seed"
-import { legacyCityDoc } from "../fixtures/cities"
+import { citizen, cityDoc, legacyCityDoc } from "../fixtures/cities"
+import { DEFAULT_POLICY } from "@/lib/game/economy"
 import type { Building } from "@/types/city"
 
 // Matriz: API/persistência (PER-xx) — recarga, save legado e formato persistido.
@@ -80,5 +81,47 @@ describe("recarga", () => {
       const res = await postAction(authorization, action)
       expect(res.status).toBe(200)
     }
+  })
+})
+
+// KD-14 (promovido na Sprint 01 de tests/regression/pending/server.test.ts):
+// save com política antiga (sem `prices`) e cidadãos respondia 500
+// (TypeError em policy.prices.salary). Migração idempotente na leitura.
+describe("migração da política (KD-14)", () => {
+  function seedLegacyPolicyCity() {
+    const user = registerTestUser("old")
+    const doc = cityDoc("old", { citizens: [citizen("c1", "fx_house_5_11")] }) as unknown as Record<string, unknown>
+    doc.policy = { taxRate: 8, services: { education: 1, health: 1, security: 1, prevention: 1, waste: 1, transit: 1, roads: 3, sewage: 1 } }
+    fakeDb.seed("cities/old", doc)
+    return user
+  }
+
+  it("PER-06: carregamento aplica defaults explícitos e responde 200 sem perder dados (KD-14)", async () => {
+    const user = seedLegacyPolicyCity()
+    const res = await getCity(user.authorization)
+    expect(res.status).toBe(200)
+    expect(res.body.state.citizens).toHaveLength(1)
+    expect(res.body.state.policy.prices).toEqual(DEFAULT_POLICY.prices)
+    // Os campos que existiam são preservados.
+    expect(res.body.state.policy).toMatchObject({ taxRate: 8, services: { roads: 3 } })
+    expect(readCity<{ policy: typeof DEFAULT_POLICY }>("old")!.policy.prices).toEqual(DEFAULT_POLICY.prices)
+  })
+
+  it("PER-07: migração é idempotente — segunda leitura não reescreve a política", async () => {
+    const user = seedLegacyPolicyCity()
+    await getCity(user.authorization)
+    const policyWrites = () => fakeDb.writesTo("cities/old").filter((write) => JSON.stringify(write).includes("\"prices\"")).length
+    const afterFirst = policyWrites()
+    expect(afterFirst).toBeGreaterThan(0)
+    await getCity(user.authorization)
+    expect(policyWrites()).toBe(afterFirst)
+  })
+
+  it("PER-08: ação sobre save antigo também migra antes de agir (sem 500)", async () => {
+    const user = seedLegacyPolicyCity()
+    const res = await postAction(user.authorization, { type: "RENAME_CITY", name: "Migrada" })
+    expect(res.status).toBe(200)
+    expect(res.body.success).toBe(true)
+    expect(readCity<{ policy: typeof DEFAULT_POLICY }>("old")!.policy.prices).toEqual(DEFAULT_POLICY.prices)
   })
 })

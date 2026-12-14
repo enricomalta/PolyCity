@@ -7,8 +7,8 @@
 |---|---|---|---|---|---|---|
 | 00 | Documentação, testes automatizados, CI e baseline | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | commit da consolidação (`v0.6.0.3: establish documentation, automated tests and technical baseline`; hash no `git log`) | `docs/BASELINE_0.6.0.2.md` §1–8, `docs/MATRIZ_DE_TESTES.md`, `docs/TESTES.md` | Bloqueios do relatório → Sprint 00.1 |
 | 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
-| 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **AGUARDANDO VALIDAÇÃO** | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
-| 01 | Economia, arrecadação, base temporal e orçamento | PENDENTE | | | | Depende da aprovação da 00, da 00.1 e da 00.2. KD atribuídos: KD-02, KD-13, KD-14 |
+| 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **APROVADA** (proprietário, 2026-12-14) | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
+| 01 | Economia, arrecadação, base temporal e orçamento | **AGUARDANDO VALIDAÇÃO** | `1bf11db` | merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual); ECO-01..36, ECO-I-01..09, ECO-S-01..06, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Decisões de balanceamento pendentes: §8 (alíquota alta muito lucrativa, dívida offline, coeficientes) |
 | 02 | Dia/noite, céu, iluminação e sincronização | PENDENTE | | | | KD-01 |
 | 03 | Imigração válida e emigração animada | PENDENTE | | | | KD-03, KD-12 (todas as construções; sem relevo), KD-19 |
 | 04 | Primeiro clique de demarcação de bairros | PENDENTE | | | | |
@@ -28,6 +28,14 @@
 | 18 | Estradas, pontes e redes em elevação | PENDENTE | | | | |
 | 19 | Edificações, fundações, overlays e tráfego em relevo | PENDENTE | | | | |
 | 20 | Integração e release 0.8.0 | PENDENTE | | | | |
+
+## Sprint 01 — registro
+
+- **Data**: 2026-12-14. **Base**: `newArena` @ `1bf11db`.
+- **Escopo executado**: orçamento discriminado por dia de jogo sobre bases efetivas (renda de trabalhadores, consumo efetivo, imposto regional substitutivo), custos de serviço administrativos + operação só com prédio, manutenção de equipamentos em operação, importação/exportação de energia e água, caixa em centavos sem piso (negativo bloqueia construções), ticks centralizados no servidor, Gabinete com a mesma fonte de cálculo (rascunho = estimativa), KD-02, KD-13 e KD-14.
+- **Resultado principal**: cidade inicial com política padrão passou de −$392 **por tick de 30 s** (−$18.816 por dia de jogo) para ≈ $0/dia (média +$0,41; −$7,54..+$12,90 conforme a família). Tabela completa em `docs/sprints/SPRINT_01.md` §3.
+- **Testes**: lint e typecheck sem erros; Vitest 422 aprovados + 6 falhas esperadas (KD-01, 03, 04, 06, 12, 19). Emuladores e E2E rodam na CI.
+- **Decisões pendentes**: `docs/sprints/SPRINT_01.md` §8.
 
 ## Sprint 00.2 — registro
 
