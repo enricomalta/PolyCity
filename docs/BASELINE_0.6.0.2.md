@@ -192,13 +192,13 @@ Os logs brutos ficaram em `/tmp/baseline` no sandbox (fora do repositório e nã
 | KD-20 | `merge` + transação única | PRF-I-01..05, AEM-04 | 4 de 5 falham com o HEAD |
 | KD-21 | `useGame` incondicional | UI-10, UI-11 | UI-10 falha com o HEAD |
 
-### 9.4 Controle dos defeitos conhecidos (estado após a Sprint 01)
+### 9.4 Controle dos defeitos conhecidos (estado após a Sprint 02)
 
 Severidade: **Alta** = perda/corrupção de dados ou gate bloqueado · **Média** = regra violada ou UX errada sem perda · **Baixa** = cosmético/erro tratado com código errado.
 
 | ID | Defeito | Evidência | Severidade | Sprint de destino | Teste | Estado |
 |---|---|---|---|---|---|---|
-| KD-01 | Relógio perde 1 min em fronteiras de segundo | 539/4321 amostras | Baixa | **02** | `pure-logic.test.ts` (it.fails) | ⏳ aberto |
+| KD-01 | Relógio perde 1 min em fronteiras de segundo | 539/4321 amostras | Baixa | **02** | CLK-14..16 (`unit/clock`) | ✅ corrigido (Sprint 02, aritmética inteira; aguardando validação da sprint) |
 | KD-02 | Gabinete prevê arrecadação com casas vagas | $18 × $36 | Média | 01 | UI-20..22 (`unit/components/mayor-panel.dom`) | ✅ corrigido (Sprint 01) |
 | KD-03 | Spawn ignora energia/água | casa sem utilidades listada | Média | 03 | `pure-logic.test.ts` (it.fails) | ⏳ aberto |
 | KD-04 | Opinião com 6 de 12 dimensões | chaves retornadas | Baixa | 13 | `pure-logic.test.ts` (it.fails); tipo ajustado (C-2) | ⏳ aberto |
@@ -220,7 +220,7 @@ Severidade: **Alta** = perda/corrupção de dados ou gate bloqueado · **Média*
 | KD-20 | Criar cidade apaga `isRenamed` | 2ª renomeação aceita | Média | 00.1 | PRF-I-01..05, AEM-04 | ✅ corrigido |
 | KD-21 | `TileInspector` chama `useGame` condicionalmente (achado pelo lint; latente) | `rules-of-hooks` | Média | 00.1 (C-10) | UI-10, UI-11 | ✅ corrigido |
 
-Resumo: **15 corrigidos** (KD-05, 07, 08, 09, 10, 11, 15, 16, 17, 18, 20, 21 na 00.1; KD-02, 13, 14 na Sprint 01) e **6 abertos** com `it.fails` intacto (KD-01, 03, 04, 06, 12, 19).
+Resumo: **16 corrigidos** (KD-05, 07, 08, 09, 10, 11, 15, 16, 17, 18, 20, 21 na 00.1; KD-02, 13, 14 na Sprint 01; KD-01 na Sprint 02) e **5 abertos** com `it.fails` intacto (KD-03, 04, 06, 12, 19).
 
 ### 9.5 Pendências de infraestrutura (não simuladas)
 | Item | Motivo | Como executar |
@@ -316,7 +316,7 @@ corrigido):
 | Sprint | KD |
 |---|---|
 | 01 | KD-02, KD-13, KD-14 |
-| 02 | KD-01 |
+| 02 | KD-01 (✅ corrigido na Sprint 02) |
 | 03 | KD-03, KD-12 (todas as construções: terreno, ocupação e conectividade; sem antecipar o relevo da 0.8), KD-19 |
 | ~~07~~ → **00.4** | KD-06 (antecipado pelo proprietário em 2026-12-14, D-13) |
 | 13 | KD-04 |

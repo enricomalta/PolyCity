@@ -2,6 +2,40 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Sprint 02: dia/noite, céu, iluminação e sincronização (KD-01)
+
+Base `newArena` @ `8df2290`. Versão inalterada (0.6.0.2). Sem migration, deploy, nova dependência ou mudança de persistência. **AGUARDANDO VALIDAÇÃO.**
+
+### Homologação
+- Sprints **00, 00.1 e 01 APROVADAS** pelo proprietário (2026-12-14), com ressalvas de validação manual parcial.
+  - Executadas: carregamento de cidade existente, construção e demolição de residência, receitas e despesas, alteração de impostos, persistência após recarga.
+  - A criação de cidade nova **não** foi executada.
+  - Os demais passos ficam como não executados (`docs/ROTEIRO_VALIDACAO_MANUAL.md` §7).
+
+### Corrigido
+- **Céu congelado até o F5 / escurecimento incompleto às 19h:**
+  - `LiveDayNightController` usava `clock.getDelta()` dentro do `useFrame`, que devolve ≈ 0 porque o R3F já consumiu o delta;
+  - o quadro agora é uma função pura do relógio (`lib/game/dayNight.ts`), sem estado acumulado e igual após recarga.
+- **Fonte única de tempo e de luz:**
+  - fundo e neblina não dependem mais do estágio do servidor e não são recriados na virada;
+  - janelas e luzes das casas seguem o mesmo relógio e a mesma curva do céu, em degraus e sem re-render por segundo (`hooks/useDayNightVisual.ts`).
+- **`SYNC_TIME_STAGE`:** uma falha de rede agora é repetida com espera exponencial (5 s → 60 s), sem pedidos simultâneos. Antes, o estágio de trabalho ficava preso até o F5.
+- **KD-01:** `createGameClock` usa a multiplicação inteira antes da única divisão. 1 s real = 1 min exato em toda fronteira de segundo. Promovido para CLK-14..16, evidência apagada.
+- JSDoc de `clock.ts` corrigido para o comportamento real: 24 min por dia; NIGHT de 18:00 a 05:59 (O-02).
+
+### Preservado
+- Curva (05:00–07:00 e 18:00–20:00), paleta e intensidades da baseline: visual noturno igual (CLK-17/18).
+- 1 s real = 1 min de jogo. Fronteiras DAY/NIGHT inalteradas.
+- O tráfego segue o estágio autoritativo do servidor.
+- Pool fixo de luzes da 00.2 (sem recompilar shaders).
+- 5 falhas esperadas intactas: KD-03, 04, 06, 12, 19.
+
+### Testes
+- Novos: CLK-14..28, UI-40..44.
+- Vitest **450 aprovados + 5 falhas esperadas (455)**.
+- `test:ci` (build offline) APROVADO.
+- Matriz regenerada (`scripts/test-matrix.mjs`: KD-01 em `KD_PROMOTED`).
+
 ## [Não lançado] — Planejamento: KD-06 antecipado e regras de transição do Supabase (documentação)
 
 Decisões do proprietário de 2026-12-14 (D-13..D-16). Documentação e referências descritivas. **Nenhuma** correção, alteração de asserção ou de comportamento, migration, variável nova na Vercel ou deploy.

@@ -9,18 +9,19 @@
 - Configuração real: `DEFAULT_GAME_CLOCK_CONFIG = { realMinutesPerGameDay: 24, initialGameMinute: 420 }`.
   - 24 min reais = 1440 min de jogo → **1 s real = 1 min de jogo** [CLK-01, CLK-02, CLK-04].
   - O mundo começa no **dia 1, 07:00** (`clockStartedAt` = criação da cidade) [CLK-01]; virada de hora/dia [CLK-05].
-  - ⚠️ O JSDoc diz "20 minutos reais = 1 dia"; o valor efetivo é 24 (O-02).
+  - ✅ O JSDoc dizia "20 minutos reais = 1 dia"; foi corrigido para 24 na Sprint 02 (O-02).
 - `createGameClock(clockStartedAt, now)`:
-  `elapsedGameMinutes = floor(((now − clockStartedAt)/60000) / realMinutesPerGameDay × 1440)`; `day = floor(total/1440)+1`; `hour`, `minute` do minuto do dia.
-  - 🐞 **KD-01**: a divisão em ponto flutuante faz o `floor` perder 1 minuto em ~12% das fronteiras exatas de segundo (ex.: 21 000 ms → 20 min). Nos testes normais, a amostragem é feita no meio do segundo [CLK-02].
+  `elapsedGameMinutes = floor((now − clockStartedAt) × 1440 / (realMinutesPerGameDay × 60000))`; `day = floor(total/1440)+1`; `hour`, `minute` do minuto do dia.
+  - ✅ **KD-01 corrigido (Sprint 02)**: a divisão em etapas fazia o `floor` perder 1 minuto em ~12% das fronteiras exatas de segundo (ex.: 21 000 ms → 20 min). A multiplicação inteira antes da única divisão torna o resultado exato [CLK-14..16].
 - **Timestamp real × tempo simulado**: o relógio é sempre *derivado* do timestamp real; não há "pausa". Fechar o jogo não congela o tempo (elapsed offline conta) [CLK-06, CLK-I-01, ECO-I-04, ECO-I-08].
 
-### 1.2 Dia/noite — `getTimeStage` ✅ (com divergência documental)
+### 1.2 Dia/noite — `getTimeStage` ✅
 - Código: **DAY = 06:00–17:59**, **NIGHT = 18:00–05:59** [CLK-09].
-- ⚠️ JSDoc diz 20:00 → 05:59 em casa e 06:00 → 19:59 trabalhando. **Código e JSDoc divergem** (O-02). O comportamento testado é o do código (18:00).
+- ✅ O JSDoc dizia 20:00 → 05:59 (O-02). Foi corrigido na Sprint 02 para o comportamento real (18:00), sem mudar as fronteiras.
+- **Aparência (Sprint 02):** céu, neblina, luzes, janelas e luzes das casas usam a curva contínua de `lib/game/dayNight.ts` (05:00–07:00 e 18:00–20:00), derivada do mesmo relógio, sem estado entre quadros, igual após F5 [CLK-17..23, UI-41..44]. Só os prédios e a iluminação seguem essa curva; o estado de trabalho continua no estágio discreto do servidor.
 - A partir de 07:00, a primeira virada para NIGHT ocorre após 660 s reais [CLK-11, CLK-I-01].
 - O servidor guarda `timeStage` numérico (1 = DAY, 0 = NIGHT) e, quando ele muda numa leitura/ação, atualiza `workState` dos cidadãos (`updateCitizenWorkStates`): na virada para NIGHT, quem está em `WORK` passa a `TO_HOME` [CID-04, CID-05, CID-I-07].
-- O cliente (`hooks/useGame.tsx`) roda um `setInterval` de 1 s e envia `SYNC_TIME_STAGE` quando o estágio calculado localmente muda.
+- O cliente (`hooks/useGame.tsx`) roda um `setInterval` de 1 s e envia `SYNC_TIME_STAGE` quando o estágio calculado localmente muda. Desde a Sprint 02, uma falha é repetida com espera exponencial (5 s → 60 s), sem pedidos simultâneos [CLK-25..28].
 
 ### 1.3 Modelo legado — `lib/game/time.ts` 🟡
 `createGameTime()` ainda é chamado na criação e na reconciliação e o campo `gameTime` é **gravado mas nunca lido** para decisões. A fonte de verdade é `clock.ts`. Mantido por compatibilidade; candidato a remoção futura documentada (O-03) [TIM-01].
@@ -160,7 +161,7 @@ Normalização em `sanitizePolicy` (`server.ts`): alíquotas 0–100 (`TAX_RATE_
 
 | Tema | Observado (testado) | Desejado / pendente | Ref. |
 |---|---|---|---|
-| Minuto do relógio | perde 1 min em fronteiras exatas | 1 s = 1 min exato | KD-01 · S02 |
+| Minuto do relógio | ✅ 1 s = 1 min exato (corrigido na S02) | — | KD-01 · S02 |
 | Previsão do Gabinete | conta casas vagas | mesma base do servidor | KD-02 · S01 |
 | Unidade do orçamento | por tick de 30 s, rotulado "/ mês" | unidade confirmada | O-08 · S01 |
 | Saldo inicial | −318/tick | decisão de balanceamento | ECO-06 · S01 |

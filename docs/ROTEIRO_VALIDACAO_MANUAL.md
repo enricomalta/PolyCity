@@ -2,6 +2,8 @@
 
 > Consolidado em 2026-12-14, na aprovação final do roadmap (PR #8).
 > **A aprovação do planejamento não homologa as mecânicas implementadas.** As Sprints 00, 00.1 e 01 continuam **AGUARDANDO VALIDAÇÃO** até o proprietário executar este roteiro e registrar o resultado. A 00.2 já foi aprovada e aparece aqui só como verificação de regressão.
+>
+> **Atualização (2026-12-14):** as Sprints 00, 00.1 e 01 foram **aprovadas** pelo proprietário, com ressalvas (resultado em §7). O roteiro de §1 a §6 foi preservado como referência. O roteiro da **Sprint 02** (AGUARDANDO VALIDAÇÃO) está em §8.
 > Este documento reúne em um só roteiro os passos de `docs/TESTES.md` §7, `docs/BASELINE_0.6.0.2.md` §9.6, `docs/sprints/SPRINT_01.md` §6 e §9 e `docs/VALIDACAO_LOCAL.md`. Os detalhes de cada passo continuam nesses documentos.
 
 ## 0. Ambiente
@@ -21,8 +23,8 @@
 |---|---|---|
 | 1.1 | `pnpm install --frozen-lockfile` | sem erro e sem alterar o lockfile |
 | 1.2 | `pnpm lint` / `pnpm typecheck` | 0 problemas / sem erros |
-| 1.3 | `pnpm test` | **431 aprovados + 6 falhas esperadas (437)**. As falhas esperadas são KD-01, 03, 04, 06, 12 e 19 |
-| 1.4 | `pnpm test:matrix` | `docs/MATRIZ_DE_TESTES.md` regenerada com 437 casos (descartar a alteração depois, se não houver mudança real) |
+| 1.3 | `pnpm test` | **450 aprovados + 5 falhas esperadas (455)** na `newArena` depois da Sprint 02. As falhas esperadas são KD-03, 04, 06, 12 e 19; o KD-01 foi corrigido na 02. Na época da homologação das Sprints 00/00.1/01: 431 + 6 (437) |
+| 1.4 | `pnpm test:matrix` | `docs/MATRIZ_DE_TESTES.md` regenerada com 455 casos (descartar a alteração depois, se não houver mudança real) |
 | 1.5 | `CI_GATE_BUILD=offline pnpm test:ci` (ou `pnpm test:ci` com internet) | "APROVADO" |
 | 1.6 | `pnpm test:emulator:auth` / `pnpm test:emulator` (Java 21) | AEM-01..04 / EMU-01..16 aprovados. O EMU-14 tem histórico de instabilidade ocasional: repetir uma vez e registrar |
 | 1.7 | `pnpm test:e2e` / `pnpm test:e2e:webkit` | E2E-01..04 aprovados (WebKit ≠ Safari real) |
@@ -32,7 +34,7 @@
 | # | Passo | Esperado |
 |---|---|---|
 | 2.1 | Ler `README.md` (seção Documentação) e abrir os links | todos abrem. O planejamento está marcado como 📋 e não descreve código pronto |
-| 2.2 | Conferir `docs/BASELINE_0.6.0.2.md` e `docs/ROADMAP.md` (tabela de KDs) | cada KD aberto tem sprint de destino: 01→02, 03/12/19→03, 06→07, 04→13 |
+| 2.2 | Conferir `docs/BASELINE_0.6.0.2.md` e `docs/ROADMAP.md` (tabela de KDs) | cada KD aberto tem sprint de destino: 03/12/19→03, 06→00.4 (D-13), 04→13. KD-01 corrigido na 02 |
 | 2.3 | Conferir `docs/PROGRESSO.md` | status coerentes: 00.2 APROVADA; 00, 00.1 e 01 aguardando validação |
 | 2.4 | Smoke manual: `/` → JOGAR → convidado | a página carrega sem erro no console (exceto avisos conhecidos de desenvolvimento) |
 
@@ -77,7 +79,7 @@ Valores esperados com a política padrão (`docs/sprints/SPRINT_01.md` §3, §6 
 
 | Item | Situação atual | Sprint |
 |---|---|---|
-| KD-01 | Relógio pode perder 1 min em fronteira exata de segundo | 02 |
+| ~~KD-01~~ | ✅ Corrigido na Sprint 02 (CLK-14..16); validação junto com a 02 (§8) | 02 |
 | KD-03 | Spawn de moradores ignora energia e água | 03 |
 | KD-12 / KD-19 | `MOVE` via API ignora a regra de terreno; mensagem com caractere corrompido | 03 |
 | KD-06 | Desgaste das vias depende do padrão de acesso | 00.4 (antecipado da 07, D-13) |
@@ -91,8 +93,53 @@ Valores esperados com a política padrão (`docs/sprints/SPRINT_01.md` §3, §6 
 
 | Sprint | Itens | Resultado (OK / falha / não executado) | Observações | Decisão do proprietário |
 |---|---|---|---|---|
-| 00 | §1, §2 | | | ☐ Aprovar ☐ Reprovar |
-| 00.1 | §1.6–1.7, §3 | | | ☐ Aprovar ☐ Reprovar |
-| 01 | §4 | | | ☐ Aprovar ☐ Reprovar |
+| 00 | §1, §2 | Parcial: ver §7 | Aprovação com base nos resultados automatizados e na validação manual parcial | ☑ Aprovar (2026-12-14, com ressalvas) |
+| 00.1 | §1.6–1.7, §3 | Parcial: ver §7 | Criação de cidade nova (§3.2) **não executada** | ☑ Aprovar (2026-12-14, com ressalvas) |
+| 01 | §4 | Parcial: ver §7 | Criação de cidade nova (§4.1) **não executada** | ☑ Aprovar (2026-12-14, com ressalvas) |
 
-Registrar o resultado em `docs/PROGRESSO.md`. Falhas devem trazer passo, esperado × obtido, navegador ou dispositivo e, se possível, captura e console. Itens não executados ficam como **não executado**, nunca como aprovados. A Sprint 02 só começa com a validação da 01 e autorização expressa.
+Registrar o resultado em `docs/PROGRESSO.md`. Falhas devem trazer passo, esperado × obtido, navegador ou dispositivo e, se possível, captura e console. Itens não executados ficam como **não executado**, nunca como aprovados.
+
+## 7. Resultado registrado (2026-12-14)
+
+Registro **somente** do que o proprietário declarou ter executado. O ambiente (local ou hospedado) não foi informado.
+
+| Funcionalidade validada manualmente | Resultado | Itens do roteiro relacionados (correspondência **parcial**) |
+|---|---|---|
+| Carregamento de cidade existente | OK | §2.4 (smoke) |
+| Construção de residência | OK | §3.3 (parte "casa"), §4.4 (parte) |
+| Demolição de residência | OK | §3.3 (parte "demolir") |
+| Receitas e despesas municipais | OK | §4.2 / §4.4 (exibição no Gabinete; os valores exatos da cidade nova não foram declarados) |
+| Alteração de impostos | OK | §3.5, §4.6 (parte) |
+| Persistência após recarregamento | OK | §3.5 (recarregar), §4.12 (parte) |
+
+**Não executados** (não declarados pelo proprietário):
+- §1 (gate local, opcional; a CI executou);
+- §2.1–2.3;
+- **§3.2 e §4.1, criação de cidade nova** (já existia uma cidade cadastrada);
+- §3.1, §3.4, §3.6–3.10;
+- §4.3, §4.5, §4.7–4.13.
+
+Nenhum desses itens é declarado como aprovado. A aprovação das sprints é uma decisão do proprietário, tomada com base nos resultados automatizados e na validação parcial acima.
+
+## 8. Sprint 02 — dia/noite, céu, iluminação e sincronização (AGUARDANDO VALIDAÇÃO)
+
+O relógio começa às 07:00 de cada cidade nova e avança 1 minuto de jogo por segundo real. As 18:00 chegam 11 min reais depois das 07:00, e um dia inteiro dura 24 min reais. Basta acompanhar o relógio do HUD: não há relógio de teste na interface. Usar uma cidade existente (emulador / `demo-polycity`), com algumas casas ocupadas.
+
+| # | Passo | Esperado |
+|---|---|---|
+| 8.1 | Abrir a cidade e anotar o horário do HUD | Aparência coerente com o horário logo ao carregar (dia claro entre 07:00 e 18:00; noite escura entre 20:00 e 05:00) |
+| 8.2 | Acompanhar o HUD por 60 s | O minuto avança 1 a cada segundo, sem pular nem repetir minuto (KD-01) |
+| 8.3 | **Entardecer sem recarregar:** observar de 17:50 a 20:10 | Céu, neblina e luz escurecem **continuamente** de 18:00 a 20:00. Às 19:00 o céu está a meio caminho; às 20:00 é noite plena, igual à baseline. As janelas das casas ocupadas acendem em degraus (18:27, 18:50, 19:11, 19:34) até o brilho pleno. **Não pode** ficar "meio escuro" depois das 20:00 |
+| 8.4 | **F5 em cada etapa:** recarregar às ~18:30, 19:00, 22:00, 00:00 (virada de dia), 05:30 e 06:30 | Após a recarga, a aparência (céu, luz, janelas) é a mesma de antes do F5, com a mínima diferença de alguns segundos de jogo |
+| 8.5 | **Amanhecer:** observar de 04:50 a 07:10 | O céu clareia continuamente de 05:00 a 07:00. As janelas diminuem (05:27 e 05:50) e apagam às 06:00 |
+| 8.6 | **Desempenho:** painel F3 aberto durante a virada das 18:00 e das 06:00 | Sem congelamento na virada e sem queda de FPS atribuível à transição. Registrar FPS e máquina (sem mascaramento; GPU real) |
+| 8.7 | **Período offline:** fechar a aba por 3–5 min reais e reabrir | O HUD mostra o horário avançado. Céu, luz e prédios já aparecem corretos para esse horário, sem precisar de outro F5 |
+| 8.8 | **Rede instável:** DevTools → Network → Offline por ~10 s, cobrindo as 18:00 (ex.: 17:55 → 18:05); depois Online | Céu e janelas mudam mesmo offline. Ao voltar, em até ~5–10 s, os moradores passam a voltar para casa (o tráfego segue o servidor). Antes, isso só acontecia com F5 |
+| 8.9 | **Viagens dia/noite:** observar às 06:00 e às 18:00 | Às 06:00 os moradores vão ao trabalho; às 18:00 voltam para casa. Comportamento igual ao anterior |
+| 8.10 | **Mobile:** DevTools iPhone 12 Pro, retrato e paisagem, durante uma transição | Mesma aparência e sem travamento (WebKit automatizado ≠ Safari real) |
+
+Registrar em `docs/PROGRESSO.md`: passo, resultado (OK / falha / não executado), navegador ou dispositivo e, em caso de falha, horário do HUD, captura e console.
+
+| Sprint | Itens | Resultado | Observações | Decisão do proprietário |
+|---|---|---|---|---|
+| 02 | §8.1–8.10 | | | ☐ Aprovar ☐ Reprovar |

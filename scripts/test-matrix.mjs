@@ -71,7 +71,6 @@ for (const [area] of [...AREAS, ["Outros"]]) {
 // Sprint de destino dos defeitos remanescentes (consolidação da baseline,
 // definida pelo proprietário; KD-06 antecipado para a 00.4 em 2026-12-14, D-13). O estado vem do resultado real desta execução.
 const KD_TARGET = {
-  "KD-01": "02",
   "KD-03": "03",
   "KD-04": "13",
   "KD-06": "00.4 (antecipado da 07, D-13)",
@@ -84,6 +83,7 @@ const KD_PROMOTED = {
   "KD-02": { sprint: "01", ids: ["UI-20", "UI-21", "UI-22"] },
   "KD-13": { sprint: "01", ids: ["UI-30", "UI-31", "UI-32", "UI-33", "UI-34"] },
   "KD-14": { sprint: "01", ids: ["PER-06", "PER-07", "PER-08"] },
+  "KD-01": { sprint: "02", ids: ["CLK-14", "CLK-15", "CLK-16"] },
 }
 lines.push(
   "## Distribuição dos defeitos remanescentes (consolidação da baseline)",

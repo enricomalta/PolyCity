@@ -6,7 +6,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react"
 import {
@@ -27,6 +26,7 @@ import type {
 } from "@/types/game"
 
 import { gameService } from "@/services/game"
+import { createStageSyncTracker } from "@/lib/game/dayNight"
 import { DEFAULT_CITY_ID } from "@/lib/game/constants"
 import {
   applyOccupancy,
@@ -238,9 +238,6 @@ export function GameProvider({
   const [buildRotation, setBuildRotation] =
     useState(0)
 
-  const lastClockStageRef =
-    useRef<"DAY" | "NIGHT" | null>(null)
-
   // ---------------------------------------------------------------------------
   // Terrain
   // ---------------------------------------------------------------------------
@@ -310,26 +307,26 @@ export function GameProvider({
         Date.now(),
       ).stage
 
-    lastClockStageRef.current =
-      initialStage
+    // Sprint 02: a verificação continua a 1 Hz (setInterval, nunca por quadro).
+    // Antes, uma falha de rede no SYNC_TIME_STAGE era ignorada e nunca
+    // repetida: o estágio de trabalho ficava no período anterior até o F5.
+    // O rastreador repete a falha (intervalo mínimo e limite de tentativas) e
+    // evita pedidos simultâneos. A resposta do servidor é autoritativa.
+    const tracker =
+      createStageSyncTracker(initialStage)
 
     const intervalId =
       window.setInterval(() => {
+        const now = Date.now()
         const currentStage =
           createGameClock(
             city.clockStartedAt,
-            Date.now(),
+            now,
           ).stage
 
-        if (
-          currentStage ===
-          lastClockStageRef.current
-        ) {
+        if (!tracker.tick(currentStage, now)) {
           return
         }
-
-        lastClockStageRef.current =
-          currentStage
 
         void gameService
           .performAction(
@@ -340,13 +337,16 @@ export function GameProvider({
           )
           .then((res) => {
             if (!res.success) {
+              tracker.fail(Date.now())
               return
             }
 
+            tracker.succeed()
             setState(res.state)
           })
           .catch(() => {
-            // sincronização silenciosa
+            // sincronização silenciosa; nova tentativa pelo rastreador
+            tracker.fail(Date.now())
           })
       }, 1000)
 

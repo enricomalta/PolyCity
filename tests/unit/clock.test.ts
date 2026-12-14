@@ -20,8 +20,8 @@ describe("lib/game/clock — createGameClock", () => {
   })
 
   it("CLK-02: 1 segundo real avança exatamente 1 minuto de jogo (meio de cada segundo, 3 dias)", () => {
-    // Amostra no meio de cada segundo. Nas fronteiras EXATAS de segundo existe
-    // um erro de ponto flutuante conhecido (KD-01, tests/regression/pending).
+    // Amostra no meio de cada segundo. As fronteiras EXATAS de segundo
+    // (antigo KD-01) são cobertas por CLK-14/CLK-15.
     for (let seconds = 0; seconds <= 3 * 24 * 60; seconds++) {
       const clock = createGameClock(T0, T0 + seconds * REAL_SECOND + 500)
       expect(clock.totalMinutes).toBe(420 + seconds)
@@ -69,9 +69,8 @@ describe("lib/game/clock — createGameClock", () => {
 
 describe("lib/game/clock — dia/noite (getTimeStage)", () => {
   // Comportamento real do código: DIA de 06:00 até 17:59, NOITE de 18:00 até
-  // 05:59. O comentário JSDoc do arquivo cita 20:00, o que diverge do código
-  // (registrado em docs/SIMULACAO.md). O teste fixa o comportamento atual
-  // como baseline, não como regra futura aprovada.
+  // 05:59. Na Sprint 02 o JSDoc (que citava 20:00) foi corrigido para
+  // descrever este comportamento; as fronteiras não mudaram.
   it.each([
     [0, "NIGHT"],
     [5 * 60 + 59, "NIGHT"],
@@ -92,6 +91,38 @@ describe("lib/game/clock — dia/noite (getTimeStage)", () => {
   it("CLK-11: transição dia→noite ocorre 11 min reais após o início (07:00 → 18:00)", () => {
     expect(createGameClock(T0, T0 + 659 * REAL_SECOND).stage).toBe("DAY")
     expect(createGameClock(T0, T0 + 660 * REAL_SECOND).stage).toBe("NIGHT")
+  })
+})
+
+// KD-01 (Sprint 02): promovido de tests/regression/pending/pure-logic.test.ts.
+// A regra desejada virou teste normal; a evidência (21 000 ms → 20 min) foi apagada.
+describe("lib/game/clock — fronteiras exatas de segundo (KD-01 corrigido)", () => {
+  it("CLK-14: 1 s real = 1 min exato em toda fronteira de segundo (3 dias; ex-KD-01)", () => {
+    for (let s = 0; s <= 3 * 24 * 60; s++) {
+      expect(createGameClock(0, s * 1000).totalMinutes).toBe(420 + s)
+    }
+    // Caso da evidência original: 21 000 ms = 21 min (antes: 20).
+    expect(createGameClock(0, 21_000).totalMinutes).toBe(420 + 21)
+    expect(createGameClock(T0, T0 + 21 * REAL_SECOND).totalMinutes).toBe(420 + 21)
+  })
+
+  it("CLK-15: fronteiras exatas também valem longe da época e em décadas de jogo contínuo", () => {
+    const decade = 10 * 365 * 24 * 60 * REAL_MINUTE
+    for (const base of [T0, T0 + decade]) {
+      for (let s = 0; s < 2_000; s++) {
+        const elapsed = base - T0 + s * REAL_SECOND
+        expect(createGameClock(T0, T0 + elapsed).totalMinutes).toBe(420 + elapsed / REAL_SECOND)
+        // 1 ms antes da fronteira ainda é o minuto anterior.
+        if (elapsed > 0) expect(createGameClock(T0, T0 + elapsed - 1).totalMinutes).toBe(420 + elapsed / REAL_SECOND - 1)
+      }
+    }
+  })
+
+  it("CLK-16: configuração injetável não reintroduz o erro (12 min reais por dia → 0,5 s por minuto)", () => {
+    const config = { realMinutesPerGameDay: 12, initialGameMinute: 0 }
+    for (let m = 0; m <= 2 * 1440; m++) {
+      expect(createGameClock(0, m * 500, config).totalMinutes).toBe(m)
+    }
   })
 })
 

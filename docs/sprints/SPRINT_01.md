@@ -1,6 +1,6 @@
 # Sprint 01 — Economia e arrecadação
 
-**Destino:** 0.7.0 | **Pré-requisito:** Sprint 00 aprovada; baseline 0.6.0.2 | **Status:** AGUARDANDO VALIDAÇÃO
+**Destino:** 0.7.0 | **Pré-requisito:** Sprint 00 aprovada; baseline 0.6.0.2 | **Status:** **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial, `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7)
 
 ## Prompt ao Arena
 Leia `docs/PROMPT_MESTRE.md`, `docs/ROADMAP.md`, `docs/TESTES.md` e a baseline registrada na Sprint 00. Execute o gate cumulativo e atualize documentação e progresso. Execute exclusivamente esta sprint. Antes de modificar, confira HEAD, alterações locais, diagnóstico e testes existentes; preserve o comportamento fora do escopo.

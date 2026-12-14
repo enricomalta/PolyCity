@@ -5,11 +5,11 @@
 
 | Sprint | Entrega (ROADMAP) | Status | Hash base | Hash final | Evidências | Bloqueios / decisões |
 |---|---|---|---|---|---|---|
-| 00 | Documentação, testes automatizados, CI e baseline | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | commit da consolidação (`v0.6.0.3: establish documentation, automated tests and technical baseline`; hash no `git log`) | `docs/BASELINE_0.6.0.2.md` §1–8, `docs/MATRIZ_DE_TESTES.md`, `docs/TESTES.md` | Bloqueios do relatório → Sprint 00.1 |
-| 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **AGUARDANDO VALIDAÇÃO MANUAL** (itens executados aprovados tecnicamente na consolidação) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
+| 00 | Documentação, testes automatizados, CI e baseline | **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial; ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | `986e8cb` | commit da consolidação (`v0.6.0.3: establish documentation, automated tests and technical baseline`; hash no `git log`) | `docs/BASELINE_0.6.0.2.md` §1–8, `docs/MATRIZ_DE_TESTES.md`, `docs/TESTES.md` | Bloqueios do relatório → Sprint 00.1 |
+| 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial; ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
 | 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **APROVADA** (proprietário, 2026-12-14) | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
-| 01 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | **AGUARDANDO VALIDAÇÃO** | `1bf11db` | PR #6 → `b85cc08`; retificação PR #7 → `f63c7eb` | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
-| 02 | Dia/noite, céu, iluminação e sincronização | PENDENTE | | | | KD-01 |
+| 01 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial; ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | `1bf11db` | PR #6 → `b85cc08`; retificação PR #7 → `f63c7eb` | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
+| 02 | Dia/noite, céu, iluminação e sincronização | **AGUARDANDO VALIDAÇÃO** | `8df2290` | PR #10 → merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_02.md` §Registro; roteiro manual `docs/ROTEIRO_VALIDACAO_MANUAL.md` §8; CLK-14..28, UI-40..44 | **KD-01 corrigido e promovido** (CLK-14..16). 5 falhas esperadas preservadas (KD-03, 04, 06, 12, 19) |
 | 00.3 | Migração para Supabase e PostgreSQL + contrato territorial | PENDENTE · 📋 | | | | ordem aprovada (D-01: depois da 02); projeto `polycity-dev` criado (D-09); AR-02/04/05/06 |
 | 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); **KD-06** (antecipado da 07, D-13) |
 | 00.5 | Escalabilidade e observabilidade | PENDENTE · 📋 | | | | reavaliação de P2/P3/P7 (sem implementar) |
@@ -58,6 +58,49 @@
 | 41 | Escalabilidade e balanceamento final | PENDENTE · 📋 | | | |  |
 | 42 | Release 1.0.0 | PENDENTE · 📋 | | | |  |
 
+## Sprint 02 — registro
+
+- **Data:** 2026-12-14. **Base:** `newArena` @ `8df2290` (igual a `fc894c0` em conteúdo; os commits `f2f01e8`/`8df2290` do proprietário não alteram a árvore).
+- **Autorização:** homologação das Sprints 00, 00.1 e 01 e início da Sprint 02 pelo proprietário (2026-12-14). A Sprint 00.3 **não** foi iniciada.
+- **Causa principal:** `LiveDayNightController` chamava `clock.getDelta()` dentro do `useFrame`. O R3F já consome o delta antes dos callbacks, então o fator de suavização ficava ≈ 0 e o céu congelava no valor do carregamento. Por isso o escurecimento ficava incompleto às 19h e só o F5 corrigia.
+- **Outras causas:**
+  - fundo e neblina dependiam do estágio do servidor e eram recriados a cada troca;
+  - janelas e luzes das casas dependiam da ida e volta do `SYNC_TIME_STAGE`;
+  - uma falha de rede nesse pedido nunca era repetida;
+  - KD-01: `floor` sobre divisão em ponto flutuante.
+- **Solução:**
+  - `lib/game/dayNight.ts` é a fonte única, com a curva e a paleta da baseline;
+  - controlador determinístico, sem `getDelta`;
+  - prédios no mesmo relógio, via `hooks/useDayNightVisual.ts` (1 Hz, re-render só nos degraus);
+  - repetição do `SYNC_TIME_STAGE` com espera exponencial;
+  - KD-01 corrigido com aritmética inteira em `createGameClock`.
+  - Detalhes em `docs/sprints/SPRINT_02.md`.
+- **Testes:**
+  - lint e typecheck sem erros;
+  - Vitest **450 aprovados + 5 falhas esperadas (455)**;
+  - `test:coverage` aprovado (`clock.ts` e `dayNight.ts` com 100%);
+  - `CI_GATE_BUILD=offline pnpm test:ci` **APROVADO**;
+  - matriz com 455 casos;
+  - E2E, emuladores e WebKit rodam na CI; no sandbox ficaram **não executados** (sem browsers Playwright nem Java).
+- **Falhas esperadas preservadas:** KD-03, KD-12, KD-19 → 03 · KD-06 → 00.4 · KD-04 → 13. O KD-01 foi corrigido na própria sprint de destino (02), como exige o critério de encerramento do roadmap.
+- **Supabase:** nenhuma mudança de persistência, contrato de dados ou variável. O `SYNC_TIME_STAGE` continua sendo uma ação automática; pela D-15, ela não caracteriza atividade do jogador (critérios na 00.4).
+- **Status:** **AGUARDANDO VALIDAÇÃO** (roteiro em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §8).
+
+## Homologação das Sprints 00, 00.1 e 01 (2026-12-14)
+
+- **Decisão do proprietário:** as três sprints estão **APROVADAS**, considerando os resultados automatizados (CI verde em todos os merges) e a validação manual feita por ele.
+- **Funcionalidades validadas manualmente** (relato do proprietário; ambiente não informado):
+  - carregamento de cidade existente;
+  - construção de residência;
+  - demolição de residência;
+  - receitas e despesas municipais;
+  - alteração de impostos;
+  - persistência após recarregamento.
+- **Ressalvas** (registradas sem declarar execução):
+  - a **criação de nova cidade não foi executada** manualmente (já existia uma cidade cadastrada): roteiro §3.2 e §4.1;
+  - os demais passos do roteiro consolidado **não** foram declarados como executados e ficam como **não executados**. Entre eles: guarda de produção, concorrência em duas abas, renomeação, inspector, payload inválido, mobile, regressão noturna da 00.2, valores exatos do Gabinete, caixa negativo, retificação A/B/C e save antigo;
+  - a correspondência item a item está em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7.
+
 ## Planejamento — expansão do roadmap (2026-12-14, ✅ planejamento aprovado)
 
 - **Base:** `newArena` @ `f63c7eb`. Trabalho só de documentação: nenhuma funcionalidade, migration, dependência ou mudança de versão.
@@ -75,8 +118,8 @@
 
 | Versão | Sprints | Aprovadas | Aguardando validação | Pendentes | Observação |
 |---|---|---|---|---|---|
-| baseline / técnica | 00, 00.1, 00.2 | 1 (00.2) | 2 (00, 00.1) | 0 | — |
-| 0.7.0 | 01–16 + 00.3–00.5 (19) | 0 | 1 (01) | 18 | 00.3/00.4 são GG; o peso real da 0.7.0 está nelas e na 07/12 |
+| baseline / técnica | 00, 00.1, 00.2 | 3 (00, 00.1 com ressalvas; 00.2) | 0 | 0 | — |
+| 0.7.0 | 01–16 + 00.3–00.5 (19) | 1 (01, com ressalvas) | 1 (02) | 17 | 00.3/00.4 são GG; o peso real da 0.7.0 está nelas e na 07/12 |
 | 0.8.0 | 17–20 + 17.1–17.3, 19.1 (8) | 0 | 0 | 8 | — |
 | 0.9.0 | 21–27 (7) | 0 | 0 | 7 | — |
 | 0.10.0 | 28–33 (6) | 0 | 0 | 6 | — |

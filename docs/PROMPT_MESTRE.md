@@ -147,5 +147,10 @@ O planejamento das 52 sprints foi aprovado com as decisões D-01..D-09 (`docs/RO
 - **Atividade do jogador (D-15):** requisição automática, polling ou reconexão não caracteriza, sozinha, uma nova sessão ativa. Os critérios são definidos na 00.4. O R-09 continua aberto até a correção do KD-06 ser implementada e aprovada.
 - **Escopo:** a aprovação **não** homologa sprints implementadas e **não** autoriza migrations, deploy nem início de sprint.
 
+### Homologação e Sprint 02 (2026-12-14)
+- **Sprints 00, 00.1 e 01 APROVADAS** pelo proprietário, com ressalvas de validação manual parcial (`docs/ROTEIRO_VALIDACAO_MANUAL.md` §7). A criação de cidade nova não foi executada manualmente.
+- **Sprint 02** implementada (dia/noite com fonte única, KD-01 corrigido) e **AGUARDANDO VALIDAÇÃO**. A Sprint 00.3 só começa com autorização expressa.
+- KDs abertos: 03 KD-03/12/19; 00.4 KD-06; 13 KD-04 (5 `it.fails`).
+
 ## Modo de entrega
 Os arquivos em `docs/sprints/` são prompts operacionais, não código implementado. Mantenha `docs/PROGRESSO.md` com status, hash, testes e pendências e `docs/CHANGELOG.md` com alterações verificadas. Leia `ROADMAP.md` para dependências, incluindo a distribuição dos defeitos conhecidos (KD) por sprint. Ao final, integre em `newArena` conforme "Fluxo de branches" e "Encerramento de sprint". Não iniciar outra sprint sem aprovação.

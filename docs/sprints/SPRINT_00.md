@@ -1,6 +1,6 @@
 # Sprint 00 — Documentação, infraestrutura de testes e baseline
 
-**Baseline:** 0.6.0.2 | **Destino:** preparação para 0.7.0 | **Status:** PENDENTE | **Dependências:** nenhuma sprint de gameplay.
+**Baseline:** 0.6.0.2 | **Destino:** preparação para 0.7.0 | **Status:** **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial, `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | **Dependências:** nenhuma sprint de gameplay.
 
 ## Prompt ao Arena
 Leia `docs/PROMPT_MESTRE.md`, `docs/ROADMAP.md` e este arquivo. Execute somente a Sprint 00. Inspecione o repositório inteiro, os contratos e os scripts reais antes de editar. O snapshot de referência do planejamento é `6e7936e3d6726aabb32afbb6e7991d10c589a3d5`; compare com HEAD, preserve mudanças locais e não faça commit, push ou deploy sem autorização. Não execute as sprints 01–20 nesta etapa.

@@ -14,7 +14,7 @@ export interface GameClockConfig {
   /**
    * Quantos minutos reais representam um dia inteiro no jogo.
    *
-   * 20 minutos reais = 1 dia do jogo.
+   * Padrão: 24 minutos reais = 1 dia do jogo (1 s real = 1 min de jogo).
    */
   realMinutesPerGameDay: number
 
@@ -26,6 +26,10 @@ export interface GameClockConfig {
   initialGameMinute: number
 }
 
+export const MINUTES_PER_GAME_DAY = 1440
+
+const MS_PER_REAL_MINUTE = 60_000
+
 export const DEFAULT_GAME_CLOCK_CONFIG: GameClockConfig = {
   realMinutesPerGameDay: 24,
   initialGameMinute: 7 * 60,
@@ -34,10 +38,14 @@ export const DEFAULT_GAME_CLOCK_CONFIG: GameClockConfig = {
 /**
  * Retorna o estágio do dia com base no horário.
  *
- * Atualmente:
+ * Comportamento vigente (fixado por CLK-09/CLK-11):
  *
- * 20:00 → 05:59 = moradores em casa
- * 06:00 → 19:59 = moradores trabalhando
+ * 18:00 → 05:59 = NIGHT (moradores em casa)
+ * 06:00 → 17:59 = DAY (moradores trabalhando)
+ *
+ * O estágio é discreto e governa o estado de trabalho no servidor. A
+ * aparência do céu e das luzes usa a curva contínua de `lib/game/dayNight.ts`,
+ * derivada do mesmo relógio (Sprint 02).
  */
 export function getTimeStage(
   minuteOfDay: number,
@@ -70,16 +78,18 @@ export function createGameClock(
   now: number = Date.now(),
   config: GameClockConfig = DEFAULT_GAME_CLOCK_CONFIG,
 ): GameClock {
-  const realElapsedMinutes =
-    Math.max(0, now - startedAt) / 60000
-
-  const gameDaysElapsed =
-    realElapsedMinutes /
-    config.realMinutesPerGameDay
-
+  // KD-01 (Sprint 02): a versão anterior dividia em etapas
+  // ((ms / 60000) / 24 * 1440) e o `floor` perdia 1 minuto em fronteiras
+  // exatas de segundo (21 000 ms → 20,999999999999996 → 20). Aqui a
+  // multiplicação inteira vem ANTES da única divisão: para ms inteiros, o
+  // quociente exato não sofre arredondamento para baixo.
   const elapsedGameMinutes =
     Math.floor(
-      gameDaysElapsed * 1440,
+      getElapsedGameMinutesPrecise(
+        startedAt,
+        now,
+        config,
+      ),
     )
 
   const totalMinutes =
@@ -107,6 +117,54 @@ export function createGameClock(
       minuteOfDay,
     ),
   }
+}
+
+/**
+ * Minutos de jogo decorridos desde `startedAt`, com fração (sem `floor`).
+ *
+ * Mesma aritmética de `createGameClock`: `Math.floor` deste valor é sempre o
+ * número de minutos inteiros do relógio. Usado pela cena para transições
+ * visuais contínuas (dia/noite) sem uma segunda fonte de tempo.
+ */
+export function getElapsedGameMinutesPrecise(
+  startedAt: number,
+  now: number = Date.now(),
+  config: GameClockConfig = DEFAULT_GAME_CLOCK_CONFIG,
+): number {
+  const elapsedMs =
+    Math.max(0, now - startedAt)
+
+  const msPerGameDay =
+    config.realMinutesPerGameDay *
+    MS_PER_REAL_MINUTE
+
+  return (
+    (elapsedMs * MINUTES_PER_GAME_DAY) /
+    msPerGameDay
+  )
+}
+
+/**
+ * Minuto do dia (0 ≤ valor < 1440) com fração, para a aparência dia/noite.
+ */
+export function getGameMinuteOfDayPrecise(
+  startedAt: number,
+  now: number = Date.now(),
+  config: GameClockConfig = DEFAULT_GAME_CLOCK_CONFIG,
+): number {
+  const total =
+    config.initialGameMinute +
+    getElapsedGameMinutesPrecise(
+      startedAt,
+      now,
+      config,
+    )
+
+  return (
+    ((total % MINUTES_PER_GAME_DAY) +
+      MINUTES_PER_GAME_DAY) %
+    MINUTES_PER_GAME_DAY
+  )
 }
 
 /**
