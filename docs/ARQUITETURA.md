@@ -112,7 +112,7 @@ sequenceDiagram
   G-->>U: atualiza estado / toast
 ```
 
-\* O desgaste das vias é aplicado só no GET (`getOrCreateCity`), não nas ações 🐞 KD-06.
+\* O desgaste das vias é aplicado só no GET (`getOrCreateCity`), não nas ações 🐞 KD-06 (correção antecipada para a Sprint 00.4, D-13).
 
 Pontos importantes do fluxo atual:
 - **Transação por requisição** (Sprint 00.1, KD-05 corrigido): leituras primeiro, escritas acumuladas em `PendingCityWrites` e aplicadas num único `tx.update`. A função é pura em relação ao mundo externo (sem efeitos antes do commit) e relê o relógio a cada tentativa, então a reexecução automática do Firestore não duplica cobrança, construção nem tick. Antes: leitura-modificação-escrita sem transação.

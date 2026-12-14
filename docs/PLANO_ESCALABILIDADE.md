@@ -22,6 +22,13 @@
 - RLS deny-by-default, `schema_version`, centavos inteiros e `command_id`.
 - **Contratos** de coordenadas globais e territórios (`docs/EXPANSAO_TERRITORIAL.md` §3), **sem** implementar a expansão.
 - Sem cutover de produção sem autorização.
+- **Regras de transição (D-14):**
+  - ambiente local e isolado para desenvolvimento e testes;
+  - nenhum teste destrutivo no banco hospedado;
+  - Firebase preservado;
+  - fonte autoritativa explícita em cada etapa (E0–E4), sem escrita dupla indiscriminada;
+  - sem fallback silencioso após a migração definitiva;
+  - credenciais fora de logs, documentação e commits (`docs/sprints/SPRINT_00.3.md` §4.1).
 
 ## 3. Sprint 00.4 — Motor de simulação e persistência inteligente (resumo)
 

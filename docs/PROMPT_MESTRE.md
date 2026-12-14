@@ -132,8 +132,19 @@ O planejamento das 52 sprints foi aprovado com as decisões D-01..D-09 (`docs/RO
 - **Offline:** reconciliação financeira limitada a **24 horas reais por período de ausência** (receitas e despesas), sem piso negativo e sem apagar dívidas. Implementação na Sprint 00.4.
 - **Coeficientes:** os da Sprint 01 estão aprovados provisoriamente.
 - **Supabase:** projeto `polycity-dev` criado. As variáveis aparecem só pelo nome (`.env.example`). Firebase continua ativo até o cutover autorizado.
-- **Desgaste offline (D-10):** mesmo limite de 24 horas por período contínuo de ausência para desgaste e deterioração (00.4), preservando o acumulado e sem processamento duplicado. Relógio e dia/noite ficam fora. A antecipação do KD-06 está pendente de decisão (R-09).
+- **Desgaste offline (D-10):** mesmo limite de 24 horas por período contínuo de ausência para desgaste e deterioração (00.4), preservando o acumulado e sem processamento duplicado. Relógio e dia/noite ficam fora. **KD-06 antecipado da 07 para a 00.4 (D-13)**, integrado ao motor de simulação e à reconciliação temporal. A distribuição vigente dos KDs fica: 02 KD-01; 03 KD-03/12/19; 00.4 KD-06; 13 KD-04.
 - **Ambiente (D-11):** Vercel Production é hoje o único ambiente hospedado (desenvolvimento e testes) e já tem as variáveis do Supabase. Nunca pedir nem registrar valores de credenciais.
+- **Transição do Supabase (D-14, Sprint 00.3):**
+  - desenvolvimento e testes em banco local isolado;
+  - nenhum teste destrutivo no banco hospedado;
+  - Firebase preservado;
+  - sem escritas simultâneas indiscriminadas;
+  - fonte autoritativa declarada em cada etapa;
+  - sem fallback silencioso para o Firebase após a migração definitiva;
+  - credenciais fora de logs, documentação e commits.
+  - A separação entre homologação e produção vem antes do lançamento oficial.
+  - Seleção do banco por `PERSISTENCE_BACKEND` = `firebase` | `postgresql` (D-16), implementada só na 00.3, com uma única fonte autoritativa por ambiente.
+- **Atividade do jogador (D-15):** requisição automática, polling ou reconexão não caracteriza, sozinha, uma nova sessão ativa. Os critérios são definidos na 00.4. O R-09 continua aberto até a correção do KD-06 ser implementada e aprovada.
 - **Escopo:** a aprovação **não** homologa sprints implementadas e **não** autoriza migrations, deploy nem início de sprint.
 
 ## Modo de entrega

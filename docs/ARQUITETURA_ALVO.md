@@ -74,6 +74,7 @@ Continua sendo **um único deploy Next.js**. O backend é organizado em módulos
   - A reconciliação acontece no primeiro acesso (modelo atual).
   - **Limite aprovado (D-03):** os lançamentos financeiros (receitas e despesas) de uma ausência ficam limitados a 24 horas reais, sem piso negativo e sem perdão de dívida. O limite é contado por ausência do jogador, nunca por execução do agendador (`docs/sprints/SPRINT_01.md` §10).
   - **Desgaste e deterioração (D-10):** mesmo limite de 24 horas por período contínuo de ausência, preservando o desgaste acumulado, com âncora própria e idempotente. Relógio global e dia/noite ficam fora do limite.
+  - **Atividade do jogador (D-15):** requisição automática, polling, reconexão e ações automáticas não encerram uma ausência. Os critérios confiáveis de atividade são definidos na 00.4.
   - Um *scheduler* de servidor é ⏳, avaliado na 00.4/00.5 conforme custo, por exemplo Supabase cron ou Edge Functions.
 - **AR-01:** a ocupação e as transições de trabalho hoje dependem do cliente (`useGame.tsx` envia `OCCUPY`, `ARRIVE_WORK` e `ARRIVE_HOME` quando o carro animado chega). Na 00.4/03 o servidor passa a decidir, e o cliente apenas anima o que o servidor decidiu.
 
@@ -108,6 +109,7 @@ Continua sendo **um único deploy Next.js**. O backend é organizado em módulos
 - **Migração de dados:**
   - Firestore → PostgreSQL por script idempotente, testado em emulador e banco local.
   - O cutover em produção só acontece com autorização expressa. As regras atuais do Firebase **não** mudam e o deny-all de produção é mantido até lá.
+  - **Transição (D-14):** etapas E0–E4 com **uma única fonte autoritativa por etapa**, desenvolvimento e testes em banco local isolado, nenhum teste destrutivo no banco hospedado, sem escrita dupla indiscriminada e **sem fallback silencioso** após a migração definitiva. A seleção é feita por `PERSISTENCE_BACKEND` = `firebase` | `postgresql` (D-16) (`docs/sprints/SPRINT_00.3.md` §4.1).
 - **Versão do esquema:** campo `schema_version` e migrações versionadas (⚠️ hoje não existe, ver **AR-05**).
 
 ## 7. Interiores e assets no cliente

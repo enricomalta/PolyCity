@@ -29,6 +29,16 @@ está oculto: o projeto `regression-pending` roda em `pnpm test` e `pnpm test:ci
 - Protocolo: as três regras desejadas passaram a falhar como `it.fails` ("Expect test to fail")
   depois da correção, e só então foram promovidas.
 
+## Redistribuição (2026-12-14, D-13 — só documentação)
+
+- **KD-06 → Sprint 00.4** (antecipado da 07). Por autorização do proprietário, só o **rótulo** do `describe`
+  em `server.test.ts` passou a citar "Sprint 00.4". As asserções e o `it.fails` continuam iguais até a correção efetiva.
+- Na promoção, a regra desejada é reformulada por mudança de contrato aprovada (D-10/D-15). São verificados:
+  ausência de duplicação, equivalência entre frequências de requisição para a mesma sequência de atividade
+  e ausência, limite de 24 h por ausência, preservação do acumulado, independência da renderização e
+  consistência entre abas (`docs/sprints/SPRINT_00.4.md` §11).
+- Distribuição vigente: KD-01 → 02 · KD-03, KD-12, KD-19 → 03 · KD-06 → 00.4 · KD-04 → 13.
+
 ## Convenção
 
 Cada defeito `KD-xx` tem dois testes:

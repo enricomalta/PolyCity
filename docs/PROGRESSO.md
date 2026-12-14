@@ -11,13 +11,13 @@
 | 01 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | **AGUARDANDO VALIDAÇÃO** | `1bf11db` | PR #6 → `b85cc08`; retificação PR #7 → `f63c7eb` | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
 | 02 | Dia/noite, céu, iluminação e sincronização | PENDENTE | | | | KD-01 |
 | 00.3 | Migração para Supabase e PostgreSQL + contrato territorial | PENDENTE · 📋 | | | | ordem aprovada (D-01: depois da 02); projeto `polycity-dev` criado (D-09); AR-02/04/05/06 |
-| 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); KD-06 ⏳ (R-09) |
+| 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); **KD-06** (antecipado da 07, D-13) |
 | 00.5 | Escalabilidade e observabilidade | PENDENTE · 📋 | | | | reavaliação de P2/P3/P7 (sem implementar) |
 | 03 | Imigração válida e emigração animada | PENDENTE | | | | KD-03, KD-12 (todas as construções; sem relevo), KD-19 |
 | 04 | Primeiro clique de demarcação de bairros | PENDENTE | | | | |
 | 05 | Mobile: câmera, gestos e HUD responsiva | PENDENTE | | | | |
 | 06 | Pontes contínuas e altura dos veículos | PENDENTE | | | | regras de pontes/transporte (2026-12-14) |
-| 07 | Fundação operacional dos serviços, verbas e manutenção | PENDENTE | | | | KD-06 |
+| 07 | Fundação operacional dos serviços, verbas e manutenção | PENDENTE | | | | KD-06 antecipado para a 00.4 (D-13); reparo de vias |
 | 08 | Resíduos, aterro, incineração e reciclagem | PENDENTE | | | | |
 | 09 | Saúde, doenças, poluição e cemitérios | PENDENTE | | | | |
 | 10 | Educação, segurança, prevenção e comunidade | PENDENTE | | | | |
@@ -68,6 +68,8 @@
 - **Status:** planejamento **aprovado** pelo proprietário (decisões D-01..D-09 em `docs/ROADMAP.md`). A aprovação não homologa sprints implementadas: 00, 00.1 e 01 seguem AGUARDANDO VALIDAÇÃO. A Sprint 02 não foi iniciada.
 - **Entrega:** PR #8 de documentação para a `newArena`. Aprovação final e merge autorizados pelo proprietário, com as decisões D-10..D-12.
 - **Validação manual consolidada das Sprints 00, 00.1 e 01:** `docs/ROTEIRO_VALIDACAO_MANUAL.md`.
+- **Decisões D-13..D-16 (2026-12-14, documentação e referências descritivas):** D-15 trata dos critérios de atividade e da reformulação do teste do KD-06; D-16 aprova `PERSISTENCE_BACKEND` (`firebase` | `postgresql`) para a 00.3. O mapeamento da matriz, o rótulo do teste e o comentário do código do KD-06 foram atualizados para "00.4", sem mudar asserções nem comportamento.
+- **Decisões D-13 e D-14 (2026-12-14, só documentação):** KD-06 antecipado da 07 para a 00.4; regras de ambiente e transição do Supabase para a 00.3. Nenhuma correção, teste, migration ou deploy foi feito. As Sprints 00, 00.1 e 01 continuam aguardando validação, e a 02 não foi iniciada.
 
 ### Progresso por versão (contagem de sprints ≠ esforço)
 

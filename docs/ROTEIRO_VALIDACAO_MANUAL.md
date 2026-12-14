@@ -80,7 +80,7 @@ Valores esperados com a política padrão (`docs/sprints/SPRINT_01.md` §3, §6 
 | KD-01 | Relógio pode perder 1 min em fronteira exata de segundo | 02 |
 | KD-03 | Spawn de moradores ignora energia e água | 03 |
 | KD-12 / KD-19 | `MOVE` via API ignora a regra de terreno; mensagem com caractere corrompido | 03 |
-| KD-06 | Desgaste das vias depende do padrão de acesso | 07 (ver R-09) |
+| KD-06 | Desgaste das vias depende do padrão de acesso | 00.4 (antecipado da 07, D-13) |
 | KD-04 | Opinião com 6 de 12 dimensões | 13 |
 | Offline | Reconciliação financeira e desgaste **ainda sem limite**. Os limites de 24 h (D-03/D-10) são planejados para a 00.4 | 00.4 |
 | Imposto de 100% | Lucrativo e sem consequência social além da felicidade (R-02) | 03, 11, 13, 25, 38 |

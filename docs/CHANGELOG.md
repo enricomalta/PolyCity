@@ -2,6 +2,40 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Planejamento: KD-06 antecipado e regras de transição do Supabase (documentação)
+
+Decisões do proprietário de 2026-12-14 (D-13..D-16). Documentação e referências descritivas. **Nenhuma** correção, alteração de asserção ou de comportamento, migration, variável nova na Vercel ou deploy.
+
+### Decisões registradas
+- **D-13: KD-06 antecipado da Sprint 07 para a Sprint 00.4**, integrado ao motor de simulação e à reconciliação temporal.
+  - Garantias G-1..G-9 em `docs/sprints/SPRINT_00.4.md` §2: desgaste proporcional ao tempo processado, checkpoint autoritativo, idempotência, consistência entre abas e após recarga, limite de 24 h, preservação do acumulado, independência da renderização.
+  - O `it.fails` do KD-06 **não foi alterado**. A promoção na 00.4 reformula a regra desejada para a D-10, como mudança de contrato aprovada.
+  - Distribuição vigente: 02 KD-01; 03 KD-03/12/19; 00.4 KD-06; 13 KD-04.
+- **D-15: critérios de atividade e reformulação do teste do KD-06.**
+  - Polling, reconexão e requisições automáticas não caracterizam, sozinhos, nova sessão ativa.
+  - A reformulação na 00.4 verifica duplicação, equivalência entre frequências, limite de 24 h, preservação do acumulado, independência da renderização e consistência entre abas.
+  - Novos testes propostos: OFF-06 e OFF-07.
+  - O risco R-09 permanece como mitigação planejada até a correção ser aprovada.
+- **D-16: `PERSISTENCE_BACKEND`** (`firebase` | `postgresql`) aprovado. Implementação só na 00.3. Teste proposto: PBK-01.
+- **Referências descritivas para "00.4"** (sem mudar asserções nem comportamento):
+  - `scripts/test-matrix.mjs` (`KD_TARGET`);
+  - rótulo do `describe` do KD-06 em `tests/regression/pending/server.test.ts`;
+  - comentário em `lib/game/server.ts`;
+  - `docs/MATRIZ_DE_TESTES.md` regenerada.
+- **D-14: regras de ambiente e transição para a Sprint 00.3**, com etapas E0–E4 e fonte autoritativa por etapa (`docs/sprints/SPRINT_00.3.md` §4.1):
+  - banco local isolado para desenvolvimento e testes;
+  - nenhum teste destrutivo no banco hospedado;
+  - Firebase preservado;
+  - sem escrita dupla indiscriminada;
+  - sem fallback silencioso após a migração definitiva;
+  - credenciais fora de logs, documentação e commits;
+  - novos itens de segurança S-16..S-19.
+
+### Atualizado
+- **Planejamento:** `docs/ROADMAP.md` (D-13, D-14, tabela, KDs, R-05/R-09/R-10), `docs/sprints/SPRINT_00.4.md`, `docs/sprints/SPRINT_07.md`, `docs/sprints/SPRINT_00.3.md`.
+- **Documentos técnicos:** `docs/PROMPT_MESTRE.md`, `docs/PROGRESSO.md`, `docs/BASELINE_0.6.0.2.md` (distribuição), `docs/SIMULACAO.md`, `docs/ARQUITETURA.md`, `docs/ARQUITETURA_ALVO.md`, `docs/PLANO_ESCALABILIDADE.md`, `docs/API_E_SEGURANCA.md`, `docs/TESTES.md`, `docs/sprints/SPRINT_01.md`.
+- **Roteiros:** `docs/ROTEIRO_VALIDACAO_MANUAL.md` (só a coluna de sprint do KD-06) e `tests/regression/pending/README.md` (só documentação).
+
 ## [Não lançado] — Planejamento: expansão do roadmap até a 1.0.0 (documentação)
 
 Somente documentação (2026-12-14). **Planejamento aprovado pelo proprietário** (decisões D-01..D-09 em `docs/ROADMAP.md`). **Nenhuma** funcionalidade, regra de jogo, migration, dependência ou versão foi alterada. A aprovação não homologa sprints implementadas.

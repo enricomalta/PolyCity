@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-14T16:33:37.241Z · Vitest: 437 aprovados, 0 falhos, 0 pulados, 437 no total.
+> Gerado em 2026-12-14T19:36:08.454Z · Vitest: 437 aprovados, 0 falhos, 0 pulados, 437 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -524,7 +524,7 @@
 | KD-01 | 02 | 🟠 falha esperada (defeito presente) |
 | KD-03 | 03 | 🟠 falha esperada (defeito presente) |
 | KD-04 | 13 | 🟠 falha esperada (defeito presente) |
-| KD-06 | 07 | 🟠 falha esperada (defeito presente) |
+| KD-06 | 00.4 (antecipado da 07, D-13) | 🟠 falha esperada (defeito presente) |
 | KD-12 | 03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8) | 🟠 falha esperada (defeito presente) |
 | KD-19 | 03 | 🟠 falha esperada (defeito presente) |
 
