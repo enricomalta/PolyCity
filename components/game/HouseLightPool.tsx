@@ -30,7 +30,10 @@ const POOL_INDEXES = Array.from({ length: HOUSE_LIGHT_POOL_SIZE }, (_, index) =>
 // lib/game/nightLights.ts para o motivo. O grupo fica invisível de dia (as
 // luzes não entram na contagem, programas idênticos à baseline) e visível à
 // noite com exatamente HOUSE_LIGHT_POOL_SIZE luzes, ocupadas ou não.
-export function HouseLightPool({ buildings, isNight }: { buildings: Building[]; isNight: boolean }) {
+// `intensity` (0..1, Sprint 02) acompanha a escuridão do céu no anoitecer e no
+// amanhecer (lib/game/dayNight.ts). Só muda uniforms: a contagem de luzes do
+// pool continua dependendo apenas de `isNight`.
+export function HouseLightPool({ buildings, isNight, intensity = 1 }: { buildings: Building[]; isNight: boolean; intensity?: number }) {
   const group = useRef<Group | null>(null)
   const lights = useRef<Array<PointLight | null>>([])
   const sinceAssign = useRef(Number.POSITIVE_INFINITY)
@@ -45,7 +48,7 @@ export function HouseLightPool({ buildings, isNight }: { buildings: Building[]; 
   // Nova ocupação/demolição ou troca dia/noite: reatribui no próximo quadro.
   useEffect(() => {
     sinceAssign.current = Number.POSITIVE_INFINITY
-  }, [anchors, isNight])
+  }, [anchors, isNight, intensity])
 
   useFrame((_, delta) => {
     if (!isNight) return
@@ -60,7 +63,7 @@ export function HouseLightPool({ buildings, isNight }: { buildings: Building[]; 
       const anchor = chosen[index]
       if (anchor) {
         light.position.set(anchor.x, anchor.y, anchor.z)
-        light.intensity = HOUSE_LIGHT_INTENSITY
+        light.intensity = HOUSE_LIGHT_INTENSITY * intensity
       } else {
         light.intensity = 0
       }

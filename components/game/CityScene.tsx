@@ -11,7 +11,8 @@ import {
 } from "react"
 
 import { Canvas, useFrame } from "@react-three/fiber"
-import { createGameClock, DEFAULT_GAME_CLOCK_CONFIG } from "@/lib/game/clock"
+import { DAY_NIGHT_PALETTE, getDayNightState, normalizeClockStart } from "@/lib/game/dayNight"
+import { useDayNightVisual } from "@/hooks/useDayNightVisual"
 import { getUtilityNetwork, utilityKey } from "@/lib/game/utilityNetwork"
 
 import {
@@ -66,42 +67,46 @@ import type {
   SelectionIndicatorHandle,
 } from "./SelectionIndicator"
 
+// Sprint 02: controlador ÚNICO do céu, da neblina e das luzes fixas da cena.
+// O fator de luz é uma função pura do relógio (lib/game/dayNight.ts), recalculada
+// a cada quadro a partir de `clockStartedAt` + Date.now(), sem estado acumulado.
+// Antes, a suavização usava `clock.getDelta()` dentro do useFrame; o R3F já
+// consome o delta do relógio antes de chamar os callbacks, então o valor era
+// praticamente zero e o céu ficava congelado no valor do carregamento (o
+// "escurecimento incompleto às 19h" que só um F5 corrigia). A curva já é
+// contínua (fração de minuto), então nenhuma suavização é necessária.
 function LiveDayNightController({ clockStartedAt }: { clockStartedAt?: number | null }) {
   const ambient = useRef<AmbientLight | null>(null)
   const hemisphere = useRef<HemisphereLight | null>(null)
   const directional = useRef<DirectionalLight | null>(null)
-  const daylight = useRef<number | null>(null)
-  const dawnSky = useMemo(() => new Color("#9fc9e8"), [])
-  const nightSky = useMemo(() => new Color("#18243d"), [])
-  const dawnGround = useMemo(() => new Color("#4a6b3a"), [])
-  const nightGround = useMemo(() => new Color("#111827"), [])
+  const daySky = useMemo(() => new Color(DAY_NIGHT_PALETTE.skyDay), [])
+  const nightSky = useMemo(() => new Color(DAY_NIGHT_PALETTE.skyNight), [])
+  const dayGround = useMemo(() => new Color(DAY_NIGHT_PALETTE.groundDay), [])
+  const nightGround = useMemo(() => new Color(DAY_NIGHT_PALETTE.groundNight), [])
+  const dayHemisphere = useMemo(() => new Color(DAY_NIGHT_PALETTE.hemisphereDay), [])
+  const nightHemisphere = useMemo(() => new Color(DAY_NIGHT_PALETTE.hemisphereNight), [])
   const currentSky = useMemo(() => new Color(), [])
   const currentGround = useMemo(() => new Color(), [])
+  const start = normalizeClockStart(clockStartedAt)
 
-  useFrame(({ clock, scene }) => {
-    if (!clockStartedAt) return
-    const startedAt = typeof clockStartedAt === "number" ? clockStartedAt : Date.parse(String(clockStartedAt))
-    if (!Number.isFinite(startedAt)) return
-    const currentClock = createGameClock(startedAt, Date.now(), DEFAULT_GAME_CLOCK_CONFIG)
-    const minute = currentClock.hour * 60 + currentClock.minute
-    const smoothstep = (a: number, b: number, value: number) => {
-      const t = Math.max(0, Math.min(1, (value - a) / (b - a)))
-      return t * t * (3 - 2 * t)
-    }
-    const nextDaylight = Math.min(smoothstep(300, 420, minute), 1 - smoothstep(1080, 1200, minute))
-    if (daylight.current === null) daylight.current = nextDaylight
-    else daylight.current += (nextDaylight - daylight.current) * Math.min(1, clock.getDelta() * 8)
-    const light = daylight.current
-    currentSky.copy(nightSky).lerp(dawnSky, light)
-    currentGround.copy(nightGround).lerp(dawnGround, light)
+  useFrame(({ scene }) => {
+    if (start === null) return
+    const frame = getDayNightState(start, Date.now())
+    const light = frame.daylight
+    currentSky.copy(nightSky).lerp(daySky, light)
+    currentGround.copy(nightGround).lerp(dayGround, light)
     scene.background = currentSky
-    if (scene.fog instanceof Fog) { scene.fog.color.copy(currentSky) }
-    if (ambient.current) ambient.current.intensity = 0.28 + light * 0.47
-    if (hemisphere.current) { hemisphere.current.color.set("#445b92").lerp(new Color("#dcefff"), light); hemisphere.current.groundColor.copy(currentGround); hemisphere.current.intensity = 0.16 + light * 0.54 }
-    if (directional.current) directional.current.intensity = 0.35 + light * 1.15
+    if (scene.fog instanceof Fog) scene.fog.color.copy(currentSky)
+    if (ambient.current) ambient.current.intensity = frame.ambientIntensity
+    if (hemisphere.current) {
+      hemisphere.current.color.copy(nightHemisphere).lerp(dayHemisphere, light)
+      hemisphere.current.groundColor.copy(currentGround)
+      hemisphere.current.intensity = frame.hemisphereIntensity
+    }
+    if (directional.current) directional.current.intensity = frame.directionalIntensity
   })
 
-  return <><ambientLight ref={ambient} intensity={0.28} /><hemisphereLight ref={hemisphere} args={["#445b92", "#111827", 0.16]} /><directionalLight ref={directional} position={[18, 28, 12]} intensity={0.35} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-24} shadow-camera-right={24} shadow-camera-top={24} shadow-camera-bottom={-24} shadow-bias={-0.0004} /></>
+  return <><ambientLight ref={ambient} intensity={DAY_NIGHT_PALETTE.ambient.night} /><hemisphereLight ref={hemisphere} args={[DAY_NIGHT_PALETTE.hemisphereNight, DAY_NIGHT_PALETTE.groundNight, DAY_NIGHT_PALETTE.hemisphere.night]} /><directionalLight ref={directional} position={[18, 28, 12]} intensity={DAY_NIGHT_PALETTE.directional.night} castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-24} shadow-camera-right={24} shadow-camera-top={24} shadow-camera-bottom={-24} shadow-bias={-0.0004} /></>
 }
 
 function regionColor(region: { zone: string; citizenClass?: string } | null) {
@@ -406,12 +411,14 @@ export function CityScene() {
       money: state.money,
     })
   }, [state])
-  const visualStage = state?.timeStage === "NIGHT" ? "NIGHT" : "DAY"
-  const isNight = visualStage === "NIGHT"
-
-  const visualNight = isNight
-  const nightIntensity = isNight ? 1 : 0
-  const skyColor = new Color(isNight ? "#18243d" : "#9fc9e8")
+  // Sprint 02: a aparência dos prédios (janelas e luzes das residências) usa o
+  // mesmo relógio e a mesma curva do céu, sem depender da resposta do servidor.
+  // O tráfego continua seguindo o estágio AUTORITATIVO do servidor
+  // (`state.timeStage`), que governa o estado de trabalho dos moradores.
+  const dayNight = useDayNightVisual(city?.clockStartedAt ?? null)
+  const visualNight = dayNight.isNight
+  const nightIntensity = dayNight.nightIntensity
+  const workStage = state?.timeStage === "NIGHT" ? "NIGHT" : "DAY"
 
   const citizens =
     state?.citizens ?? []
@@ -713,15 +720,18 @@ export function CityScene() {
     >
 
       <PerformanceMonitor />
+      {/* Valores iniciais CONSTANTES (o LiveDayNightController ajusta a cor
+          antes do primeiro quadro desenhado). Antes, os args dependiam do
+          estágio do servidor e o R3F recriava fundo e neblina a cada troca. */}
       <color
         attach="background"
-        args={[skyColor.getStyle()]}
+        args={[DAY_NIGHT_PALETTE.skyDay]}
       />
 
       <fog
         attach="fog"
         args={[
-          skyColor.getStyle(),
+          DAY_NIGHT_PALETTE.skyDay,
           55,
           120,
         ]}
@@ -800,7 +810,7 @@ export function CityScene() {
           )
         })}
 
-        <HouseLightPool buildings={buildings} isNight={visualNight} />
+        <HouseLightPool buildings={buildings} isNight={visualNight} intensity={nightIntensity} />
 
         <TrafficSystem
           buildings={buildings}
@@ -808,7 +818,7 @@ export function CityScene() {
           occupyHouse={occupyHouse}
           arriveWork={arriveWork}
           arriveHome={arriveHome}
-          timeStage={visualStage}
+          timeStage={workStage}
         />
 
         <SelectionIndicator

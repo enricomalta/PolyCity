@@ -59,3 +59,11 @@ O `it.fails` passará a ser satisfeito → o Vitest o reporta como **falha**
 
 Nunca transformar um `it.fails` em `it.skip`, nem apagar sem promover.
 O catálogo completo está em `docs/BASELINE_0.6.0.2.md` (seção "Defeitos conhecidos").
+
+## Estado após a Sprint 02 (2026-12-14)
+
+- **Ainda pendentes (5 `it.fails`)**: KD-03, KD-04, KD-06, KD-12, KD-19.
+- **Promovido na Sprint 02 (1)**: KD-01 → `unit/clock` CLK-14..16. A evidência (21 000 ms → 20 min) foi apagada.
+- Protocolo: depois da correção (aritmética inteira em `createGameClock`), o `it.fails` passou a falhar
+  ("Expect test to fail") e a evidência também. Só então a regra foi promovida.
+- Distribuição vigente: KD-03, KD-12, KD-19 → 03 · KD-06 → 00.4 · KD-04 → 13.

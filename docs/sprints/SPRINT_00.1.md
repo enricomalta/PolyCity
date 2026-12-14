@@ -353,3 +353,5 @@ a coordenada fixa (15,15) foi recusada em 26/300. Depois disso,
 
 Status: **AGUARDANDO VALIDAÇÃO FINAL DA BASELINE**.
 
+> **Atualização (2026-12-14):** **APROVADA** pelo proprietário, com ressalvas de validação manual parcial (a criação de cidade nova não foi executada; demais itens não declarados ficam como não executados). Ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7 e `docs/PROGRESSO.md`.
+

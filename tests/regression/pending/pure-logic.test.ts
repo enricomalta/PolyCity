@@ -1,25 +1,11 @@
 import { describe, expect, it } from "vitest"
-import { createGameClock } from "@/lib/game/clock"
 import { calculateCitizenOpinion, deriveServiceIndices, DEFAULT_POLICY } from "@/lib/game/economy"
 import { findVacantConnectedHouses } from "@/lib/game/traffic"
 import { hasBuildingUtility } from "@/lib/game/utilityNetwork"
 import { citizen, familyTownBuildings } from "../../fixtures/cities"
 
 // Defeitos conhecidos em lógica pura. Ver tests/regression/pending/README.md.
-
-describe("KD-01 — relógio perde 1 minuto em fronteiras exatas de segundo (ponto flutuante) · Sprint 02", () => {
-  it("KD-01 evidência: em t = 21.000 ms o relógio mostra 20 min decorridos (esperado 21)", () => {
-    // (21000 / 60000) / 24 * 1440 = 20.999999999999996 → floor = 20
-    expect(createGameClock(0, 21_000).totalMinutes).toBe(420 + 20)
-    expect(createGameClock(0, 21_001).totalMinutes).toBe(420 + 21)
-  })
-
-  it.fails("KD-01 regra desejada: 1 s real = 1 min exato em toda fronteira de segundo (3 dias)", () => {
-    for (let s = 0; s <= 3 * 24 * 60; s++) {
-      expect(createGameClock(0, s * 1000).totalMinutes).toBe(420 + s)
-    }
-  })
-})
+// KD-01 foi corrigido na Sprint 02 e promovido para tests/unit/clock.test.ts (CLK-14).
 
 describe("KD-03 — spawn de moradores ignora energia/água; o servidor rejeita OCCUPY · Sprint 03", () => {
   const buildings = familyTownBuildings({ withUtilities: false })

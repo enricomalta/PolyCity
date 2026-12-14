@@ -15,6 +15,8 @@ O proprietário aprovou o planejamento consolidado das **52 sprints** (aprovaç�
 
 **Esta aprovação vale para o planejamento e não homologa sprints implementadas.** As Sprints 00, 00.1 e 01 continuam AGUARDANDO VALIDAÇÃO.
 
+> **Atualização (2026-12-14, homologação):** as Sprints 00, 00.1 e 01 foram **aprovadas** pelo proprietário, com ressalvas de validação manual parcial (`docs/ROTEIRO_VALIDACAO_MANUAL.md` §7). A Sprint 02 foi implementada e está **AGUARDANDO VALIDAÇÃO**. A Sprint 00.3 só começa com autorização.
+
 | # | Decisão | Onde se aplica |
 |---|---|---|
 | D-01 | **Opção A** de execução: homologar 01 → 02 → 00.3 → 00.4 → 00.5 → 03 … | Ordem abaixo; `docs/PLANO_ESCALABILIDADE.md` §7 |
@@ -38,12 +40,14 @@ O proprietário aprovou o planejamento consolidado das **52 sprints** (aprovaç�
 
 | Ordem | Etapa | Data | PR / merge em `newArena` | Status |
 |---|---|---|---|---|
-| 1 | Sprints 00 + 00.1 (baseline técnica, consolidação) | 2026-12-04 | PR #1 → `4724982` | AGUARDANDO VALIDAÇÃO MANUAL (aprovação técnica parcial) |
+| 1 | Sprints 00 + 00.1 (baseline técnica, consolidação) | 2026-12-04 | PR #1 → `4724982` | **APROVADA** (2026-12-14, com ressalvas) |
 | 2 | Diagnóstico de desempenho + auditoria de dependências | 2026-12-05 | PR #2 → `1f78189` | registrado |
 | 3 | Sprint 00.2 (P1, P4, P5, P6, painel F3) e ajustes | 2026-12-05 | PR #3 → `034e993`, PR #4 → `a1b3557`, PR #5 → `1bf11db` | APROVADA (2026-12-14) |
-| 4 | Sprint 01 (economia e arrecadação; KD-02/13/14) | 2026-12-14 | PR #6 → `b85cc08` | AGUARDANDO VALIDAÇÃO |
-| 5 | Sprint 01, retificação tributária (0–100%) | 2026-12-14 | PR #7 → `f63c7eb` | AGUARDANDO VALIDAÇÃO (junto com a 01) |
+| 4 | Sprint 01 (economia e arrecadação; KD-02/13/14) | 2026-12-14 | PR #6 → `b85cc08` | **APROVADA** (2026-12-14, com ressalvas) |
+| 5 | Sprint 01, retificação tributária (0–100%) | 2026-12-14 | PR #7 → `f63c7eb` | **APROVADA** (junto com a 01) |
 | 6 | Planejamento: expansão do roadmap (este documento) | 2026-12-14 | PR de documentação para a `newArena` | **APROVADO** (planejamento; D-01..D-09) |
+| 7 | Decisões D-13..D-16 (KD-06 → 00.4; transição do Supabase) | 2026-12-14 | PR #9 → `fc894c0` | registrado (documentação) |
+| 8 | Sprint 02 (dia/noite, céu, iluminação e sincronização; KD-01) | 2026-12-14 | PR #10 (merge na `newArena`; hash no `git log`) | **AGUARDANDO VALIDAÇÃO** |
 
 As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. Elas não precedem a 01 historicamente, apesar da numeração "00.x", que indica caráter técnico.
 
@@ -53,11 +57,11 @@ As Sprints 00.3–00.5 foram registradas **depois** da execução da Sprint 01. 
 
 | Sprint | Versão | Objetivo | Dependências | Status | Critérios de encerramento | Compl. |
 |---|---|---|---|---|---|---|
-| 00 | baseline | Documentação, testes automatizados, CI e baseline | Baseline 0.6.0.2 | AGUARDANDO VALIDAÇÃO MANUAL | Validação manual do proprietário | M |
-| 00.1 | baseline | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 | AGUARDANDO VALIDAÇÃO MANUAL | Emulador/E2E/WebKit na CI ✅; jogo manual pendente | G |
+| 00 | baseline | Documentação, testes automatizados, CI e baseline | Baseline 0.6.0.2 | **APROVADA** (com ressalvas) | Validação manual do proprietário | M |
+| 00.1 | baseline | Saneamento técnico: typecheck, lint, concorrência, validação, perfil, emulador, regras, E2E, CI | 00 | **APROVADA** (com ressalvas) | Emulador/E2E/WebKit na CI ✅; jogo manual pendente | G |
 | 00.2 | baseline | Desempenho: P1, P4, P5, P6 e painel F3 | Diagnóstico de desempenho | **APROVADA** | — | G |
-| 01 | 0.7.0 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | 00, 00.1, 00.2 | **AGUARDANDO VALIDAÇÃO** | Validação manual (§6 e §9 do relatório) e decisões do §8 | G |
-| 02 | 0.7.0 | Dia/noite, céu, iluminação e sincronização (KD-01) | 01 | PENDENTE | KD-01 promovido; visual noturno preservado | M |
+| 01 | 0.7.0 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | 00, 00.1, 00.2 | **APROVADA** (com ressalvas) | Validação manual (§6 e §9 do relatório) e decisões do §8 | G |
+| 02 | 0.7.0 | Dia/noite, céu, iluminação e sincronização (KD-01) | 01 | **AGUARDANDO VALIDAÇÃO** | KD-01 promovido; visual noturno preservado | M |
 | 00.3 | técnica | Migração para Supabase e PostgreSQL + contratos de coordenadas e territórios | 01 homologada e 02 (D-01); projeto `polycity-dev` criado (D-09); ⏳ autenticação | PENDENTE | Paridade total nos dois adaptadores; RLS deny-by-default; migração idempotente | GG |
 | 00.4 | técnica | Motor de simulação, persistência inteligente, LOD de simulação, AR-01, limites offline (D-03/D-10) e **KD-06** (antecipado, D-13) | 00.3 | PENDENTE | Paridade com a Sprint 01; simulação sem aba aberta; GET sem escrita indevida; **KD-06 promovido** (regra reformulada para a D-10) | GG |
 | 00.5 | técnica | Escalabilidade e observabilidade; reavaliar P2/P3/P7; orçamento gráfico e de assets | 00.4 | PENDENTE | Relatório de benchmarks e orçamentos aprovado | G |
@@ -183,10 +187,12 @@ para o gate (protocolo em `docs/TESTES.md`). Nenhum deles foi corrigido nas Spri
 00/00.1.
 
 > **Atualização (2026-12-14, D-13):** o KD-06 foi antecipado da Sprint 07 para a Sprint 00.4. Distribuição vigente dos KDs abertos: **02** KD-01 · **03** KD-03, KD-12, KD-19 · **00.4** KD-06 · **13** KD-04.
+>
+> **Atualização (2026-12-14, Sprint 02):** KD-01 corrigido e promovido (CLK-14..16). KDs abertos: **03** KD-03, KD-12, KD-19 · **00.4** KD-06 · **13** KD-04 (5 `it.fails`).
 
 | KD | Defeito | Sprint |
 |---|---|---|
-| KD-01 | Relógio perde 1 min em fronteiras exatas de segundo | **02** |
+| KD-01 | Relógio perde 1 min em fronteiras exatas de segundo | **02** — ✅ corrigido (CLK-14..16), aguardando validação da sprint |
 | KD-02 | Gabinete prevê arrecadação contando casas vagas | **01** |
 | KD-03 | Spawn de moradores ignora energia/água | **03** |
 | KD-04 | `calculateCitizenOpinion` devolve 6 de 12 dimensões | **13** |

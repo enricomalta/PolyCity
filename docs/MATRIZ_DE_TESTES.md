@@ -1,11 +1,11 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-14T19:36:08.454Z · Vitest: 437 aprovados, 0 falhos, 0 pulados, 437 no total.
+> Gerado em 2026-12-14T20:21:48.109Z · Vitest: 455 aprovados, 0 falhos, 0 pulados, 455 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
-## Relógio e tempo (22)
+## Relógio e tempo (37)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -29,8 +29,23 @@
 | CLK-09 | CLK-09: minuto 1439 → NIGHT | `tests/unit/clock.test.ts` | ✅ aprovado |
 | CLK-10 | CLK-10: normaliza minutos fora de 0..1439 (negativos e > 1 dia) | `tests/unit/clock.test.ts` | ✅ aprovado |
 | CLK-11 | CLK-11: transição dia→noite ocorre 11 min reais após o início (07:00 → 18:00) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-14 | CLK-14: 1 s real = 1 min exato em toda fronteira de segundo (3 dias; ex-KD-01) | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-15 | CLK-15: fronteiras exatas também valem longe da época e em décadas de jogo contínuo | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-16 | CLK-16: configuração injetável não reintroduz o erro (12 min reais por dia → 0,5 s por minuto) | `tests/unit/clock.test.ts` | ✅ aprovado |
 | CLK-12 | CLK-12: formatGameTime usa HH:MM com zero à esquerda | `tests/unit/clock.test.ts` | ✅ aprovado |
 | CLK-13 | CLK-13: minutos e dias decorridos entre relógios nunca são negativos | `tests/unit/clock.test.ts` | ✅ aprovado |
+| CLK-17 | CLK-17: curva idêntica à baseline em todos os minutos do dia; pontos de referência | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-18 | CLK-18: visual noturno preservado — paleta e intensidades iguais às da baseline | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-19 | CLK-19: equivalência após F5 — o estado num instante não depende do histórico (18h, 19h, noite, amanhecer, virada) | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-20 | CLK-20: reabrir após período offline mostra o mesmo estado do horário equivalente (3 dias depois) | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-21 | CLK-21: transições contínuas — sem saltos entre amostras de 100 ms e monótonas no entardecer/amanhecer | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-22 | CLK-22: mesma fonte de tempo — minuto e estágio visuais coincidem com createGameClock a cada segundo (3 dias) | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-23 | CLK-23: janelas e luzes das casas — 0 de dia, acompanham a escuridão à noite, em degraus de 1/4 | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-24 | CLK-24: clockStartedAt normalizado (número, data serializada, inválido) | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-25 | CLK-25: sem transição não há pedido; na transição, exatamente um pedido por vez | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-26 | CLK-26: falha de rede é repetida após o intervalo mínimo (antes: nunca repetida até o F5) | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-27 | CLK-27: espera exponencial limitada (5 s → 60 s); tentativas cobrem mais que um período; a transição seguinte reabre | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| CLK-28 | CLK-28: nova transição durante um pedido em andamento continua pendente após a resposta | `tests/unit/dayNight.test.ts` | ✅ aprovado |
 
 ## Economia (58)
 
@@ -479,10 +494,15 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## UI e navegador (16)
+## UI e navegador (21)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
+| UI-40 | UI-40: o controlador dia/noite não usa clock.getDelta() e deriva o quadro do relógio compartilhado | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| UI-41 | UI-41: anoitece sem resposta do servidor e re-renderiza só nos degraus (17:59 → 20:00) | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
+| UI-42 | UI-42: após F5 (montagem nova) o estado é igual ao da cena que ficou aberta | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
+| UI-43 | UI-43: sem cidade (clockStartedAt ausente ou inválido) fica no dia, como na baseline | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
+| UI-44 | UI-44: brilho das janelas segue o degrau de intensidade; noite plena igual à baseline (0,9) | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-30 | UI-30: só 404 CITY_NOT_CREATED abre a criação de cidade | `tests/unit/components/game-page.dom.test.tsx` | ✅ aprovado |
 | UI-31 | UI-31: erro 500 mostra a falha (sem modal de criação) e 'Tentar novamente' refaz a leitura | `tests/unit/components/game-page.dom.test.tsx` | ✅ aprovado |
 | UI-32 | UI-32: 401 oferece entrar novamente (logout → login), nunca a criação | `tests/unit/components/game-page.dom.test.tsx` | ✅ aprovado |
@@ -500,12 +520,10 @@
 | UI-10 | UI-10 (KD-21): useGame é chamado em todo render, inclusive sem tile selecionado (regra dos hooks) | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 | UI-11 | UI-11 (KD-21): aberto → fechado → aberto no mesmo componente não quebra a ordem dos hooks | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 
-## Defeitos conhecidos (expected-failure) (12)
+## Defeitos conhecidos (expected-failure) (10)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
-| KD-01 | KD-01 evidência: em t = 21.000 ms o relógio mostra 20 min decorridos (esperado 21) | `tests/regression/pending/pure-logic.test.ts` | ✅ aprovado |
-| KD-01 | KD-01 regra desejada: 1 s real = 1 min exato em toda fronteira de segundo (3 dias) | `tests/regression/pending/pure-logic.test.ts` | 🟠 falha esperada (defeito presente) |
 | KD-03 | KD-03 evidência: casa sem utilidades é listada como destino de spawn | `tests/regression/pending/pure-logic.test.ts` | ✅ aprovado |
 | KD-03 | KD-03 regra desejada: spawn só escolhe casas que o servidor aceitaria (energia e água ativas) | `tests/regression/pending/pure-logic.test.ts` | 🟠 falha esperada (defeito presente) |
 | KD-04 | KD-04 evidência: apenas 6 de 12 dimensões são devolvidas (também é erro TS2740 no typecheck) | `tests/regression/pending/pure-logic.test.ts` | ✅ aprovado |
@@ -521,7 +539,6 @@
 
 | KD | Sprint de destino | Regra desejada (`it.fails`) nesta execução |
 |---|---|---|
-| KD-01 | 02 | 🟠 falha esperada (defeito presente) |
 | KD-03 | 03 | 🟠 falha esperada (defeito presente) |
 | KD-04 | 13 | 🟠 falha esperada (defeito presente) |
 | KD-06 | 00.4 (antecipado da 07, D-13) | 🟠 falha esperada (defeito presente) |
@@ -535,6 +552,7 @@
 | KD-02 | 01 | UI-20, UI-21, UI-22 | ✅ aprovados |
 | KD-13 | 01 | UI-30, UI-31, UI-32, UI-33, UI-34 | ✅ aprovados |
 | KD-14 | 01 | PER-06, PER-07, PER-08 | ✅ aprovados |
+| KD-01 | 02 | CLK-14, CLK-15, CLK-16 | ✅ aprovados |
 
 ## Fora do `pnpm test:matrix` — dependem de infraestrutura
 
