@@ -2,6 +2,28 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Sprint 01: economia e arrecadação
+
+Versão inalterada (0.6.0.2). Detalhes, tabela antes × depois e decisões pendentes em `docs/sprints/SPRINT_01.md`.
+
+### Alterado
+- **Orçamento por dia de jogo, sobre bases efetivas.** Imposto de renda só sobre o salário de adultos empregados em local existente (alíquota da região, se houver, senão a da classe; nunca as duas). Impostos seletivos só sobre consumo efetivo: comércio/posto com funcionário e casas ligadas às redes. Vagas vazias, crianças, idosos e desempregados não são tributados.
+- **Despesas explícitas.** Custo administrativo por nível de verba; custo por morador só quando o serviço tem prédio em operação; manutenção de 0,2%/dia dos equipamentos municipais abertos; importação do déficit de energia/água em redes ligadas à borda.
+- **Exportação** do excedente de energia/água vira receita.
+- **Lançamentos:** cada tick de 30 s lança 1/48 do saldo diário, em centavos. Antes, o valor exibido como "/ mês" era cobrado a cada 30 s (O-08).
+- **Caixa pode ficar negativo**, sem piso em 0. Com caixa negativo nenhuma construção é aceita. A HUD mostra centavos e destaca o negativo.
+- **Gabinete:** "Receitas / dia", "Despesas / dia", "Saldo / dia" e orçamento discriminado com as bases. O rascunho é calculado com a mesma função do servidor e sinalizado como estimativa.
+- Coeficientes centralizados em `lib/game/balance.ts` (proposta).
+
+### Corrigido
+- **KD-02:** o Gabinete contava casas vagas (servidor $18 × Gabinete $36).
+- **KD-13:** `/game` abria a criação de cidade para qualquer erro. Agora só `404 CITY_NOT_CREATED` abre a criação; 401 oferece entrar novamente e os demais erros oferecem tentar novamente.
+- **KD-14:** save com política sem `prices` e com cidadãos dava 500. Agora há migração idempotente na leitura e na ação.
+- Ticks aplicados por uma função única no GET e em toda ação, sem dupla cobrança entre abas.
+
+### Testes
+- ECO-01..36, ECO-I-01..09, POL-I-05, ECO-S-01..06 (cenários com 20 seeds no servidor real), PER-06..08, UI-01b, UI-20..23, UI-30..34. E2E-04 e o fluxo completo foram atualizados. KD-02/13/14 foram promovidos de `tests/regression/pending`.
+
 ## [Não lançado] — Sprint 00.2: otimização de desempenho
 
 Sem alteração de gameplay, regras, dados, dependências ou versão (continua 0.6.0.2). Detalhes e medições em `docs/sprints/SPRINT_00.2.md`.

@@ -153,6 +153,7 @@ describe("concorrência com transações reais do Firestore (KD-05/KD-17, emulad
     const after = await storedCity(a.uid)
     expect(after.buildings).toHaveLength(before.buildings.length + 2)
     // Ticks podem ter vencido entre as leituras; o débito das duas casas tem de aparecer.
+    // (Sprint 01: cidade nova sem moradores só tem custo de administração, saldo/tick < 0.)
     expect(after.money).toBeLessThanOrEqual(before.money - 2 * getBuilding("HOUSE").cost)
   })
 
@@ -184,7 +185,7 @@ describe("concorrência com transações reais do Firestore (KD-05/KD-17, emulad
     expect(results.map((res) => res.body.success).sort()).toEqual([false, true])
     const after = await storedCity(a.uid)
     expect(after.buildings).toHaveLength(before.buildings.length - 1)
-    // Reembolso = 25% do custo (regra atual). Dois reembolsos somariam 50%. Ticks no intervalo só reduzem o caixa.
+    // Reembolso = 25% do custo (regra atual). Dois reembolsos somariam 50%. Ticks no intervalo só reduzem o caixa (Sprint 01: cidade sem moradores, saldo/tick < 0).
     expect(after.money).toBeLessThanOrEqual(before.money + Math.floor(getBuilding("HOUSE").cost * 0.25))
   })
 

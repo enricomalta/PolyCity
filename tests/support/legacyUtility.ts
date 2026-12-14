@@ -7,7 +7,7 @@ import type { Building, CityPolicy, CityState } from "@/types/city"
 import { GRID_SIZE } from "@/lib/game/constants"
 import { createGameClock } from "@/lib/game/clock"
 import { getBuilding } from "@/lib/game/buildings"
-import { deriveBudget, deriveServiceIndices, PUBLIC_SERVICES } from "@/lib/game/economy"
+import { computeBudget, deriveServiceIndices, PUBLIC_SERVICES, type UtilityBalance } from "@/lib/game/economy"
 
 type UtilityType = "ELECTRIC_GRID" | "SEWER_NETWORK"
 
@@ -58,7 +58,7 @@ export function legacyGetUtilityNetwork(buildings: Building[], type: UtilityType
   return legacyGetUtilityFlow(buildings, type).tiles
 }
 
-function componentFromTiles(buildings: Building[], building: Building, type: UtilityType, allowedTiles: Set<string>) {
+function componentFromTiles(buildings: Building[], building: Pick<Building, "x" | "z">, type: UtilityType, allowedTiles: Set<string>) {
   const utilities = new Set(
     buildings
       .filter((candidate) => candidate.type === type)
@@ -75,7 +75,7 @@ function componentFromTiles(buildings: Building[], building: Building, type: Uti
   return flood(connectedUtilities, [attachedTile])
 }
 
-export function legacyGetBuildingUtilityComponent(buildings: Building[], building: Building, type: UtilityType) {
+export function legacyGetBuildingUtilityComponent(buildings: Building[], building: Pick<Building, "x" | "z">, type: UtilityType) {
   return componentFromTiles(buildings, building, type, legacyGetUtilityFlow(buildings, type).tiles)
 }
 
@@ -88,11 +88,11 @@ export function legacyGetBuildingSourceComponent(buildings: Building[], building
   return legacyGetBuildingUtilityComponent(buildings, building, type)
 }
 
-export function legacyHasBuildingUtility(buildings: Building[], building: Building, type: UtilityType) {
+export function legacyHasBuildingUtility(buildings: Building[], building: Pick<Building, "x" | "z">, type: UtilityType) {
   return legacyGetBuildingUtilityComponent(buildings, building, type) !== null
 }
 
-export function legacyHasBuildingUtilityToEdge(buildings: Building[], building: Building, type: UtilityType) {
+export function legacyHasBuildingUtilityToEdge(buildings: Building[], building: Pick<Building, "x" | "z">, type: UtilityType) {
   const edgeTiles = legacyGetUtilityFlow(buildings, type).edgeTiles
   return DIRECTIONS.some(([dx, dz]) => edgeTiles.has(key(building.x + dx, building.z + dz)))
 }
@@ -112,7 +112,6 @@ function clamp(n: number, min = 0, max = 100): number {
 // the index healthy.
 export function legacyDeriveState(buildings: Building[], money: number, policy: CityPolicy, clockStartedAt: number, now: number = Date.now()): CityState {
   let population = 0
-  let jobs = 0
   let buildingHappiness = 0
   let energyProduction = 0
   let edgeEnergyProduction = 0
@@ -120,6 +119,8 @@ export function legacyDeriveState(buildings: Building[], money: number, policy: 
   let waterProduction = 0
   let edgeWaterProduction = 0
   let waterConsumption = 0
+  let edgeEnergyConsumption = 0
+  let edgeWaterConsumption = 0
 
   const hasElectricUtility = (building: Building) => legacyHasBuildingUtility(buildings, building, "ELECTRIC_GRID")
   const hasSewerUtility = (building: Building) => legacyHasBuildingUtility(buildings, building, "SEWER_NETWORK")
@@ -131,13 +132,14 @@ export function legacyDeriveState(buildings: Building[], money: number, policy: 
 
     if (active) population += def.population
 
-    jobs += def.jobs
     buildingHappiness += def.happiness
     if (def.energyConsumption > 0 && hasElectricUtility(b)) {
       energyConsumption += def.energyConsumption
+      if (legacyHasBuildingUtilityToEdge(buildings, b, "ELECTRIC_GRID")) edgeEnergyConsumption += def.energyConsumption
     }
     if (def.waterConsumption > 0 && hasSewerUtility(b)) {
       waterConsumption += def.waterConsumption
+      if (legacyHasBuildingUtilityToEdge(buildings, b, "SEWER_NETWORK")) edgeWaterConsumption += def.waterConsumption
     }
     if (b.type === "POWER_PLANT" && hasElectricUtility(b)) {
       energyProduction += def.energyProduction
@@ -153,12 +155,34 @@ export function legacyDeriveState(buildings: Building[], money: number, policy: 
     }
     if (b.type === "SEWAGE_TREATMENT_PLANT" && hasSewerUtility(b) && connectedTowers.length > 0) {
       waterConsumption = Math.max(0, waterConsumption - def.waterConsumption)
+      if (legacyHasBuildingUtilityToEdge(buildings, b, "SEWER_NETWORK")) edgeWaterConsumption = Math.max(0, edgeWaterConsumption - def.waterConsumption)
     }
 
   }
 
   const services = deriveServiceIndices(policy, population)
-  const budget = deriveBudget(policy, population, jobs)
+  // Sprint 01: o orçamento usa a regra nova (computeBudget), mas alimentada
+  // pelo percurso de rede ANTIGO (conectividade, exportação e importação
+  // recalculadas aqui por prédio), para que PERF-03/04 continuem comparando o
+  // caminho otimizado com uma referência independente.
+  const legacyConnectivity = (type: "ELECTRIC_GRID" | "SEWER_NETWORK"): UtilityBalance["electric"] => ({
+    flow: legacyGetUtilityFlow(buildings, type),
+    hasUtility: (building) => legacyHasBuildingUtility(buildings, building, type),
+    hasUtilityToEdge: (building) => legacyHasBuildingUtilityToEdge(buildings, building, type),
+  })
+  const utility: UtilityBalance = {
+    electric: legacyConnectivity("ELECTRIC_GRID"),
+    sewer: legacyConnectivity("SEWER_NETWORK"),
+    energyProduction,
+    energyConsumption,
+    waterProduction,
+    waterConsumption,
+    energyExport: Math.max(0, edgeEnergyProduction - energyConsumption),
+    waterExport: Math.max(0, edgeWaterProduction - waterConsumption),
+    energyImport: Math.max(0, edgeEnergyConsumption - edgeEnergyProduction),
+    waterImport: Math.max(0, edgeWaterConsumption - edgeWaterProduction),
+  }
+  const budget = computeBudget({ buildings, citizens: [], regions: [], policy, utility })
 
   // Policy effects on civic mood: taxes hurt, well-funded services help.
   const avgServiceIndex =
@@ -174,7 +198,7 @@ export function legacyDeriveState(buildings: Building[], money: number, policy: 
   )
 
   return {
-    money: Math.round(money),
+    money: Math.round(money * 100) / 100 || 0,
     population,
     happiness,
     energy: energyProduction - energyConsumption,

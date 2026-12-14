@@ -1,6 +1,6 @@
 # Simulação — PolyCity 0.6.0.2 (baseline)
 
-> Sprint 00. Fórmulas **atuais** extraídas do código e fixadas por testes (IDs entre colchetes, ver `docs/MATRIZ_DE_TESTES.md`).
+> Sprint 00 (economia reescrita na Sprint 01, §2). Fórmulas **atuais** extraídas do código e fixadas por testes (IDs entre colchetes, ver `docs/MATRIZ_DE_TESTES.md`).
 > "Atual" ≠ "desejado": onde o comportamento diverge da regra esperada há um `KD-xx` (`docs/BASELINE_0.6.0.2.md`). Nada aqui é especificação das sprints futuras.
 
 ## 1. Tempo
@@ -13,7 +13,7 @@
 - `createGameClock(clockStartedAt, now)`:
   `elapsedGameMinutes = floor(((now − clockStartedAt)/60000) / realMinutesPerGameDay × 1440)`; `day = floor(total/1440)+1`; `hour`, `minute` do minuto do dia.
   - 🐞 **KD-01**: a divisão em ponto flutuante faz o `floor` perder 1 minuto em ~12% das fronteiras exatas de segundo (ex.: 21 000 ms → 20 min). Nos testes normais, a amostragem é feita no meio do segundo [CLK-02].
-- **Timestamp real × tempo simulado**: o relógio é sempre *derivado* do timestamp real; não há "pausa". Fechar o jogo não congela o tempo (elapsed offline conta) [CLK-06, CLK-I-01, ECO-I-04].
+- **Timestamp real × tempo simulado**: o relógio é sempre *derivado* do timestamp real; não há "pausa". Fechar o jogo não congela o tempo (elapsed offline conta) [CLK-06, CLK-I-01, ECO-I-04, ECO-I-08].
 
 ### 1.2 Dia/noite — `getTimeStage` ✅ (com divergência documental)
 - Código: **DAY = 06:00–17:59**, **NIGHT = 18:00–05:59** [CLK-09].
@@ -25,42 +25,72 @@
 ### 1.3 Modelo legado — `lib/game/time.ts` 🟡
 `createGameTime()` ainda é chamado na criação e na reconciliação e o campo `gameTime` é **gravado mas nunca lido** para decisões. A fonte de verdade é `clock.ts`. Mantido por compatibilidade; candidato a remoção futura documentada (O-03) [TIM-01].
 
-## 2. Economia — `lib/game/economy.ts`
+## 2. Economia — `lib/game/economy.ts` + `lib/game/balance.ts` (regra da Sprint 01)
 
-### 2.1 Unidades
-- **Tick de orçamento** = `TICK_MS` = **30 000 ms reais** (= 30 min de jogo) [ECO-09].
-- `budget.taxRevenue`, `budget.serviceExpenses` e `budget.net` são valores **por tick**.
-- ⚠️ O Gabinete (`MayorPanel`) rotula esses números como "/ mês". Pela configuração atual, 1 mês de jogo (30 dias) = 1440 ticks. A Sprint 01 deve confirmar a unidade desejada (O-08 em `docs/BASELINE_0.6.0.2.md`).
+> Até a 0.6.0.2 o orçamento era agregado (população/vagas × alíquota média, despesas integrais de todos os serviços) e cobrado **por tick de 30 s** com rótulo "/ mês". A Sprint 01 substituiu essa regra; o registro do "antes" está em §2.7 e em `docs/sprints/SPRINT_01.md`.
 
-### 2.2 Fórmulas atuais
+### 2.1 Unidades e periodicidade
+- **Os valores do orçamento são por dia de jogo** (`budget.period = "GAME_DAY"`). 1 dia de jogo = 24 min reais (relógio inalterado: 1 s real = 1 min de jogo).
+- **Tick** = `TICK_MS` = 30 000 ms reais = 30 min de jogo → **48 lançamentos por dia** (`TICKS_PER_GAME_DAY`) [ECO-09].
+- Cada tick lança `netPerTick = toCents(net / 48)`: o caixa é guardado **em centavos**, sem arredondar para inteiro [ECO-10, ECO-19].
+- O Gabinete rotula "Receitas / dia", "Despesas / dia", "Saldo / dia" e mostra quanto entra a cada 30 s (O-08 resolvida).
+
+### 2.2 Fonte única — `computeBudget({ buildings, citizens, regions, policy })`
+Chamada pelo servidor (ticks e resposta do GET/ação, via `deriveState` com o contexto de cidadãos e regiões) **e** pelo Gabinete para a prévia do rascunho. Mesmos dados → mesmo resultado [ECO-I-05, UI-22].
+
+**Bases efetivas** (nada de capacidade nominal):
+- *Morador*: cidadão cuja casa existe na cidade [ECO-26].
+- *Trabalhador*: `employed`, `lifeStage = ADULT`, local de trabalho existente e aberto. Crianças, idosos, desempregados e vagas vazias não têm renda tributável [ECO-05].
+- *Renda*: `prices.salary[classe]` por dia.
+
+**Receitas** (por dia):
 ```
-taxRevenue      = round( (population × 9 + jobs × 5) × taxRate / 100 )           [ECO-04]
-serviceExpenses = Σ_serviços round( nível × (40 + population × 1,2) )             [ECO-05]
-net             = taxRevenue − serviceExpenses                                     [ECO-03]
+incomeTax      = Σ_trabalhadores salário × alíquota            alíquota = taxRate da região da casa, senão classTaxRates[classe]  [ECO-04, ECO-24]
+consumptionTax = Σ_moradores atendidos por comércio com ≥1 funcionário  prices.consumption.market × seletiva.consumption   [ECO-25]
+energyTax      = Σ_moradores em casa ligada à rede elétrica     prices.consumption.energy × seletiva.energy
+waterTax       = Σ_moradores em casa ligada à rede de água      prices.consumption.water × seletiva.water
+fuelTax        = Σ_trabalhadores atendidos por posto com ≥1 funcionário  prices.consumption.fuel × seletiva.fuel
+energyExport   = excedente exportável × ENERGY_EXPORT_PRICE (0,10)     waterExport = × WATER_EXPORT_PRICE (0,08)   [ECO-30]
 ```
-- `population` = Σ `population` do catálogo das residências **ocupadas** (`isActiveResident`) [ECO-15, ECO-16].
-- `jobs` = Σ `jobs` do catálogo de **todas** as edificações, ocupadas ou não, conectadas ou não (assimetria com `population`, O-09).
-- `taxRate` = média arredondada das 7 alíquotas (3 por classe + 4 seletivas) [POL-I-02].
-- Propriedades verificadas: alíquota 0 → receita 0 [ECO-01]; receita monotônica na alíquota [ECO-02].
+O imposto regional **substitui** o da classe (nunca soma) [ECO-24]. 0% numa alíquota zera exatamente aquela rubrica [ECO-01].
 
-Evidências numéricas para a Sprint 01:
-- Cidade inicial (2 casas vagas + loja; política padrão, `taxRate` 8): **+2 − 320 = −318 por tick** [ECO-06]. Sem ação do jogador, a cidade inicial perde dinheiro desde o início; 2 h offline zeram o tesouro [ECO-I-04].
-- Cenário relatado (≈ $51 de receita a 50%): **reproduzido exatamente** com população 8 (2 casas ocupadas) + 6 vagas (loja): `(72 + 30) × 0,5 = 51` [ECO-23]. A despesa relatada (~$500) **não** é reproduzida exatamente: dá $400 com os níveis padrão e $449 com saneamento travado em 2.
+**Despesas** (por dia):
+```
+serviço s  = nível × SERVICE_ADMIN_COST_PER_LEVEL (0,5)                                          (sempre que nível > 0)
+           + nível × SERVICE_OPERATION_COST_PER_RESIDENT_PER_LEVEL (0,1) × moradores              (só com prédio de s em operação)  [ECO-27]
+manutenção = Σ equipamentos SERVICES/INFRASTRUCTURE abertos × custo × 0,2%                       [ECO-28]
+importação = déficit de energia × 0,30 + déficit de água × 0,25 (só redes ligadas à borda)        [ECO-29]
+```
+- Serviço em operação: `SERVICE_INFRASTRUCTURE` (escolas/universidade, centro médico/hospital, polícia, defesa civil/bombeiros, coleta de lixo, ponto/terminal de ônibus/ponte, estradas/pontes, rede/estação de esgoto).
+- `net = totalRevenue − totalExpenses` [ECO-03]. Todos os coeficientes estão em `lib/game/balance.ts` (**proposta** — decisões pendentes em `docs/sprints/SPRINT_01.md`).
 
-### 2.3 Ticks — `applyBudgetTicks` ✅
-- `ticks = floor((now − lastTickAt) / TICK_MS)`; `money = max(0, money + net × ticks)`; `lastTickAt += ticks × TICK_MS` (o resto é preservado) [ECO-10, ECO-11].
-- Idempotente no mesmo instante [ECO-12]. Particionar o tempo em várias leituras dá o mesmo saldo [ECO-13].
-- **Piso em 0** [ECO-14].
-- O `net` é calculado com o estado **do momento da reconciliação** e aplicado a todos os ticks vencidos (não há histórico). Num `SET_POLICY`, os ticks vencidos são cobrados com a política **anterior** [POL-I-01].
-- Executado em toda leitura (GET) e em toda ação.
+**Custo de vida do cidadão** (`computeCitizenFinances`, mesmo cálculo): `aluguel (rent[classe] × fator da zona) + mercado + água + energia + impostos efetivamente pagos`. A soma dos impostos dos cidadãos é igual à arrecadação [ECO-31, ECO-I-06]. Fator de aluguel: COMMERCIAL 1,18 · INDUSTRIAL 0,82 · HIGH 1,35 · LOW 0,8 · demais 1.
 
-### 2.4 Índices de serviço e felicidade
+### 2.3 Ticks — `applyBudgetTicks(money, input, lastTickAt, now)` ✅
+- `ticks = floor((now − lastTickAt) / TICK_MS)`; `money = toCents(money + netPerTick × ticks)`; `lastTickAt += ticks × TICK_MS` (o resto é preservado) [ECO-10, ECO-11].
+- Idempotente [ECO-12]; particionar o tempo em várias leituras dá o mesmo saldo [ECO-13]; 48 ticks = saldo diário (± arredondamento de centavos) [ECO-15].
+- **Sem piso**: o caixa pode ficar negativo; com caixa < 0 nenhuma construção é aceita (nem de custo zero) até voltar ao positivo [ECO-14, ECO-36, ECO-I-04].
+- **Aplicação centralizada** em `applyPendingBudget(doc, now)` (`server.ts`), chamada no GET e em toda ação *dentro da transação* antes de validar custo. Leituras/ações repetidas e duas abas não duplicam ticks [ECO-I-01, ECO-I-07]. Ticks vencidos são cobrados com a política **anterior** a um `SET_POLICY`, inclusive no instante exato da fronteira [POL-I-01, POL-I-05].
+- O `net` usa o estado do momento da reconciliação para todos os ticks vencidos (sem histórico): um período offline longo é reconciliado no primeiro acesso [ECO-I-08].
+
+### 2.4 Migração da política (KD-14) — `migratePolicy(raw)`
+Saves antigos sem `prices` (ou com campos ausentes/inválidos) recebem os defaults campo a campo na leitura e na ação; campos válidos são preservados; idempotente (política completa não gera escrita) [ECO-32..35, PER-06..08].
+
+### 2.5 Índices de serviço e felicidade (inalterados)
 - `serviceIndex = população ≤ 0 ? cobertura[nível] : clamp(round(min(cobertura[nível], nível × capacidade[serviço] / população × 100)))`, com `cobertura = [0, 30, 50, 100]` e `capacidade` por nível = education 45, health 40, security 55, prevention 70, waste 60, transit 50, roads 70, sewage 55 [ECO-07, ECO-08].
 - `happiness = clamp(round(60 + Σ happiness_catálogo + (média_índices − 50) × 0,4 − taxRate × 0,8))` em 0–100 [ECO-20].
-- `calculateCitizenOpinion` devolve 6 das 12 dimensões declaradas em `CitizenOpinion` 🐞 KD-04 [ECO-21, ECO-22].
+- `calculateCitizenOpinion` devolve 6 das 12 dimensões declaradas em `CitizenOpinion` 🐞 KD-04 [ECO-21, ECO-22]. Regras de ideologia não foram alteradas.
 
-### 2.5 Divergência Gabinete × servidor 🐞 KD-02
-O `MayorPanel` recalcula a previsão de arrecadação somando a população de **todas** as residências (inclusive vagas), enquanto o servidor conta só as ocupadas. Com 1 casa ocupada + 1 vaga a 50%, o servidor calcula $18 e o Gabinete mostra $36. Além disso, o `useMemo` de vagas de emprego do painel depende apenas de `salary.MIDDLE` (O-10).
+### 2.6 Gabinete × servidor (KD-02 corrigido)
+Sem rascunho, o Gabinete mostra exatamente `state.budget` do servidor; com rascunho, `computeBudget` com a política do rascunho, sinalizado como **estimativa** [UI-20..23]. A população vem de `state.population` (só casas ocupadas).
+
+### 2.7 Regra anterior (0.6.0.2, só referência)
+```
+taxRevenue      = round( (population × 9 + jobs × 5) × taxRate / 100 )     por tick de 30 s, jobs = vagas nominais
+serviceExpenses = Σ_serviços round( nível × (40 + population × 1,2) )       existindo prédio ou não
+money           = max(0, money + net × ticks)
+```
+Cidade inicial (2 casas vagas + loja): −318 por tick. Cenário relatado: (8 × 9 + 6 × 5) × 50% = **$51**, despesas $400 ($449 com saneamento travado em 2) — tabela antes/depois em `docs/sprints/SPRINT_01.md` [ECO-S-01..06].
 
 ## 3. Grid, construção e terreno — `lib/game/grid.ts`, `server.ts`
 - Grid 32×32; terreno procedural pela `seed` + `terrainOverrides` [GRD-01..10].

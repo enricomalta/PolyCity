@@ -129,7 +129,11 @@ export interface Citizen {
   employed: boolean
   workState: string
   citizenClass: CitizenClass
+  // Salário de referência da classe (policy.prices.salary), em $/dia de jogo.
+  // NÃO é renda: só empregados recebem e são tributados (computeBudget).
   salary: number
+  // Custo de vida por dia de jogo (nome mantido por compatibilidade com os
+  // saves): aluguel + mercado + água + energia + impostos efetivamente pagos.
   monthlyExpenses: number
   opinion: CitizenOpinion
 }
@@ -176,11 +180,60 @@ export interface Building {
   workerBuildingId?: string
 }
 
-// Monthly budget breakdown so the mayor page can show revenue vs expenses.
+// Orçamento discriminado (Sprint 01). Todos os valores são em $ POR DIA DE
+// JOGO (24 min reais). O caixa recebe `netPerTick` a cada 30 s reais
+// (48 lançamentos por dia). Calculado por `computeBudget` (economy.ts), a
+// mesma função no servidor e na previsão do Gabinete.
+export interface BudgetRevenue {
+  incomeTax: number // renda dos trabalhadores empregados × alíquota (classe ou região)
+  consumptionTax: number // compras no comércio local × alíquota de consumo
+  energyTax: number // consumo residencial de energia × alíquota
+  waterTax: number // consumo residencial de água × alíquota
+  fuelTax: number // combustível dos trabalhadores no posto local × alíquota
+  energyExport: number // excedente exportado × preço de exportação
+  waterExport: number
+}
+
+export interface BudgetExpenses {
+  services: Record<PublicService, number> // administração + operação, por serviço
+  serviceAdmin: number // custo fixo por nível de verba
+  serviceOperation: number // custo por morador, só com infraestrutura em operação
+  upkeep: number // manutenção dos equipamentos municipais em operação
+  energyImport: number // déficit importado × preço de importação
+  waterImport: number
+}
+
+// Bases efetivas usadas no cálculo (para conferência e para a UI).
+export interface BudgetBases {
+  residents: number // cidadãos morando na cidade
+  workers: number // empregados (adultos com local de trabalho existente)
+  taxedIncome: number // soma dos salários tributados ($/dia)
+  marketConsumers: number // moradores atendidos por comércio local com funcionário
+  fuelConsumers: number // trabalhadores atendidos por posto local com funcionário
+  energyConsumers: number // moradores em casa ligada à rede elétrica
+  waterConsumers: number // moradores em casa ligada à rede de água
+  servicesInOperation: PublicService[] // serviços com pelo menos um prédio operante
+  energyImported: number
+  waterImported: number
+  energyExported: number
+  waterExported: number
+}
+
 export interface Budget {
-  taxRevenue: number
-  serviceExpenses: number
-  net: number
+  period: "GAME_DAY"
+  ticksPerDay: number
+  taxRevenue: number // soma dos impostos
+  otherRevenue: number // exportações
+  totalRevenue: number
+  serviceExpenses: number // serviços (administração + operação)
+  upkeepExpenses: number
+  importExpenses: number
+  totalExpenses: number
+  net: number // totalRevenue − totalExpenses
+  netPerTick: number // net / ticksPerDay, em centavos: o que entra no caixa a cada 30 s
+  revenue: BudgetRevenue
+  expenses: BudgetExpenses
+  bases: BudgetBases
 }
 
 export interface CityState extends ResourceState {

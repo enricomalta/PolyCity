@@ -32,8 +32,11 @@ test("E2E-10: convidado cria cidade, vê HUD, abre gabinete e a cidade persiste 
 
   // Gabinete: mudança de política persiste após recarga.
   await page.goto("/game/mayor")
-  await expect(page.getByText("Arrecadação / mês")).toBeVisible()
+  // Sprint 01: orçamento discriminado por dia de jogo (antes "Arrecadação / mês").
+  await expect(page.getByText("Receitas / dia")).toBeVisible()
+  await expect(page.getByTestId("budget-breakdown")).toBeVisible()
   await page.getByLabel("Alíquota de imposto").fill("20")
+  await expect(page.getByTestId("budget-estimate")).toBeVisible()
   await page.getByRole("button", { name: "Salvar políticas" }).click()
   await expect(page.getByText("Nenhuma alteração pendente.")).toBeVisible()
   await page.reload()

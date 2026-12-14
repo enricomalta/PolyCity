@@ -3,7 +3,7 @@
 Esta pasta contém **defeitos preexistentes reproduzidos** na Sprint 00. Nada aqui
 está oculto: o projeto `regression-pending` roda em `pnpm test` e `pnpm test:ci`.
 
-## Estado após a Sprint 00.1
+## Estado após a Sprint 00.1 (histórico)
 
 - **Ainda pendentes (9 `it.fails`)**: KD-01, KD-02, KD-03, KD-04, KD-06, KD-12, KD-13, KD-14, KD-19.
 - **Promovidos (9)** — o `it.fails` virou `it` normal e a evidência foi apagada:
@@ -17,6 +17,17 @@ está oculto: o projeto `regression-pending` roda em `pnpm test` e `pnpm test:ci
 - KD-15/KD-16 (ferramentas) nunca tiveram `it.fails`; o gate é `pnpm typecheck`/`pnpm lint`.
 - KD-21 (novo na 00.1, latente) foi corrigido junto com o teste: UI-10/UI-11 em `unit/components/tile-inspector.dom.test.tsx`.
 - Protocolo seguido: cada correção fez o `it.fails` falhar ("Expect test to fail") antes da promoção.
+
+## Estado após a Sprint 01
+
+- **Ainda pendentes (6 `it.fails`)**: KD-01, KD-03, KD-04, KD-06, KD-12, KD-19.
+- **Promovidos na Sprint 01 (3)** — evidência apagada, regra desejada como teste normal:
+  KD-02 → `unit/components/mayor-panel.dom` UI-20..22 ·
+  KD-13 → `unit/components/game-page.dom` UI-30..34 (+ E2E-04 exige o cartão de falha) ·
+  KD-14 → `integration/persistence` PER-06..08 (+ `unit/economy` ECO-32..35).
+  `ui.dom.test.tsx` ficou vazio e foi removido.
+- Protocolo: as três regras desejadas passaram a falhar como `it.fails` ("Expect test to fail")
+  depois da correção, e só então foram promovidas.
 
 ## Convenção
 

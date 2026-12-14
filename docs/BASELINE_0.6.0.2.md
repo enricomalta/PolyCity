@@ -111,9 +111,9 @@ Cada KD tem **evidência** (`it`) e **regra desejada** (`it.fails`) em `tests/re
 | O-05 | `<Analytics />` da Vercel responde 404 em `/_vercel/insights/script.js` fora da Vercel (visto no E2E) |
 | O-06 | Predicado "via fechada" duplicado (`createRoadSet` × `utilityNetwork`); sem efeito observável hoje, porque o servidor grava `closed`/`roadCondition`/`maintenance.status` juntos. **A triagem inicial suspeitou de defeito; a análise descartou** |
 | O-07 | Segmento `:cityId` das rotas é ignorado (a identidade vem do token) |
-| O-08 | Orçamento é por tick de 30 s reais, mas o Gabinete rotula "/ mês" |
-| O-09 | `jobs` soma todas as edificações; `population` só residências ocupadas |
-| O-10 | `MayorPanel`: `useMemo` de vagas depende só de `salary.MIDDLE` (possível valor obsoleto; não testado) |
+| O-08 | Orçamento é por tick de 30 s reais, mas o Gabinete rotula "/ mês". **Resolvida na Sprint 01**: valores por dia de jogo (24 min reais), 48 lançamentos de saldo/48 por dia; Gabinete rotula "/ dia" |
+| O-09 | `jobs` soma todas as edificações; `population` só residências ocupadas. **Resolvida na Sprint 01**: o orçamento não usa mais vagas nominais (só trabalhadores efetivos) |
+| O-10 | `MayorPanel`: `useMemo` de vagas depende só de `salary.MIDDLE` (possível valor obsoleto; não testado). **Sprint 01**: a dependência passou a ser a tabela `salary` inteira |
 | O-11 | `.env.example`: `NODE_ENV=prodution` (erro de digitação) e sem `FIREBASE_PROJECT_ID`/`CLIENT_EMAIL`/`PRIVATE_KEY` |
 | O-12 | `pnpm build` exige rede (Google Fonts). `pnpm build:offline` resolve para CI isolado |
 | O-13 | `tsconfig.tsbuildinfo` e `next-env.d.ts` são versionados e reescritos por `next build` (revertidos ao fim da Sprint 00) |
@@ -132,14 +132,14 @@ Detalhe caso a caso, com o resultado real: `docs/MATRIZ_DE_TESTES.md` (gerado po
 | Área (Sprint 00 §5) | Casos | Arquivos | Situação | Pendências / KD |
 |---|---|---|---|---|
 | Relógio e tempo | 22 + KD-01 | `unit/clock`, `integration/economy-time`, `unit/catalog` (TIM-01) | ✅ | KD-01, O-02, O-03 |
-| Economia | 29 + KD-02, KD-04 | `unit/economy`, `integration/economy-time` | ✅ ($51 reproduzido, ECO-23) | KD-02, KD-04, O-08, O-09 |
+| Economia | 29 + KD-02, KD-04 (Sprint 00); reescrita na Sprint 01 | `unit/economy`, `integration/economy-time`, `integration/economy-scenarios`, `unit/components/mayor-panel` | ✅ ($51 reproduzido no "antes", ECO-S-06) | KD-04 |
 | Grid e construção | 39 + KD-07, 08, 12 | `unit/grid`, `unit/catalog`, `integration/construction` | ✅ | KD-07, KD-08, KD-12 |
 | Vias e pontes | 17 + KD-06 | `unit/roads`, `integration/construction`, `integration/economy-time` | ✅ | KD-06; geometria visual de pontes só manual (Sprint 06) |
 | Água/energia | 9 | `unit/utilityNetwork` | ✅ | O-04 |
 | Cidadãos e tráfego | 27 + KD-03 | `unit/citizens-traffic`, `integration/citizens` | ✅ | KD-03 |
 | Política e serviços | 6 | `unit/catalog`, `integration/economy-time` | ✅ | O-20 |
 | API/persistência | 36 + KD-05, 09, 10, 11, 14, 17, 18, 19, 20 | `integration/auth-isolation`, `persistence`, `malformed`, `unit/apiClient` | ✅ (isolamento A/B, reload, save legado, concorrência) | vários KD |
-| UI e navegador | 2 DOM + 12 E2E + KD-02, KD-13 | `unit/components/hud.dom`, `tests/e2e/smoke` | ✅ smoke Chromium + mobile emulado | E2E-10 e WebKit não executados; O-18 |
+| UI e navegador | 2 DOM + 12 E2E + KD-02, KD-13 (Sprint 00); Gabinete e /game em DOM na Sprint 01 | `unit/components/hud.dom`, `unit/components/mayor-panel.dom`, `unit/components/game-page.dom`, `tests/e2e/smoke` | ✅ smoke Chromium + mobile emulado | E2E-10 e WebKit não executados; O-18 |
 
 ## 8. Evidências e logs
 
@@ -192,14 +192,14 @@ Os logs brutos ficaram em `/tmp/baseline` no sandbox (fora do repositório e nã
 | KD-20 | `merge` + transação única | PRF-I-01..05, AEM-04 | 4 de 5 falham com o HEAD |
 | KD-21 | `useGame` incondicional | UI-10, UI-11 | UI-10 falha com o HEAD |
 
-### 9.4 Controle dos defeitos conhecidos (estado após a 00.1)
+### 9.4 Controle dos defeitos conhecidos (estado após a Sprint 01)
 
 Severidade: **Alta** = perda/corrupção de dados ou gate bloqueado · **Média** = regra violada ou UX errada sem perda · **Baixa** = cosmético/erro tratado com código errado.
 
 | ID | Defeito | Evidência | Severidade | Sprint de destino | Teste | Estado |
 |---|---|---|---|---|---|---|
 | KD-01 | Relógio perde 1 min em fronteiras de segundo | 539/4321 amostras | Baixa | **02** | `pure-logic.test.ts` (it.fails) | ⏳ aberto |
-| KD-02 | Gabinete prevê arrecadação com casas vagas | $18 × $36 | Média | 01 | `ui.dom.test.tsx` (it.fails) | ⏳ aberto |
+| KD-02 | Gabinete prevê arrecadação com casas vagas | $18 × $36 | Média | 01 | UI-20..22 (`unit/components/mayor-panel.dom`) | ✅ corrigido (Sprint 01) |
 | KD-03 | Spawn ignora energia/água | casa sem utilidades listada | Média | 03 | `pure-logic.test.ts` (it.fails) | ⏳ aberto |
 | KD-04 | Opinião com 6 de 12 dimensões | chaves retornadas | Baixa | 13 | `pure-logic.test.ts` (it.fails); tipo ajustado (C-2) | ⏳ aberto |
 | KD-05 | *Lost update* em ações concorrentes | 2 BUILD → 1 casa | Alta | 00.1 | CON-I-01..13, 15 | ✅ corrigido |
@@ -210,8 +210,8 @@ Severidade: **Alta** = perda/corrupção de dados ou gate bloqueado · **Média*
 | KD-10 | Ação sem cidade → 500 | status 500 | Baixa | 00.1 | VAL-I-04 | ✅ corrigido |
 | KD-11 | Região fora do grid / alíquota 999 | região salva | Média | 00.1 (validação); UX = 04 | VAL-I-11..14, VAL-05 | ✅ corrigido (validação) |
 | KD-12 | MOVE ignora a regra de terreno do servidor (água/rocha) | casa em (6,6) água; MOVE→rocha 200 | Média | **03** (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8) | `server.test.ts` (it.fails) | ⏳ aberto (C-6); análise completa em `docs/sprints/SPRINT_00.1.md` §7.3 |
-| KD-13 | Qualquer erro de carga abre a criação de cidade | 500/401 → modal; com KD-14, ciclo GET 500 → criar 500 | Média | **01** (com KD-14) | `ui.dom.test.tsx` (it.fails) | ⏳ aberto; análise completa em `docs/sprints/SPRINT_00.1.md` §7.4 |
-| KD-14 | Save sem `prices` + cidadãos → 500 no GET | `reading 'salary'` | Alta | **01** | `server.test.ts` (it.fails) | ⏳ aberto (C-7) |
+| KD-13 | Qualquer erro de carga abre a criação de cidade | 500/401 → modal; com KD-14, ciclo GET 500 → criar 500 | Média | **01** (com KD-14) | UI-30..34 (`unit/components/game-page.dom`), E2E-04 | ✅ corrigido (Sprint 01) |
+| KD-14 | Save sem `prices` + cidadãos → 500 no GET | `reading 'salary'` | Alta | **01** | PER-06..08 (`integration/persistence`), ECO-32..35 | ✅ corrigido (Sprint 01, migração idempotente) |
 | KD-15 | 22 erros de typecheck | §3.1 | Alta | 00.1 | `pnpm typecheck` | ✅ corrigido |
 | KD-16 | Lint sem ESLint | `eslint: not found` | Média | 00.1 | `pnpm lint` | ✅ corrigido |
 | KD-17 | Renomeação concorrente 2 × 200 | `[200, 200]` | Média | 00.1 (C-5) | CON-I-14 | ✅ corrigido |
@@ -220,7 +220,7 @@ Severidade: **Alta** = perda/corrupção de dados ou gate bloqueado · **Média*
 | KD-20 | Criar cidade apaga `isRenamed` | 2ª renomeação aceita | Média | 00.1 | PRF-I-01..05, AEM-04 | ✅ corrigido |
 | KD-21 | `TileInspector` chama `useGame` condicionalmente (achado pelo lint; latente) | `rules-of-hooks` | Média | 00.1 (C-10) | UI-10, UI-11 | ✅ corrigido |
 
-Resumo: **12 corrigidos** (KD-05, 07, 08, 09, 10, 11, 15, 16, 17, 18, 20, 21) e **9 abertos** com `it.fails` intacto (KD-01, 02, 03, 04, 06, 12, 13, 14, 19).
+Resumo: **15 corrigidos** (KD-05, 07, 08, 09, 10, 11, 15, 16, 17, 18, 20, 21 na 00.1; KD-02, 13, 14 na Sprint 01) e **6 abertos** com `it.fails` intacto (KD-01, 03, 04, 06, 12, 19).
 
 ### 9.5 Pendências de infraestrutura (não simuladas)
 | Item | Motivo | Como executar |
