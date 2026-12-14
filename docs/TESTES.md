@@ -154,7 +154,7 @@ Testes automatizados não substituem o teste humano. Roteiro mínimo:
 7. Mobile: DevTools no iPhone 12 Pro retrato/paisagem e, se possível, Safari real.
 8. Registrar resultados em `docs/PROGRESSO.md`.
 
-## 8. Gate para as Sprints 01–20
+## 8. Gate para as Sprints 01–42 (inclusive 00.3–00.5, 17.1–17.3 e 19.1)
 
 1. Antes de editar: rodar `pnpm test` e registrar a baseline. Escrever o teste que reproduz o defeito (ou descreve a regra nova) e ver ele falhar.
 2. Ao corrigir um `KD-xx`, o `it.fails` correspondente passa a falhar ("Expect test to fail"). Nesse caso: **promover** a regra desejada para `tests/unit|integration` como `it`, apagar a evidência e atualizar `docs/BASELINE_0.6.0.2.md`, a matriz (`pnpm test:matrix`) e `docs/PROGRESSO.md`.
@@ -218,4 +218,43 @@ Resultado: 67 problemas na primeira execução → **0**. As correções foram r
 `.github/workflows/ci.yml` (proposta, **não publicada**): jobs independentes `typecheck`, `lint`, `tests` (`test:coverage` + `test:regression` + `test:runner-canary`, com artefato de cobertura), `build` (com P-02, valida tipos), `e2e-chromium`, `e2e-webkit`, `auth-emulator` (novo na 00.1), `emulator` (Temurin 21 via `setup-java`, cache do jar, EMU-01..16) e `ci-ok` (agregador `if: always()`: reprova se algum job terminar em failure, cancelled ou skipped; é o único check a marcar como obrigatório). pnpm fixado em 9.15.9. Todos usam `pnpm install --frozen-lockfile`; nenhum usa `continue-on-error`; permissão `contents: read`; sem secrets. Localmente, `pnpm test:ci` executa typecheck → lint → test:coverage → test:regression → build e só aprova se todas passarem.
 
 Fora do gate por depender de infraestrutura: E2E-10 (fluxo completo com emulador) — o comando está no §5, mas não há job até ele ser executado ao menos uma vez com sucesso.
+
+## 12. Invariantes planejadas (📋 proposto — nenhum destes testes existe)
+
+Testes a criar nas sprints indicadas. Os IDs são **propostos** e só entram na matriz (`pnpm test:matrix`) quando o teste existir. A lista detalhada de testes por sprint está no §11 de cada `docs/sprints/SPRINT_<n>.md`.
+
+| ID proposto | Invariante | Sprint |
+|---|---|---|
+| INV-01 | Um cidadão não existe em dois lugares ao mesmo tempo | 00.4/21 |
+| INV-02 | Um bem não tem dois donos incompatíveis | 25 |
+| INV-03 | Dinheiro não é criado nem destruído sem justificativa: Σ saldos + Σ saídas externas = Σ inicial + Σ entradas externas | 25 |
+| INV-04 | Tesouro ≠ patrimônio do prefeito ≠ cidadão ≠ empresa ≠ instituição | 25 |
+| INV-05 | Toda transação tem origem, destino, valor, motivo e timestamp | 25 |
+| INV-06 | Acusação ≠ condenação; prisão exige um processo (estado) compatível | 30/31 |
+| INV-07 | Ação ilegal tem consequência registrada e possibilidade de investigação | 32 |
+| INV-08 | Regime muda só por transição válida | 36 |
+| INV-09 | Necessidades evoluem de forma determinística por taxa e timestamp | 24 |
+| INV-10 | Cidadão ausente é reconciliado de forma determinística (mesmo resultado em uma ou N reconciliações) | 00.4/24 |
+| INV-11 | Simulação offline é idempotente | 00.4 |
+| INV-12 | Repetir um comando não duplica o efeito (`command_id`) | 00.3/00.4 |
+| INV-13 | Interior procedural é estável para a mesma semente e versão do gerador | 22 |
+| INV-14 | Móvel não sobrepõe outro, porta ou passagem | 23 |
+| INV-15 | Câmera, LOD e chunk carregado não alteram resultados autoritativos | 00.4/17.2/17.3 |
+| INV-16 | Mudar o modo (prefeito ↔ cidadão) não duplica cidadão nem patrimônio | 21 |
+| INV-17 | Dinheiro em centavos inteiros sem perda: paridade com a Sprint 01 (`computeBudget`) após a migração | 00.3 |
+| INV-18 | Compra de chunk é atômica e idempotente; território conectado por vizinhança | 17.1 |
+| INV-19 | Terreno contínuo entre chunks (mesmas alturas nas bordas compartilhadas) | 17 |
+| INV-20 | Save legado 32 × 32 abre idêntico após cada migração (coordenadas preservadas) | 00.3/17 |
+| BRG-T-01 | Ônibus, caminhão e veículo de serviço calculam rota que atravessa ponte | 06/12 |
+| BRG-T-02 | Colocar ponto, terminal ou estação sobre `BRIDGE` → rejeitado | 12 |
+| BRG-T-03 | Ponte não gera cobertura de transporte | 07/12 |
+| BRG-T-04 | Ponte entra uma vez na manutenção (`roads`) e não entra em `transit` | 07 |
+| TAX-C-01 | Imposto de 100% produz efeito social (emigração, opinião ou greve) sem quebrar o jogo | 03/13/38 |
+| OFF-01 | Ausência de até 24 h reais: lançamentos financeiros iguais aos do online (paridade com ECO-13) | 00.4 |
+| OFF-02 | Ausência acima de 24 h reais: receitas e despesas lançadas por exatamente 24 h (2.880 ticks), sem piso negativo e sem apagar dívida (D-03) | 00.4 |
+| OFF-03 | Várias execuções do agendador durante uma ausência não multiplicam o limite, e repetir a reconciliação não gera recobrança | 00.4 |
+| OFF-04 | Desgaste: ausência acima de 24 h soma exatamente o desgaste de 24 h. O acumulado anterior é preservado. Relógio e dia/noite inalterados (D-10) | 00.4 |
+| OFF-05 | Desgaste: GETs repetidos, reconexão e duas abas concorrentes não aplicam o mesmo intervalo duas vezes | 00.4 (ou 07, conforme R-09) |
+
+Cenários de benchmark (1, 4, 9, 25, 49 e 100 chunks): `docs/PLANO_ESCALABILIDADE.md` §5.
 

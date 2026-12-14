@@ -29,6 +29,24 @@ normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
 
 Ao calcular as 12 dimensões, volte a torná-las obrigatórias no tipo.
 
+## Complemento de planejamento (2026-12-14)
+
+### Integrações futuras da rede social (complemento 2026-12-14; escopo original preservado)
+Esta sprint entrega o escopo original. As integrações abaixo virão nas sprints indicadas, e o modelo de feed desta sprint deve permitir novos tipos de evento sem migração destrutiva:
+- reclamações e apoio político (35);
+- denúncias de corrupção (32);
+- repercussão de decisões e notícias fictícias (34–36);
+- reações a crimes (28–31);
+- opiniões sobre serviços (07–10);
+- mobilização e histórico de manifestações (38).
+
+Regras: posts só a partir de eventos relevantes reais, limites de geração e política de retenção (`docs/GOVERNANCA_E_REGIMES.md` §7).
+
+## Complemento de planejamento (2026-12-14) — consequências tributárias (📋)
+
+- **Opinião e rede social:** a opinião e os posts devem reagir à **carga tributária efetiva** e à mudança brusca de alíquota (⏳ coeficientes provisórios), sem duplicar o `taxPenalty` atual da felicidade: opinião ≠ felicidade (`docs/GOVERNANCA_E_REGIMES.md`).
+- **Integração futura:** o sinal de insatisfação alimenta protestos e greves na Sprint 38.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.

@@ -14,6 +14,15 @@ Inspecione `Tile`, `generateTerrain`, `terrainOverrides`, `grid.ts`, `GroundTile
 ## Critérios de aceite e validação
 Elevar/rebaixar um tile e área, montanhas adjacentes, nivelar, limites, bordas e água. Rejeitar alteração ocupada incompatível. Salvar/recarregar e migração do mapa plano sem deslocamentos; medir FPS e selecionar tiles na encosta.
 
+## Complemento de planejamento (2026-12-14)
+
+### Contrato territorial (complemento 2026-12-14; os requisitos originais acima ficam preservados)
+- **Coordenadas globais** `(gx, gz)` inteiras, podendo ser negativas, e chunk `(cx, cz) = floor(g/32)`. O mapa atual é o chunk (0,0), sem alterar nenhuma coordenada salva (`docs/EXPANSAO_TERRITORIAL.md` §3). O contrato foi preparado na Sprint 00.3.
+- **Elevação contínua** entre chunks: o ruído é amostrado em coordenadas globais a partir da seed do mundo, sem seed por chunk que crie descontinuidade, e não pode haver buracos nas fronteiras.
+- **Dependências de tamanho fixo** a revisar: `validation.ts`, `grid.ts`, `server.ts` (`starterBuildings`), `traffic.ts`/`utilityNetwork.ts` (`isMapEdge`), `CityScene.tsx`, `GroundTiles.tsx`, `tileToWorld`, `CAMERA` (`docs/EXPANSAO_TERRITORIAL.md` §1).
+- **Fora desta sprint:** compra de chunks (17.1), streaming (17.2) e LOD (17.3).
+- **Testes adicionais:** continuidade nas 4 bordas e cantos; conversões com valores negativos; saves planos idênticos.
+
 ## Entrega obrigatória
 - Diagnóstico com arquivos/símbolos e evidências; solução e mudanças de contrato, migração e configuração.
 - Testes automatizados e comandos com resultados reais, incluindo erros preexistentes e bloqueios.
