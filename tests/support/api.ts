@@ -4,6 +4,7 @@
 import { GET as getCityRoute, POST as createCityRoute } from "@/app/api/cities/[cityId]/route"
 import { POST as actionRoute } from "@/app/api/cities/[cityId]/actions/route"
 import { GET as getProfileRoute, POST as postProfileRoute } from "@/app/api/profile/route"
+import { GET as debugGetRoute, POST as debugPostRoute } from "@/app/api/debug/route"
 import type { GameAction, GameResponse } from "@/types/game"
 import type { City, CityState } from "@/types/city"
 
@@ -71,4 +72,27 @@ export function postProfile(authorization: string | undefined, body: unknown) {
   return postProfileRoute(
     new Request(`${BASE}/api/profile`, { method: "POST", headers: headers(authorization, true), body: JSON.stringify(body) }),
   ).then((r) => parse<{ isRenamed?: boolean; message?: string }>(r))
+}
+
+// ---- DebugTools (Sprint 02.1) ----
+
+export function getDebug(authorization?: string, query = "") {
+  return debugGetRoute(new Request(`${BASE}/api/debug${query}`, { headers: headers(authorization) })).then((r) =>
+    parse<Record<string, unknown> & { ok: boolean; error?: { code: string; message: string } }>(r),
+  )
+}
+
+let debugCommandSeq = 0
+
+export function postDebug(authorization: string | undefined, body: Record<string, unknown>) {
+  const withId = { commandId: `cmd_${Date.now().toString(36)}_${(debugCommandSeq++).toString(36)}`, origin: "ui", args: {}, ...body }
+  return debugPostRoute(
+    new Request(`${BASE}/api/debug`, { method: "POST", headers: headers(authorization, true), body: JSON.stringify(withId) }),
+  ).then((r) => parse<Record<string, unknown> & { ok: boolean; error?: { code: string; message: string } }>(r))
+}
+
+export function postRawDebug(authorization: string | undefined, rawBody: string) {
+  return debugPostRoute(new Request(`${BASE}/api/debug`, { method: "POST", headers: headers(authorization, true), body: rawBody })).then((r) =>
+    parse<Record<string, unknown> & { ok: boolean; error?: { code: string; message: string } }>(r),
+  )
 }

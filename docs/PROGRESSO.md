@@ -9,9 +9,10 @@
 | 00.1 | Saneamento técnico: KD-15/16, concorrência, validação, perfil, P-03, P-04, E2E, CI + validação final (P-02, KD-12/13, roteiro local, CI) | **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial; ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | `986e8cb` | mesmo commit da consolidação (Sprints 00 + 00.1 juntas) | `docs/sprints/CHECKPOINT_00_00.1.md`, `docs/sprints/SPRINT_00.1.md` §5–7, `docs/BASELINE_0.6.0.2.md` §9–10, `docs/VALIDACAO_LOCAL.md` | Firestore Emulator (EMU-01..16), E2E-10, WebKit, Safari real, `pnpm build` com rede e jogo manual: **pendentes** até os resultados do proprietário. Publicação da CI depende de autorização |
 | 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **APROVADA** (proprietário, 2026-12-14) | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
 | 01 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial; ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | `1bf11db` | PR #6 → `b85cc08`; retificação PR #7 → `f63c7eb` | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
-| 02 | Dia/noite, céu, iluminação e sincronização | **AGUARDANDO VALIDAÇÃO** | `8df2290` | PR #10 → merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_02.md` §Registro; roteiro manual `docs/ROTEIRO_VALIDACAO_MANUAL.md` §8; CLK-14..28, UI-40..44 | **KD-01 corrigido e promovido** (CLK-14..16). 5 falhas esperadas preservadas (KD-03, 04, 06, 12, 19) |
-| 00.3 | Migração para Supabase e PostgreSQL + contrato territorial | PENDENTE · 📋 | | | | ordem aprovada (D-01: depois da 02); projeto `polycity-dev` criado (D-09); AR-02/04/05/06 |
-| 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); **KD-06** (antecipado da 07, D-13) |
+| 02 | Dia/noite, céu, iluminação e sincronização | **AGUARDANDO VALIDAÇÃO** (aprovada tecnicamente no prompt 9; validação manual conjunta com a 02.1) | `8df2290` | PR #10 → `8e65c19` | `docs/sprints/SPRINT_02.md` §Registro; roteiro manual `docs/ROTEIRO_VALIDACAO_MANUAL.md` §8; CLK-14..28, UI-40..44 | **KD-01 corrigido e promovido** (CLK-14..16). 5 falhas esperadas preservadas (KD-03, 04, 06, 12, 19) |
+| 02.1 | DebugTools: God Mode, Simulation Control Center e Runtime Editor (F4) | **AGUARDANDO VALIDAÇÃO** | `8e65c19` | PR #11 → merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_02.1.md`; `docs/DEBUGTOOLS*.md`; roteiro conjunto `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10; DBG-01..25, DBG-I-01..39, CLK-29..31, UI-45..49 | ativação exige `DEBUGTOOLS_ENABLED=true` + uid em `DEBUGTOOLS_ALLOWED_UIDS` (decisão do proprietário; nenhuma variável foi cadastrada) |
+| 00.3 | Migração para Supabase e PostgreSQL + contrato territorial | PENDENTE · 📋 | | | | ordem aprovada (D-01: depois da 02 e da 02.1, prompt 9); projeto `polycity-dev` criado (D-09); AR-02/04/05/06 |
+| 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; sincronização do relógio do navegador com horário autoritativo do servidor (prompt 9); rebobinar do DebugTools; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); **KD-06** (antecipado da 07, D-13) |
 | 00.5 | Escalabilidade e observabilidade | PENDENTE · 📋 | | | | reavaliação de P2/P3/P7 (sem implementar) |
 | 03 | Imigração válida e emigração animada | PENDENTE | | | | KD-03, KD-12 (todas as construções; sem relevo), KD-19 |
 | 04 | Primeiro clique de demarcação de bairros | PENDENTE | | | | |
@@ -57,6 +58,23 @@
 | 40 | Integração geral | PENDENTE · 📋 | | | |  |
 | 41 | Escalabilidade e balanceamento final | PENDENTE · 📋 | | | |  |
 | 42 | Release 1.0.0 | PENDENTE · 📋 | | | |  |
+
+## Sprint 02.1 — registro (DebugTools)
+
+- **Data:** 2026-12-14. **Base:** `newArena` @ `8e65c19` (merge do PR #10). **Autorização:** prompt 9 do proprietário (Sprint 02.1 entre a 02 e a 00.3; 53 sprints). A Sprint 00.3 **não** foi iniciada.
+- **Entregas (implementadas):**
+  - painel **F4** (`components/debug/`), independente do F3; os dois podem ficar abertos; barra lateral por categoria, busca global sem acento, favoritos, histórico do cenário + console, inspetor de entidades, importação/exportação com prévia, snapshots, desfazer/refazer, minimizar/expandir/redimensionar;
+  - registros (`lib/debug/registry/`): **50 módulos** (10 implementados, 8 parciais, 32 bloqueados com sprint/versão/dependências/critério), 42 comandos (39 de servidor, 3 locais/visuais), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais, 8 bloqueados), 5 inspetores, 4 presets;
+  - rota `/api/debug` com autorização no servidor (`DEBUGTOOLS_ENABLED` exato + `DEBUGTOOLS_ALLOWED_UIDS`; `NODE_ENV` ignorado), allowlist de comandos e argumentos, limite de taxa, `commandId` idempotente, revisão esperada (409), histórico completo e limites de tamanho;
+  - **cenários experimentais isolados** (`debugSandboxes/`, `debugSnapshots/`, `debugUsers/`): em branco, cópia somente leitura da própria cidade, importação de cenário; até 5 por usuário; cidades reais nunca recebem escrita;
+  - motor de cenários (`lib/debug/server/engine.ts`) que reutiliza as regras do jogo (`reconcileCityDoc`, `applyActionToCityDoc`, `buildNewCityDoc`, `settleHousehold`, `cityDocToState`) — tempo (pausar, velocidade, ticks, avançar minutos→anos, ir para horário/dia com escolha das consequências), economia, balanceamento (7 coeficientes com efeito real), população sintética com integridade, felicidade com override explícito, construções, vias, God Mode, eventos e presets;
+  - relógio **visual** local (só céu, luz e janelas) para validar a Sprint 02 sem tocar servidor/caixa;
+  - contratos JSON **A** (patch de configuração), **B** (cenário, com replay determinístico) e **C** (perfil de regressão, executado no servidor com invariantes e tolerâncias).
+- **Mudanças no motor do jogo (sem alterar regras):** extração/exportação de funções puras em `lib/game/server.ts`; `EngineOptions` opcional (coeficientes, fluxos congelados, desgaste/rotina congelados, fonte de aleatoriedade com padrão `Math.random`); `BudgetCoefficients` em `balance.ts` com os mesmos valores da Sprint 01; `applyBudgetTicks(..., flow?)` em `economy.ts`. Todos os testes anteriores continuam iguais.
+- **Bloqueado de propósito:** rebobinar para instante arbitrário (00.4), KD-06 e reconciliação offline (00.4), persistência PostgreSQL (00.3), todas as categorias das sprints futuras.
+- **Testes:** lint e typecheck sem erros; Vitest **522 aprovados + 5 falhas esperadas (527)** em 42 arquivos; `CI_GATE_BUILD=offline pnpm test:ci` **APROVADO**; matriz com 527 casos; DBG-01..25 (unidade), DBG-I-01..39 (integração), CLK-29..31, UI-45..49 (DOM). E2E, emuladores e WebKit rodam na CI; no sandbox ficaram **não executados**.
+- **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
+- **Status:** **AGUARDANDO VALIDAÇÃO**.
 
 ## Sprint 02 — registro
 
@@ -119,7 +137,7 @@
 | Versão | Sprints | Aprovadas | Aguardando validação | Pendentes | Observação |
 |---|---|---|---|---|---|
 | baseline / técnica | 00, 00.1, 00.2 | 3 (00, 00.1 com ressalvas; 00.2) | 0 | 0 | — |
-| 0.7.0 | 01–16 + 00.3–00.5 (19) | 1 (01, com ressalvas) | 1 (02) | 17 | 00.3/00.4 são GG; o peso real da 0.7.0 está nelas e na 07/12 |
+| 0.7.0 | 01–16 + 00.3–00.5 + 02.1 (20) | 1 (01, com ressalvas) | 2 (02, 02.1) | 17 | 00.3/00.4 são GG; o peso real da 0.7.0 está nelas e na 07/12 |
 | 0.8.0 | 17–20 + 17.1–17.3, 19.1 (8) | 0 | 0 | 8 | — |
 | 0.9.0 | 21–27 (7) | 0 | 0 | 7 | — |
 | 0.10.0 | 28–33 (6) | 0 | 0 | 6 | — |

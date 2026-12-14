@@ -65,13 +65,13 @@ tests/
   support/
     clock.ts            # freezeTime(T0), REAL_SECOND/MINUTE/DAY; T0 = 2026-01-05 12:00 UTC
     rng.ts              # seedMathRandom (mulberry32)
-    fakeFirestore.ts    # Firestore em memória (doc/collection/get/set/update, merge, log, runTransaction §1.1)
+    fakeFirestore.ts    # Firestore em memória (doc/collection/get/set/update, merge, log, runTransaction §1.1; Transaction.delete desde a 02.1)
     firebaseAdminFake.ts# fakeDb, registerTestUser(uid, claims) → "Bearer test-token-<uid>"
     setup.unit.ts       # restaura timers/mocks
     setup.integration.ts# guardas + vi.mock("firebase-admin/*")
     setup.emulator.ts   # guardas demo-*/localhost + chave RSA descartável
     setup.auth-emulator.ts # Sprint 00.1: guardas demo-*/localhost, sem credenciais; Firestore em memória (authEmulatorDb)
-    api.ts              # chama os route handlers reais com Request: getCity, createCity, postRawCreateCity, postAction, postRawAction, getProfile, postProfile
+    api.ts              # chama os route handlers reais com Request: getCity, createCity, postRawCreateCity, postAction, postRawAction, getProfile, postProfile, getDebug, postDebug, postRawDebug (02.1)
     seed.ts             # seedCity(uid, overrides) / readCity(uid)
     emulator.ts         # signUp no Auth Emulator, reset, leitura/escrita/listagem REST como cliente (P-04)
     server-only.ts      # stub do pacote `server-only` (resolvido pelo Next, ausente fora dele)
@@ -80,7 +80,8 @@ tests/
                         # policyWith/clonePolicy, terrainOverrides, cityDoc, legacyCityDoc, citizen
   unit/                 # *.test.ts e *.dom.test.tsx
   integration/          # auth-isolation, construction, citizens, economy-time, persistence, malformed,
-                        # concurrency (CON-I), validation (VAL-I), profile (PRF-I), emulator-guard (API-I-20..23)
+                        # concurrency (CON-I), validation (VAL-I), profile (PRF-I), emulator-guard (API-I-20..23),
+                        # debugtools (DBG-I-01..39, Sprint 02.1)
   emulator-auth/        # auth-bridge.test.ts (AEM-01..04) — Auth Emulator real
   regression/pending/   # KD-xx (README com o protocolo de promoção)
   emulator/             # api-firestore.test.ts (EMU-01..16; 05..12 = regras deny-all; 13..16 = concorrência com transações reais)
@@ -161,8 +162,19 @@ Testes automatizados não substituem o teste humano. Roteiro mínimo:
 3. Nunca usar `.skip`, `.only`, `--passWithNoTests`, exclusão de arquivo, `any`, mock do objeto sob teste ou desativação de regra para obter verde.
 4. Rodar `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, `pnpm build` (ou `build:offline`) e o E2E dos fluxos afetados. Rodar o emulador quando a sprint tocar persistência ou autorização.
 5. Mudança de contrato aprovada → atualizar o teste com justificativa e rastreabilidade (ID).
-6. Novos testes seguem o padrão de ID por área: `CLK`, `ECO`, `GRD`, `VIA`, `UTL`, `CID`, `POL`, `API`, `PER`, `UI`, `E2E`, `EMU`, `KD` e, desde a Sprint 00.1, `CON` (concorrência), `VAL` (validação), `PRF` (perfil), `AEM` (Auth Emulator), `RUL` (auditoria estática de regras). `scripts/test-matrix.mjs` agrupa todos esses prefixos.
+6. Novos testes seguem o padrão de ID por área: `CLK`, `ECO`, `GRD`, `VIA`, `UTL`, `CID`, `POL`, `API`, `PER`, `UI`, `E2E`, `EMU`, `KD` e, desde a Sprint 00.1, `CON` (concorrência), `VAL` (validação), `PRF` (perfil), `AEM` (Auth Emulator), `RUL` (auditoria estática de regras) e, desde a Sprint 02.1, `DBG`/`DBG-I` (DebugTools). `scripts/test-matrix.mjs` agrupa todos esses prefixos.
+8. **DebugTools (desde a 02.1):** toda sprint que cria ou altera mecânica adiciona testes do registro (módulo/comando/parâmetro desbloqueado com handler real), do efeito no cenário experimental, da integridade e do replay (`docs/DEBUGTOOLS_TESTES.md`).
 7. Rodar `pnpm lint` (0 problemas). Nova desativação por linha só com justificativa no código citando o KD/§10 e registro no inventário do §10.
+
+## 8.1 DebugTools (Sprint 02.1)
+
+| Arquivo | IDs | O que cobre |
+|---|---|---|
+| `tests/unit/debugtools.test.ts` | DBG-01..24, CLK-29..31 | registros (unicidade, referências, bloqueios com sprint/versão), validação do envelope e argumentos, contratos A/B/C, chaves proibidas, tolerâncias, relógio virtual e relógio visual (sem tocar o relógio do servidor) |
+| `tests/integration/debugtools.test.ts` | DBG-I-01..39 | autorização no servidor (desativado, allowlist, somente leitura, `NODE_ENV`), isolamento entre usuários, cidades reais intactas, idempotência, revisão (409), limite de taxa, 413, cada grupo de comandos com efeito real, God Mode, snapshots/desfazer/refazer, exportação sem dados pessoais, importação com prévia, replay determinístico, regressão (JSON C) e desempenho (DBG-I-39: 2000 cidadãos, 365 dias, < 20 s, < 900 KB) |
+| `tests/unit/components/debugtools.dom.test.tsx` | UI-45..49 | F4 abre/fecha, módulos bloqueados, acesso negado, formulário gerado pelo registro e recusa local de argumento fora do intervalo |
+
+Detalhes e roteiro de casos: `docs/DEBUGTOOLS_TESTES.md`.
 
 ## 9. Cobertura
 

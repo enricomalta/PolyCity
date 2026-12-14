@@ -21,19 +21,15 @@ import {
 import { getBuilding } from "./buildings"
 import { createUtilityConnectivity, type UtilityConnectivity } from "./utilityNetwork"
 import {
-  ENERGY_EXPORT_PRICE,
-  ENERGY_IMPORT_PRICE,
   FUEL_BUILDINGS,
   MARKET_BUILDINGS,
-  MUNICIPAL_UPKEEP_RATE_PER_DAY,
-  SERVICE_ADMIN_COST_PER_LEVEL,
   SERVICE_INFRASTRUCTURE,
-  SERVICE_OPERATION_COST_PER_RESIDENT_PER_LEVEL,
   TICK_MS,
   TICKS_PER_GAME_DAY,
-  WATER_EXPORT_PRICE,
-  WATER_IMPORT_PRICE,
   clampTaxRate,
+  resolveBudgetCoefficients,
+  type BudgetCoefficients,
+  type BudgetFlow,
   type TaxKind,
 } from "./balance"
 
@@ -233,6 +229,11 @@ export interface BudgetInput {
   policy: CityPolicy
   /** Balanço de utilidades já calculado (opcional; evita refazer as redes). */
   utility?: UtilityBalance
+  /**
+   * Sprint 02.1: substituições explícitas dos coeficientes (só cenários
+   * experimentais do DebugTools). Ausente = coeficientes padrão de balance.ts.
+   */
+  coefficients?: Partial<BudgetCoefficients>
 }
 
 export interface CitizenTaxes {
@@ -348,6 +349,7 @@ export function computeBudget(input: BudgetInput): Budget {
   const ctx = createEconomyContext(input)
   const { policy, buildings } = input
   const residents = ctx.residents.length
+  const k = resolveBudgetCoefficients(input.coefficients)
 
   const revenueRaw = { incomeTax: 0, consumptionTax: 0, energyTax: 0, waterTax: 0, fuelTax: 0 }
   let workers = 0
@@ -379,8 +381,8 @@ export function computeBudget(input: BudgetInput): Budget {
     energyTax: toCents(revenueRaw.energyTax),
     waterTax: toCents(revenueRaw.waterTax),
     fuelTax: toCents(revenueRaw.fuelTax),
-    energyExport: toCents(ctx.utility.energyExport * ENERGY_EXPORT_PRICE),
-    waterExport: toCents(ctx.utility.waterExport * WATER_EXPORT_PRICE),
+    energyExport: toCents(ctx.utility.energyExport * k.energyExportPrice),
+    waterExport: toCents(ctx.utility.waterExport * k.waterExportPrice),
   }
 
   const services = {} as Record<PublicService, number>
@@ -389,11 +391,11 @@ export function computeBudget(input: BudgetInput): Budget {
   let serviceOperation = 0
   for (const service of PUBLIC_SERVICES) {
     const level = policy.services[service]
-    const admin = level * SERVICE_ADMIN_COST_PER_LEVEL
+    const admin = level * k.serviceAdminCostPerLevel
     const infrastructure = SERVICE_INFRASTRUCTURE[service]
     const inOperation = buildings.some((b) => infrastructure.includes(b.type) && !b.closed)
     if (inOperation) servicesInOperation.push(service)
-    const operation = inOperation ? level * SERVICE_OPERATION_COST_PER_RESIDENT_PER_LEVEL * residents : 0
+    const operation = inOperation ? level * k.serviceOperationCostPerResidentPerLevel * residents : 0
     services[service] = toCents(admin + operation)
     serviceAdmin += admin
     serviceOperation += operation
@@ -403,7 +405,7 @@ export function computeBudget(input: BudgetInput): Budget {
   for (const b of buildings) {
     if (b.closed) continue
     const def = getBuilding(b.type)
-    if (def.category === "SERVICES" || def.category === "INFRASTRUCTURE") upkeep += def.cost * MUNICIPAL_UPKEEP_RATE_PER_DAY
+    if (def.category === "SERVICES" || def.category === "INFRASTRUCTURE") upkeep += def.cost * k.municipalUpkeepRatePerDay
   }
 
   const expenses: BudgetExpenses = {
@@ -411,8 +413,8 @@ export function computeBudget(input: BudgetInput): Budget {
     serviceAdmin: toCents(serviceAdmin),
     serviceOperation: toCents(serviceOperation),
     upkeep: toCents(upkeep),
-    energyImport: toCents(ctx.utility.energyImport * ENERGY_IMPORT_PRICE),
-    waterImport: toCents(ctx.utility.waterImport * WATER_IMPORT_PRICE),
+    energyImport: toCents(ctx.utility.energyImport * k.energyImportPrice),
+    waterImport: toCents(ctx.utility.waterImport * k.waterImportPrice),
   }
 
   const taxRevenue = toCents(revenue.incomeTax + revenue.consumptionTax + revenue.energyTax + revenue.waterTax + revenue.fuelTax)
@@ -458,6 +460,8 @@ export function computeBudget(input: BudgetInput): Budget {
 export interface StateContext {
   citizens?: Citizen[]
   regions?: CityRegion[]
+  /** Sprint 02.1: ver BudgetInput.coefficients. */
+  coefficients?: Partial<BudgetCoefficients>
 }
 
 // Recompute the full authoritative city state from the building list, the
@@ -478,7 +482,7 @@ export function deriveState(buildings: Building[], money: number, policy: CityPo
   const citizens = context.citizens ?? []
   const regions = context.regions ?? []
   const services = deriveServiceIndices(policy, population)
-  const budget = computeBudget({ buildings, citizens, regions, policy, utility })
+  const budget = computeBudget({ buildings, citizens, regions, policy, utility, coefficients: context.coefficients })
 
   // Policy effects on civic mood: taxes hurt, well-funded services help.
   const avgServiceIndex =
@@ -526,11 +530,17 @@ export function applyBudgetTicks(
   input: BudgetInput,
   lastTickAt: number,
   now: number,
+  flow?: BudgetFlow,
 ): { money: number; lastTickAt: number; ticks: number } {
   const elapsed = now - lastTickAt
   if (elapsed < TICK_MS) return { money, lastTickAt, ticks: 0 }
   const ticks = Math.floor(elapsed / TICK_MS)
-  const { netPerTick } = computeBudget(input)
+  const budget = computeBudget(input)
+  // Sprint 02.1: `flow` só é informado por cenários experimentais do
+  // DebugTools (receitas ou despesas congeladas). Sem ele: Sprint 01 intacta.
+  const netPerTick = !flow || (flow.revenue && flow.expenses)
+    ? budget.netPerTick
+    : toCents(((flow.revenue ? budget.totalRevenue : 0) - (flow.expenses ? budget.totalExpenses : 0)) / TICKS_PER_GAME_DAY)
   return { money: toCents(money + netPerTick * ticks), lastTickAt: lastTickAt + ticks * TICK_MS, ticks }
 }
 

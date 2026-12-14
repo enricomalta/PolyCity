@@ -1,4 +1,4 @@
-# Roteiro consolidado de validação manual — Sprints 00, 00.1 e 01
+# Roteiro consolidado de validação manual — Sprints 00, 00.1, 01, 02 e 02.1
 
 > Consolidado em 2026-12-14, na aprovação final do roadmap (PR #8).
 > **A aprovação do planejamento não homologa as mecânicas implementadas.** As Sprints 00, 00.1 e 01 continuam **AGUARDANDO VALIDAÇÃO** até o proprietário executar este roteiro e registrar o resultado. A 00.2 já foi aprovada e aparece aqui só como verificação de regressão.
@@ -143,3 +143,39 @@ Registrar em `docs/PROGRESSO.md`: passo, resultado (OK / falha / não executado)
 | Sprint | Itens | Resultado | Observações | Decisão do proprietário |
 |---|---|---|---|---|
 | 02 | §8.1–8.10 | | | ☐ Aprovar ☐ Reprovar |
+
+## 9. Preparação do DebugTools (Sprint 02.1)
+
+1. No ambiente em que a validação for feita (local com `.env.local`, ou Vercel, por decisão do proprietário), definir `DEBUGTOOLS_ENABLED=true` e `DEBUGTOOLS_ALLOWED_UIDS=<seu uid>`. O uid aparece no Firebase Console → Authentication. Reiniciar o servidor (local) ou fazer redeploy (Vercel).
+2. Recomendação: allowlist só com a sua conta; depois da validação, apagar as duas variáveis ou deixar `DEBUGTOOLS_ENABLED` vazio.
+3. Nunca usar uma conta de outro jogador. O DebugTools não escreve em cidades reais, mas a cópia lê a **sua** cidade.
+
+## 10. Sprints 02 + 02.1 — roteiro conjunto (AGUARDANDO VALIDAÇÃO)
+
+A validação da Sprint 02 (§8) pode ser feita em tempo real **ou** com o relógio visual do DebugTools. Os passos 10.1–10.6 substituem a espera de 11 min do §8.3/§8.5. Os passos 8.2, 8.4, 8.7, 8.8 e 8.10 continuam no relógio real.
+
+| # | Passo | Esperado |
+|---|---|---|
+| 10.1 | Abrir `/game`, pressionar **F4**; depois **F3** | Os dois painéis abrem e convivem. O F4 mostra o selo "acesso completo". Com as variáveis vazias: selo "desativado", registro navegável e nenhum botão de comando habilitado |
+| 10.2 | Navegar pelas categorias e buscar "eleicao" (sem acento) | Todas as 14 categorias aparecem. "Eleições" está bloqueado e mostra a sprint 15, a versão, as dependências e nenhum controle |
+| 10.3 | Visual → Relógio visual: **fixo** às 19:00 | Céu a meio caminho; indicador "Relógio visual" no canto. O HUD continua no horário real |
+| 10.4 | Fixo em 20:00, 22:00, 05:30, 06:30 | 20:00 e 22:00 = noite plena igual à baseline; 05:30 = clareando; 06:30 = janelas apagadas |
+| 10.5 | **Acelerado** 30× a partir das 17:50 (≈ 5 min reais até 20:10) | Escurecimento contínuo de 18:00 a 20:00; janelas acendem em degraus (18:27, 18:50, 19:11, 19:34); nada fica "meio escuro" depois das 20:00 |
+| 10.6 | "Voltar ao real" e F5 | Aparência volta ao horário do HUD; nenhuma alteração no servidor, no caixa nem no horário do jogo |
+| 10.7 | DebugTools → Cenários experimentais → criar **em branco** | Cenário aparece pausado, com caixa $5.000 e relógio "Dia 1 07:00". A cidade real não muda (conferir o HUD após F5) |
+| 10.8 | Criar **cópia da minha cidade**; no cenário, demolir uma casa e ajustar o caixa para $0 | O cenário muda; a cidade real (HUD após F5) continua com as mesmas construções e o mesmo caixa |
+| 10.9 | Tempo: ir para 18:00 sem processar economia; depois avançar 1 dia processando economia | Primeiro: horário 18:00, caixa inalterado. Depois: caixa muda pelos 48 lançamentos; histórico registra os dois comandos com instante real e simulado |
+| 10.10 | Na **cópia** (com moradores e serviços): Balanceamento → dobrar `serviceOperationCostPerResidentPerLevel` (0,1 → 0,2); avançar 1 dia | A despesa diária do cenário aumenta; o valor do código continua exibido ao lado; "restaurar" volta ao padrão. Exportar patch A: só a mudança, com arquivo e símbolo |
+| 10.11 | População: preencher até 200 cidadãos; inspetor de cidadãos | Cidadãos com casa e emprego coerentes; integridade sem falhas |
+| 10.12 | God Mode: construção gratuita ligada, construir com caixa negativo; desligar e repetir | Ligado: constrói sem cobrar. Desligado: recusado pela regra da Sprint 01 |
+| 10.13 | Snapshot manual → alterar caixa → restaurar; desfazer e refazer | Estado volta inteiro e o relógio fica pausado; desfazer/refazer alternam o último comando |
+| 10.14 | Exportar cenário (B), abrir o arquivo num editor e importar | O arquivo não contém uid, e-mail nem tokens. A importação mostra a prévia e recria o cenário com o mesmo estado final |
+| 10.15 | Preset "Entardecer (18:00)" + "Aplicar ao céu o horário do cenário" | O céu mostra 18:00 do cenário; "Voltar ao real" restaura |
+| 10.16 | Conta fora da allowlist (ou anônima) | Selo "sem permissão"; nenhum comando habilitado; `POST /api/debug` responde 403 |
+| 10.17 | Mobile (DevTools iPhone 12 Pro) com o F4 aberto | Painel utilizável e redimensionável; a cena continua navegável |
+
+| Sprint | Itens | Resultado | Observações | Decisão do proprietário |
+|---|---|---|---|---|
+| 02 | §8.1–8.10 (ou §8 + §10.3–10.6) | | | ☐ Aprovar ☐ Reprovar |
+| 02.1 | §9, §10.1–10.17 | | | ☐ Aprovar ☐ Reprovar |
+

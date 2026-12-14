@@ -1,0 +1,624 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { createCity, getCity, getDebug, postAction, postDebug, postRawDebug } from "../support/api"
+import { fakeDb, registerTestUser } from "../support/firebaseAdminFake"
+import { REAL_SECOND, freezeTime, T0 } from "../support/clock"
+import { seedMathRandom } from "../support/rng"
+import { readCity, seedCity } from "../support/seed"
+import { building, familyTownBuildings } from "../fixtures/cities"
+import { resetRateLimits } from "@/lib/debug/server/rateLimit"
+import { findForbiddenKeys, type ScenarioFile } from "@/lib/debug/contracts"
+import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
+import { COMMANDS } from "@/lib/debug/registry"
+import { applySandboxCommand, type SandboxDoc } from "@/lib/debug/server/engine"
+import { DEFAULT_BUDGET_COEFFICIENTS, TICKS_PER_GAME_DAY } from "@/lib/game/balance"
+import { DEFAULT_POLICY, computeBudget, toCents } from "@/lib/game/economy"
+import type { CityState } from "@/types/city"
+
+// Matriz: DebugTools (DBG-I-xx) — rota /api/debug + lib/debug/server com o
+// Firestore em memória. Sprint 02.1.
+
+const OWNER = "owner-debug-1"
+const OTHER = "other-debug-2"
+const READER = "reader-debug-3"
+
+interface View {
+  id: string
+  revision: number
+  state: CityState
+  derivedHappiness: number
+  sim: { paused: boolean; speed: number; virtualNow: number; label: string }
+  godMode: Record<string, unknown>
+  history: { command: string; result: string; message: string }[]
+  snapshots: { id: string; kind: string; label: string }[]
+  undoDepth: number
+  redoDepth: number
+  integrity: { ok: boolean; issues: unknown[] }
+  balanceOverrides: Record<string, number>
+  happinessOverride: number | null
+  commandLogLength: number
+  sizeBytes: number
+}
+
+function enable(allow = `${OWNER},${OTHER},${READER}:read`) {
+  vi.stubEnv("DEBUGTOOLS_ENABLED", "true")
+  vi.stubEnv("DEBUGTOOLS_ALLOWED_UIDS", allow)
+}
+
+async function newSandbox(authorization: string, args: Record<string, unknown> = { name: "Teste", origin: "blank", seed: 4242 }) {
+  const res = await postDebug(authorization, { command: "sandbox.create", args })
+  expect(res.status).toBe(201)
+  return res.body.sandbox as View
+}
+
+async function run(authorization: string, sandbox: View, command: string, args: Record<string, unknown> = {}) {
+  const res = await postDebug(authorization, { command, sandboxId: sandbox.id, args })
+  return { status: res.status, body: res.body, view: res.body.sandbox as View }
+}
+
+function nonDebugPaths() {
+  return fakeDb.pathsWithPrefix("").filter((p) => !p.startsWith("debug"))
+}
+
+beforeEach(() => {
+  resetRateLimits()
+  seedMathRandom(7)
+})
+
+describe("acesso e autorização", () => {
+  it("DBG-I-01: sem DEBUGTOOLS_ENABLED tudo fica desativado e nada é gravado", async () => {
+    const { authorization } = registerTestUser(OWNER)
+    vi.stubEnv("DEBUGTOOLS_ALLOWED_UIDS", OWNER)
+    const status = await getDebug(authorization)
+    expect(status.status).toBe(200)
+    expect(status.body).toMatchObject({ enabled: false, authorized: false })
+    const res = await postDebug(authorization, { command: "sandbox.create", args: { name: "X", origin: "blank" } })
+    expect(res.status).toBe(403)
+    expect(res.body.error?.code).toBe("DISABLED")
+    expect(fakeDb.pathsWithPrefix("debug")).toEqual([])
+  })
+
+  it("DBG-I-02: NODE_ENV=development sozinho não habilita", async () => {
+    const { authorization } = registerTestUser(OWNER)
+    vi.stubEnv("NODE_ENV", "development")
+    vi.stubEnv("DEBUGTOOLS_ENABLED", "1")
+    vi.stubEnv("DEBUGTOOLS_ALLOWED_UIDS", OWNER)
+    const res = await postDebug(authorization, { command: "sandbox.create", args: { name: "X", origin: "blank" } })
+    expect(res.status).toBe(403)
+    expect(res.body.error?.code).toBe("DISABLED")
+  })
+
+  it("DBG-I-03: habilitado, mas uid fora da allowlist → 403 FORBIDDEN", async () => {
+    enable(OTHER)
+    const { authorization } = registerTestUser(OWNER)
+    const status = await getDebug(authorization)
+    expect(status.body).toMatchObject({ enabled: true, authorized: false, uid: OWNER })
+    const res = await postDebug(authorization, { command: "sandbox.create", args: { name: "X", origin: "blank" } })
+    expect(res.status).toBe(403)
+    expect(res.body.error?.code).toBe("FORBIDDEN")
+  })
+
+  it("DBG-I-04: papel somente leitura não cria cenário", async () => {
+    enable()
+    const { authorization } = registerTestUser(READER)
+    const res = await postDebug(authorization, { command: "sandbox.create", args: { name: "X", origin: "blank" } })
+    expect(res.status).toBe(403)
+    expect(res.body.error?.message).toContain("debug:sandbox")
+  })
+
+  it("DBG-I-05: sem token → 401; token inválido → 401", async () => {
+    enable()
+    expect((await getDebug(undefined)).status).toBe(401)
+    expect((await postDebug("Bearer forjado", { command: "sandbox.create" })).status).toBe(401)
+  })
+
+  it("DBG-I-06: comando fora da allowlist, campo extra, JSON inválido e cliente-only → 400", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    expect((await postDebug(authorization, { command: "db.writeRaw", args: {} })).body.error?.code).toBe("UNKNOWN_COMMAND")
+    expect((await postDebug(authorization, { command: "sandbox.create", args: { name: "X", origin: "blank" }, path: "cities/x" })).status).toBe(400)
+    expect((await postDebug(authorization, { command: "sandbox.create", args: { name: "X", origin: "blank", ownerId: "x" } })).status).toBe(400)
+    expect((await postRawDebug(authorization, "{nao json")).status).toBe(400)
+    expect((await postDebug(authorization, { command: "visual.setClock", args: { mode: "real" } })).status).toBe(400)
+    expect((await postDebug(authorization, { command: "economy.adjustBalance", args: { mode: "add", amount: 1 } })).status).toBe(400) // sem sandboxId
+  })
+
+  it("DBG-I-07: limite de taxa por usuário → 429", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    let last = 0
+    for (let i = 0; i < 25; i++) last = (await run(authorization, sb, "sandbox.recalculate")).status
+    expect(last).toBe(429)
+  })
+})
+
+describe("isolamento", () => {
+  it("DBG-I-08: cenário em branco grava só em debug*; cities/ e users/ intactos", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    expect(sb.state.buildings.length).toBeGreaterThan(0)
+    expect(nonDebugPaths()).toEqual([])
+    expect(fakeDb.read(`debugSandboxes/${OWNER}__${sb.id}`)).toBeDefined()
+    expect(fakeDb.read(`debugSnapshots/${OWNER}__${sb.id}__initial`)).toBeDefined()
+  })
+
+  it("DBG-I-09: cópia da minha cidade não altera a cidade real (preservação dos saves normais)", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = seedCity(OWNER, { buildings: familyTownBuildings() })
+    const before = readCity(OWNER)
+    const writesBefore = fakeDb.writesTo(`cities/${OWNER}`).length
+    const sb = await newSandbox(authorization, { name: "Cópia", origin: "cloneOwnCity" })
+    await run(authorization, sb, "economy.adjustBalance", { mode: "set", amount: 1 })
+    await run(authorization, sb, "buildings.demolish", { x: 6, z: 11 })
+    await run(authorization, sb, "time.advance", { minutes: 1440 })
+    expect(readCity(OWNER)).toEqual(before)
+    expect(fakeDb.writesTo(`cities/${OWNER}`).length).toBe(writesBefore)
+  })
+
+  it("DBG-I-10: outro usuário autorizado não acessa o cenário alheio", async () => {
+    enable()
+    const owner = registerTestUser(OWNER)
+    const other = registerTestUser(OTHER)
+    const sb = await newSandbox(owner.authorization)
+    expect((await getDebug(other.authorization, `?sandboxId=${sb.id}`)).status).toBe(404)
+    expect((await run(other.authorization, sb, "economy.adjustBalance", { mode: "zero" })).status).toBe(404)
+  })
+
+  it("DBG-I-11: rotas do jogador continuam iguais e nunca tocam debug*", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    await newSandbox(authorization)
+    const sbPaths = fakeDb.pathsWithPrefix("debugSandboxes/")
+    const snapshot = sbPaths.map((p) => fakeDb.read(p))
+    await createCity(authorization)
+    await postAction(authorization, { type: "BUILD", buildingType: "ROAD", x: 1, z: 1, rotation: 0 })
+    await getCity(authorization)
+    expect(sbPaths.map((p) => fakeDb.read(p))).toEqual(snapshot)
+  })
+})
+
+describe("economia, duplicidade e conflitos", () => {
+  it("DBG-I-12: ajustar saldo (adicionar/remover/definir/zerar) é exato e entra no histórico", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const start = sb.state.money
+    expect((await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 250 })).view.state.money).toBe(start + 250)
+    expect((await run(authorization, sb, "economy.adjustBalance", { mode: "remove", amount: 50 })).view.state.money).toBe(start + 200)
+    expect((await run(authorization, sb, "economy.adjustBalance", { mode: "set", amount: -10 })).view.state.money).toBe(-10)
+    const zero = await run(authorization, sb, "economy.adjustBalance", { mode: "zero" })
+    expect(zero.view.state.money).toBe(0)
+    expect(zero.view.history[0]).toMatchObject({ command: "economy.adjustBalance", result: "OK" })
+  })
+
+  it("DBG-I-13: commandId repetido não duplica o efeito", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const body = { commandId: "dup_command_0001", command: "economy.adjustBalance", sandboxId: sb.id, args: { mode: "add", amount: 100 } }
+    const first = await postDebug(authorization, body)
+    const second = await postDebug(authorization, body)
+    expect(second.body.duplicate).toBe(true)
+    expect((second.body.sandbox as View).state.money).toBe((first.body.sandbox as View).state.money)
+    expect((first.body.sandbox as View).state.money).toBe(sb.state.money + 100)
+  })
+
+  it("DBG-I-14: revisão esperada divergente → 409 sem alterar nada", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 1 })
+    const res = await postDebug(authorization, { command: "economy.adjustBalance", sandboxId: sb.id, expectedRevision: sb.revision, args: { mode: "zero" } })
+    expect(res.status).toBe(409)
+    const view = (await getDebug(authorization, `?sandboxId=${sb.id}`)).body.sandbox as View
+    expect(view.state.money).toBe(sb.state.money + 1)
+  })
+
+  it("DBG-I-15: avançar 1 dia aplica 48 lançamentos; sem economia o caixa não muda", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const net = sb.state.budget.netPerTick
+    const day = await run(authorization, sb, "time.advance", { minutes: 1440 })
+    expect(day.view.state.money).toBeCloseTo(toCents(sb.state.money + net * TICKS_PER_GAME_DAY), 2)
+    expect(day.view.state.clock.day).toBe(sb.state.clock.day + 1)
+    const moneyAfter = day.view.state.money
+    const noEco = await run(authorization, sb, "time.advance", { minutes: 1440, processEconomy: false })
+    expect(noEco.view.state.money).toBe(moneyAfter)
+    expect(noEco.view.state.clock.day).toBe(sb.state.clock.day + 2)
+  })
+
+  it("DBG-I-16: congelar despesas mantém o caixa; balanceamento substituído muda o custo real", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    expect(sb.state.budget.totalExpenses).toBeGreaterThan(0)
+    await run(authorization, sb, "economy.setFlowFreeze", { freezeRevenue: false, freezeExpenses: true })
+    const frozen = await run(authorization, sb, "time.advance", { minutes: 1440 })
+    expect(frozen.view.state.money).toBe(sb.state.money)
+    await run(authorization, sb, "economy.setFlowFreeze", { freezeRevenue: false, freezeExpenses: false })
+    const adminBefore = frozen.view.state.budget.expenses.serviceAdmin
+    const patched = await run(authorization, sb, "balance.setParameter", { parameterId: "balance.serviceAdminCostPerLevel", value: 0 })
+    expect(patched.view.balanceOverrides).toEqual({ "balance.serviceAdminCostPerLevel": 0 })
+    expect(patched.view.state.budget.expenses.serviceAdmin).toBe(0)
+    expect(adminBefore).toBeGreaterThan(0)
+    const reset = await run(authorization, sb, "balance.resetParameter", { parameterId: "balance.serviceAdminCostPerLevel" })
+    expect(reset.view.state.budget.expenses.serviceAdmin).toBe(adminBefore)
+    // O caixa nunca é mexido por comandos de balanceamento (estado ≠ balanceamento).
+    expect(reset.view.state.money).toBe(frozen.view.state.money)
+  })
+
+  it("DBG-I-17: patch de configuração (A) validado é aplicado; item com reinício é recusado", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const patch = buildConfigPatch({ overrides: { "balance.energyImportPrice": 0.5 }, baseCommit: "local", profileName: "Teste", description: "d", reason: "r", authority: "owner" })
+    const ok = await run(authorization, sb, "balance.applyPatch", { patch })
+    expect(ok.view.balanceOverrides).toEqual({ "balance.energyImportPrice": 0.5 })
+    const restart = buildConfigPatch({ overrides: { "balance.startingMoney": 9000 }, baseCommit: "local", profileName: "T", description: "d", reason: "r", authority: "owner" })
+    const rejected = await run(authorization, sb, "balance.applyPatch", { patch: restart })
+    expect(rejected.body.ok).toBe(false)
+    expect(rejected.view.balanceOverrides).toEqual({ "balance.energyImportPrice": 0.5 })
+  })
+
+  it("DBG-I-18: ciclos manuais não movem o relógio", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const r = await run(authorization, sb, "economy.runBudgetCycles", { cycles: 48 })
+    expect(r.view.state.money).toBeCloseTo(toCents(sb.state.money + sb.state.budget.netPerTick * 48), 2)
+    expect(r.view.sim.virtualNow).toBe(sb.sim.virtualNow)
+  })
+
+  it("DBG-I-19: alíquota e verba passam pela ação real SET_POLICY", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const tax = await run(authorization, sb, "economy.setTaxRate", { tax: "income.HIGH", rate: 100 })
+    expect(tax.view.state.policy.classTaxRates.HIGH).toBe(100)
+    const fund = await run(authorization, sb, "economy.setServiceFunding", { service: "health", level: 3 })
+    expect(fund.view.state.policy.services.health).toBe(3)
+    expect((await run(authorization, sb, "economy.setTaxRate", { tax: "income.HIGH", rate: 101 })).status).toBe(400)
+  })
+})
+
+describe("tempo", () => {
+  it("DBG-I-20: ir para 18:00 nunca retrocede; ir para dia passado é recusado", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const r = await run(authorization, sb, "time.setTimeOfDay", { hour: 18, minute: 0 })
+    expect(r.view.state.clock).toMatchObject({ hour: 18, minute: 0, day: 1 })
+    const again = await run(authorization, sb, "time.setTimeOfDay", { hour: 18, minute: 0 })
+    expect(again.view.state.clock).toMatchObject({ hour: 18, minute: 0, day: 2 })
+    const back = await run(authorization, sb, "time.advanceToDay", { day: 1 })
+    expect(back.body.ok).toBe(false)
+    expect(back.view.state.clock.day).toBe(2)
+    expect(back.view.history[0]).toMatchObject({ result: "REJECTED", command: "time.advanceToDay" })
+  })
+
+  it("DBG-I-21: pausar congela; retomar com velocidade 10× avança 10 min de jogo por minuto real", async () => {
+    enable()
+    const clock = freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    expect(sb.sim.paused).toBe(true)
+    clock.advance(60 * REAL_SECOND)
+    const still = (await getDebug(authorization, `?sandboxId=${sb.id}`)).body.sandbox as View
+    expect(still.sim.virtualNow).toBe(sb.sim.virtualNow)
+    await run(authorization, sb, "time.setSpeed", { speed: "10" })
+    await run(authorization, sb, "time.resume")
+    clock.advance(60 * REAL_SECOND)
+    const running = (await getDebug(authorization, `?sandboxId=${sb.id}`)).body.sandbox as View
+    expect(running.sim.virtualNow - sb.sim.virtualNow).toBe(600 * REAL_SECOND)
+    expect(running.state.clock.totalMinutes - sb.state.clock.totalMinutes).toBe(600)
+    await run(authorization, sb, "time.pause")
+    clock.advance(60 * REAL_SECOND)
+    const paused = (await getDebug(authorization, `?sandboxId=${sb.id}`)).body.sandbox as View
+    expect(paused.sim.virtualNow).toBe(running.sim.virtualNow)
+  })
+
+  it("DBG-I-22: 1 tick = 30 s de jogo-real; salto em passos diários equivale ao agregado no caixa sem moradores", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const tick = await run(authorization, sb, "time.step", { ticks: 1 })
+    expect(tick.view.sim.virtualNow - sb.sim.virtualNow).toBe(30 * REAL_SECOND)
+    const sb2 = await newSandbox(authorization, { name: "B", origin: "blank", seed: 4242 })
+    const single = await run(authorization, sb2, "time.advance", { minutes: 1440 * 3, granularity: "single" })
+    const sb3 = await newSandbox(authorization, { name: "C", origin: "blank", seed: 4242 })
+    const daily = await run(authorization, sb3, "time.advance", { minutes: 1440 * 3, granularity: "day" })
+    expect(daily.view.state.money).toBeCloseTo(single.view.state.money, 2)
+  })
+})
+
+describe("população, felicidade, construções e God Mode", () => {
+  it("DBG-I-23: população sintética e remoção preservam a integridade referencial", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const respect = await run(authorization, sb, "population.fill", { targetPopulation: 20, respectInfrastructure: true })
+    expect(respect.view.state.citizens.length).toBe(0) // casas iniciais sem redes: regra real do OCCUPY recusa
+    const forced = await run(authorization, sb, "population.fill", { targetPopulation: 20, respectInfrastructure: false })
+    expect(forced.view.state.citizens.length).toBeGreaterThan(0)
+    expect(forced.view.integrity.ok).toBe(true)
+    expect(forced.view.state.population).toBe(forced.view.state.citizens.length)
+    const evicted = await run(authorization, sb, "population.evictHouseholds", { households: 1 })
+    expect(evicted.view.state.citizens.length).toBeLessThan(forced.view.state.citizens.length)
+    expect(evicted.view.integrity.ok).toBe(true)
+    const homes = new Set(evicted.view.state.citizens.map((c) => c.homeBuildingId))
+    for (const b of evicted.view.state.buildings) if (b.occupied) expect(homes.has(b.id)).toBe(true)
+  })
+
+  it("DBG-I-24: OCCUPY real funciona na cópia com redes; override de felicidade é explícito", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = seedCity(OWNER, { buildings: familyTownBuildings() })
+    const sb = await newSandbox(authorization, { name: "Família", origin: "cloneOwnCity" })
+    const filled = await run(authorization, sb, "population.fill", { targetPopulation: 4, respectInfrastructure: true })
+    expect(filled.view.state.citizens.length).toBe(4)
+    const over = await run(authorization, sb, "happiness.setOverride", { value: 3 })
+    expect(over.view.state.happiness).toBe(3)
+    expect(over.view.happinessOverride).toBe(3)
+    expect(over.view.derivedHappiness).not.toBe(3)
+    const cleared = await run(authorization, sb, "happiness.clearOverride")
+    expect(cleared.view.state.happiness).toBe(over.view.derivedHappiness)
+  })
+
+  it("DBG-I-25: construção com caixa negativo é recusada; com construção gratuita não cobra", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    await run(authorization, sb, "economy.adjustBalance", { mode: "set", amount: -100 })
+    const free = sb.state.buildings.length
+    const refused = await run(authorization, sb, "buildings.build", { buildingType: "ROAD", x: 0, z: 0 })
+    expect(refused.body.ok).toBe(false)
+    expect(refused.view.state.buildings.length).toBe(free)
+    await run(authorization, sb, "godMode.set", { option: "freeConstruction", enabled: true })
+    const built = await run(authorization, sb, "buildings.build", { buildingType: "ROAD", x: 0, z: 0 })
+    expect(built.body.ok).toBe(true)
+    expect(built.view.state.buildings.length).toBe(free + 1)
+    expect(built.view.state.money).toBe(-100)
+  })
+
+  it("DBG-I-26: dinheiro ilimitado fixa o caixa e restaura o anterior ao desligar", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const on = await run(authorization, sb, "godMode.set", { option: "unlimitedMoney", enabled: true })
+    expect(on.view.state.money).toBe(1_000_000_000)
+    const adv = await run(authorization, sb, "time.advance", { minutes: 1440 })
+    expect(adv.view.state.money).toBe(1_000_000_000)
+    expect((await run(authorization, sb, "economy.adjustBalance", { mode: "zero" })).body.ok).toBe(false)
+    const off = await run(authorization, sb, "godMode.set", { option: "unlimitedMoney", enabled: false })
+    expect(off.view.state.money).toBe(sb.state.money)
+  })
+
+  it("DBG-I-27: desgaste de via segue os limites do motor; evento de dano é registrado", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const road = sb.state.buildings.find((b) => b.type === "ROAD")!
+    const irregular = await run(authorization, sb, "roads.setWear", { buildingId: road.id, wear: 60 })
+    expect(irregular.view.state.buildings.find((b) => b.id === road.id)?.maintenance?.status).toBe("IRREGULAR")
+    const closed = await run(authorization, sb, "event.trigger", { eventId: "roadDamage", magnitude: 30 })
+    const after = closed.view.state.buildings.find((b) => b.id === road.id)
+    expect(after?.maintenance?.status).toBe("CLOSED")
+    expect(after?.closed).toBe(true)
+  })
+})
+
+describe("snapshots, desfazer/refazer e exclusão", () => {
+  it("DBG-I-28: restaurar snapshot volta o estado inteiro e pausa o relógio (sem subtrair timestamps)", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const snap = await run(authorization, sb, "snapshot.create", { label: "Base" })
+    const manual = snap.view.snapshots.find((s) => s.kind === "MANUAL")!
+    await run(authorization, sb, "time.advance", { minutes: 1440 * 2 })
+    await run(authorization, sb, "economy.adjustBalance", { mode: "zero" })
+    const restored = await run(authorization, sb, "snapshot.restore", { snapshotId: manual.id })
+    expect(restored.view.state.money).toBe(sb.state.money)
+    expect(restored.view.sim.virtualNow).toBe(sb.sim.virtualNow)
+    expect(restored.view.sim.paused).toBe(true)
+  })
+
+  it("DBG-I-29: desfazer e refazer; comando novo invalida o refazer", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 10 })
+    await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 20 })
+    const undo = await run(authorization, sb, "history.undo")
+    expect(undo.view.state.money).toBe(sb.state.money + 10)
+    expect(undo.view.redoDepth).toBe(1)
+    const redo = await run(authorization, sb, "history.redo")
+    expect(redo.view.state.money).toBe(sb.state.money + 30)
+    await run(authorization, sb, "history.undo")
+    const fresh = await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 1 })
+    expect(fresh.view.redoDepth).toBe(0)
+    expect((await run(authorization, sb, "history.redo")).body.ok).toBe(false)
+  })
+
+  it("DBG-I-30: excluir cenário remove documentos debug* e mantém o resto", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    await run(authorization, sb, "snapshot.create", { label: "x" })
+    await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 1 })
+    const del = await run(authorization, sb, "sandbox.delete")
+    expect(del.status).toBe(200)
+    expect(fakeDb.pathsWithPrefix("debugSandboxes/")).toEqual([])
+    expect(fakeDb.pathsWithPrefix("debugSnapshots/")).toEqual([])
+    const status = await getDebug(authorization)
+    expect(status.body.sandboxes).toEqual([])
+  })
+
+  it("DBG-I-31: limite de 5 cenários por usuário", async () => {
+    enable()
+    const { authorization } = registerTestUser(OWNER)
+    for (let i = 0; i < 5; i++) await newSandbox(authorization, { name: `S${i}`, origin: "blank", seed: 10 + i })
+    const sixth = await postDebug(authorization, { command: "sandbox.create", args: { name: "S6", origin: "blank" } })
+    expect(sixth.body.ok).toBe(false)
+    expect(sixth.body.error?.code).toBe("LIMIT")
+  })
+})
+
+describe("JSON: exportação, importação, replay e regressão", () => {
+  async function exportedScenario(authorization: string) {
+    const sb = await newSandbox(authorization)
+    await run(authorization, sb, "population.fill", { targetPopulation: 12, respectInfrastructure: false })
+    await run(authorization, sb, "economy.setTaxRate", { tax: "income.MIDDLE", rate: 20 })
+    await run(authorization, sb, "time.advance", { minutes: 720 })
+    await run(authorization, sb, "economy.adjustBalance", { mode: "add", amount: 77 })
+    const res = await getDebug(authorization, `?sandboxId=${sb.id}&export=scenario`)
+    expect(res.status).toBe(200)
+    return res.body.scenario as ScenarioFile
+  }
+
+  it("DBG-I-32: cenário exportado (B) não contém credenciais nem uid", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const scenario = await exportedScenario(authorization)
+    expect(findForbiddenKeys(scenario)).toEqual([])
+    expect(JSON.stringify(scenario)).not.toContain(OWNER)
+    expect(scenario.commands.map((c) => c.command)).toEqual(["population.fill", "economy.setTaxRate", "time.advance", "economy.adjustBalance"])
+  })
+
+  it("DBG-I-33: importar com replay reproduz o estado final esperado", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const scenario = await exportedScenario(authorization)
+    const res = await postDebug(authorization, { command: "scenario.import", args: { scenario, replay: true } })
+    expect(res.status).toBe(201)
+    const report = res.body.report as { replay: { executed: number; errors: unknown[] }; comparison: { metric: string; pass: boolean; expected: number; actual: number }[] }
+    expect(report.replay.errors).toEqual([])
+    expect(report.replay.executed).toBe(4)
+    const failing = report.comparison.filter((c) => !c.pass)
+    expect(failing).toEqual([])
+    // Gerador com semente por comando → replay idêntico, não só dentro da tolerância.
+    for (const c of report.comparison) expect(c.actual).toBe(c.expected)
+    const imported = res.body.sandbox as View
+    expect(imported.state.citizens.length).toBe(scenario.expectedFinalState?.citizens)
+  })
+
+  it("DBG-I-34: importação inválida é recusada com prévia de erros e nada é criado", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const scenario = await exportedScenario(authorization)
+    const countBefore = fakeDb.pathsWithPrefix("debugSandboxes/").length
+    const bad = structuredClone(scenario) as unknown as Record<string, unknown>
+    bad.registryVersion = "00.0.0"
+    ;(bad.commands as Record<string, unknown>[]).push({ command: "db.dropAll", args: {}, simulatedAt: Number.MAX_SAFE_INTEGER })
+    ;((bad.initialState as Record<string, unknown>).city as Record<string, unknown>).ownerId = OWNER
+    const res = await postDebug(authorization, { command: "scenario.import", args: { scenario: bad } })
+    expect(res.status).toBe(400)
+    const issues = (res.body.issues as { path: string }[]).map((i) => i.path)
+    expect(issues).toContain("registryVersion")
+    expect(issues.some((p) => p.startsWith("commands["))).toBe(true)
+    expect(issues.some((p) => p.endsWith(".ownerId"))).toBe(true)
+    expect(fakeDb.pathsWithPrefix("debugSandboxes/").length).toBe(countBefore)
+  })
+
+  it("DBG-I-35: perfil de regressão (C) passa; resultado adulterado falha", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const scenario = await exportedScenario(authorization)
+    const profile = buildRegressionProfile({ scenario, testId: "dbg-i-35", description: "teste", render: null, viewport: null })
+    const ok = await postDebug(authorization, { command: "regression.run", args: { profile } })
+    expect(ok.status).toBe(201)
+    expect((ok.body.report as { passed: boolean }).passed).toBe(true)
+    const tampered = structuredClone(profile)
+    tampered.expectedResults = { ...tampered.expectedResults, citizens: 9999 }
+    const bad = await postDebug(authorization, { command: "regression.run", args: { profile: tampered } })
+    const report = bad.body.report as { passed: boolean; results: { metric: string; pass: boolean }[] }
+    expect(report.passed).toBe(false)
+    expect(report.results.find((r) => r.metric === "citizens")?.pass).toBe(false)
+  })
+
+  it("DBG-I-36: presets usam comandos reais", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const r = await run(authorization, sb, "scenario.applyPreset", { presetId: "night1800" })
+    expect(r.view.state.clock).toMatchObject({ hour: 18, minute: 0 })
+    expect(r.view.state.money).toBe(sb.state.money) // economia não processada no preset
+  })
+})
+
+describe("desempenho", () => {
+  it("DBG-I-39: 2.000 cidadãos sintéticos + 1 ano em passos diários dentro do orçamento de tempo e do documento", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    await run(authorization, sb, "godMode.set", { option: "freeConstruction", enabled: true })
+    let houses = 0
+    for (let z = 0; z < 32 && houses < 160; z += 2) {
+      for (let x = 0; x < 32 && houses < 160; x += 2) {
+        const r = await postDebug(authorization, { command: "buildings.build", sandboxId: sb.id, args: { buildingType: "SMALL_APARTMENT", x, z } })
+        resetRateLimits()
+        if (r.body.ok) houses++
+      }
+    }
+    expect(houses).toBeGreaterThanOrEqual(145) // 14 moradores por prédio
+    const started = performance.now()
+    const filled = await run(authorization, sb, "population.fill", { targetPopulation: 2000, respectInfrastructure: false })
+    const year = await run(authorization, sb, "time.advance", { minutes: 1440 * 365, granularity: "day" })
+    const elapsed = performance.now() - started
+    expect(filled.view.state.citizens.length).toBeGreaterThanOrEqual(1900)
+    expect(year.status).toBe(200)
+    expect(year.view.state.clock.day).toBe(sb.state.clock.day + 365)
+    expect(year.view.integrity.ok).toBe(true)
+    expect(year.view.sizeBytes).toBeLessThan(900_000)
+    expect(elapsed).toBeLessThan(20_000)
+  }, 60_000)
+})
+
+describe("cobertura do registro", () => {
+  it("DBG-I-37: todo comando de servidor do registro tem execução real (nenhum controle falso)", async () => {
+    enable()
+    freezeTime(T0)
+    const { authorization } = registerTestUser(OWNER)
+    const sb = await newSandbox(authorization)
+    const doc = fakeDb.read<SandboxDoc>(`debugSandboxes/${OWNER}__${sb.id}`)!
+    const SERVICE_LEVEL = new Set(["sandbox.delete", "snapshot.create", "snapshot.restore", "snapshot.delete", "history.undo", "history.redo"])
+    const unhandled: string[] = []
+    for (const def of COMMANDS.filter((c) => c.executor === "server" && c.scope === "SANDBOX" && !SERVICE_LEVEL.has(c.id))) {
+      try {
+        await applySandboxCommand(structuredClone(doc), def.id, {}, { realNow: Date.now(), commit: "local" })
+      } catch (err) {
+        if (err instanceof Error && err.message.includes("sem handler")) unhandled.push(def.id)
+      }
+    }
+    expect(unhandled).toEqual([])
+    // Os comandos de nível de serviço também respondem pela rota (sem 400 de "desconhecido").
+    for (const id of SERVICE_LEVEL) expect(COMMANDS.some((c) => c.id === id)).toBe(true)
+  })
+
+  it("DBG-I-38: coeficientes padrão continuam idênticos aos da Sprint 01", () => {
+    expect(computeBudget({ buildings: [building("HOSPITAL", 1, 1)], citizens: [], regions: [], policy: structuredClone(DEFAULT_POLICY) }).expenses.upkeep)
+      .toBe(toCents(1500 * DEFAULT_BUDGET_COEFFICIENTS.municipalUpkeepRatePerDay))
+  })
+})

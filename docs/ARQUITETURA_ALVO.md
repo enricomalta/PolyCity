@@ -118,6 +118,13 @@ Continua sendo **um único deploy Next.js**. O backend é organizado em módulos
 - Componentes conceituais: `AssetRegistry`, `AssetManager`, `ResourceCache`, `ChunkManager`, `ChunkLoader`, `ChunkRenderer`, `LODManager` (nomes adaptáveis; `docs/CHUNK_STREAMING.md`, `docs/PIPELINE_ASSETS.md`).
 - O catálogo funcional (`lib/game/buildings.ts`) é separado do catálogo de representação gráfica (Asset Registry). Trocar um modelo não altera capacidade, empregos, valor, identidade, coordenadas nem regras.
 
+## 7.1 DebugTools (✅ Sprint 02.1)
+
+Ferramenta de depuração e validação sobre o mesmo motor do jogo (`docs/DEBUGTOOLS.md`). Pontos que a arquitetura-alvo deve preservar:
+- **Interfaces de domínio, sem duplicar o motor:** o motor de cenários (`lib/debug/server/engine.ts`) opera sobre o `CityDoc` com as funções exportadas de `lib/game/server.ts` (`reconcileCityDoc`, `applyActionToCityDoc`, `buildNewCityDoc`, `settleHousehold`, `cityDocToState`) e `EngineOptions` (coeficientes, fluxos, congelamentos, aleatoriedade com semente). A 00.4 deve manter essas costuras ao extrair o motor de simulação.
+- **Persistência trocável:** só `lib/debug/server/service.ts` fala com o Firestore (três coleções de documentos JSON). Na 00.3 o serviço ganha um adaptador PostgreSQL (tabelas `debug_sandboxes`, `debug_snapshots`, `debug_users` com JSONB e RLS deny-by-default) sem mudar engine, contratos nem UI.
+- **Contratos para a 00.4:** o relógio virtual do cenário (`SandboxSimState`: âncora real/virtual, velocidade, pausa) e o log de comandos com instante simulado são a base do "rebobinar por replay", hoje bloqueado. O KD-06 não muda fora da 00.4.
+
 ## 8. Segurança
 
 - Autenticação e autorização em cada comando, com isolamento entre jogadores (RLS e checagem de dono) e validação de propriedade de objetos e imóveis.

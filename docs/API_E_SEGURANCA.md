@@ -13,9 +13,13 @@ Todas exigem `Authorization: Bearer <Firebase ID token>`. O segmento `:cityId` �
 | `POST /api/cities/:cityId` | `{name: 2–40, economicModel, ideology}` | `201 {city, state}`. Se a cidade já existe, devolve a existente **sem sobrescrever** (transação) | `400 "Requisição inválida."` (corpo não-JSON, 00.1) · `400 "Nome ou ideologia inválidos."` (inclui campos não-string, 00.1) · `401` · `500 "Não foi possível criar a cidade."` |
 | `POST /api/cities/:cityId/actions` | `GameAction` (`types/game.ts`) | `200 {success:true, state}` ou `200 {success:false, message}` (regra de jogo) | `400 {success:false, message:"Requisição inválida."}` corpo não-JSON (00.1, KD-09) · `400 {success:false, message:<campo>}` payload inválido (00.1) · `401` · `404 "CITY_NOT_CREATED"` (00.1, KD-10) · `500 "Algo deu errado. Tente novamente."` (inclui contenção de transação esgotada) |
 | `GET /api/profile` | — | `200 {isRenamed, anonymousExpiresAt}`. Para conta anônima, grava expiração de 30 dias | `401` · `500` |
+| `GET /api/debug` (Sprint 02.1) | — · `?sandboxId=ID` · `?sandboxId=ID&export=scenario` | `200` status de acesso (`enabled`, `authorized`, `permissions`, cenários do usuário) · visão do cenário · arquivo B | `401` · `403 DISABLED/FORBIDDEN` (cenário/exportação) · `404` cenário de outro usuário ou inexistente · `500` |
+| `POST /api/debug` (Sprint 02.1) | `{commandId, command, sandboxId?, expectedRevision?, args, origin}` (allowlist estrita, ≤ 900 KB) | `200/201 {ok:true, message, sandbox}` · `200 {ok:false, error}` recusa de regra (estado intacto; histórico registra) · `200 {duplicate:true}` `commandId` repetido | `400` envelope/argumentos inválidos ou comando desconhecido · `401` · `403 DISABLED/FORBIDDEN` · `404` · `409` revisão divergente · `413` corpo grande · `429` limite de taxa · `500`. Detalhes: `docs/DEBUGTOOLS_SEGURANCA.md` |
 | `POST /api/profile` | `{displayName: 2–40}` | `200 {isRenamed:true}` | `400 "Nome inválido."` (inclui não-JSON e não-string, 00.1/KD-18) · `409 "O nome já foi alterado."` (transação, 00.1/KD-17) · `401` · `500` |
 
 `GameAction.type` aceitos: `BUILD`, `DEMOLISH`, `SET_TERRAIN`, `SET_TERRAIN_BATCH`, `ROTATE`, `MOVE`, `SET_POLICY`, `DEMARCATE_REGION`, `DELETE_REGION`, `RENAME_CITY`, `OCCUPY`, `ARRIVE_WORK`, `ARRIVE_HOME`, `SYNC_TIME_STAGE`, `VACATE`, `CLOSE`, `OPEN`. Qualquer outro → `200 {success:false, message:"Ação desconhecida."}` sem escrita [API-I-02, API-M-01].
+
+O DebugTools **nunca** escreve em `cities/` ou `users/`: só em `debugSandboxes/`, `debugSnapshots/` e `debugUsers/` (Admin SDK; as regras do Firestore negam tudo ao cliente, RUL-07). A única leitura fora dessas coleções é `cities/{uid}` do próprio usuário, para "cópia da minha cidade" [DBG-I-08..11].
 
 Cliente (`lib/api/client.ts`): `apiRequest` anexa o ID token (`getIdToken`) e converte HTTP 401/403/404/409/500 e falha de rede em `ApiError` com `code` e mensagem amigável [API-C-01..06].
 
@@ -146,6 +150,7 @@ Conclusão da auditoria: o deny-all é **coerente** com a arquitetura atual (ser
 | `SUPABASE_SECRET_KEY`, `DATABASE_URL`, `DIRECT_URL` | servidor (futuro) | 📋 **Segredos** reservados para a Sprint 00.3 (backend, pooler e migrations). **O código atual não usa.** Nunca no bundle (S-02) |
 
 > **D-11 (2026-12-14):** as cinco variáveis do Supabase estão cadastradas no ambiente **Production** da Vercel, hoje o único ambiente hospedado (desenvolvimento e testes). As do Firebase continuam disponíveis durante a migração. Esta documentação registra só os nomes; valores nunca são pedidos nem gravados.
+| `DEBUGTOOLS_ENABLED`, `DEBUGTOOLS_ALLOWED_UIDS` | servidor | Sprint 02.1. Vazias = DebugTools desativado. Só `"true"` exato ativa; a allowlist aceita `uid` (acesso completo) e `uid:read` (somente leitura). `NODE_ENV` não habilita nada. **Não foram cadastradas na Vercel**: ativar é decisão do proprietário (`docs/DEBUGTOOLS_SEGURANCA.md`) |
 | `NODE_ENV` | `.env.example` | ✅ corrigido para `production` (D-12, 2026-12-14). O O-11 está resolvido: o erro de digitação foi corrigido e as variáveis de servidor foram declaradas |
 
 Nenhum segredo foi lido, gravado ou registrado na Sprint 00. Testes de integração substituem o `firebase-admin` por um fake em memória com projeto `demo-polycity-test`. O emulador gera uma chave RSA descartável em memória por execução.

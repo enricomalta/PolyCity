@@ -2,6 +2,32 @@
 
 Formato: entradas por sprint e por release. Datas só quando verificáveis.
 
+## [Não lançado] — Sprint 02.1: DebugTools (God Mode, Simulation Control Center, Runtime Editor)
+
+Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy ou dependência nova. Regras do Firestore inalteradas. **AGUARDANDO VALIDAÇÃO** (validação manual conjunta com a Sprint 02).
+
+### Decisões registradas (prompt 9)
+- Sprint 02 aprovada tecnicamente; KD-01 e janelas graduais mantidos; sincronização do relógio com o servidor → requisito da 00.4.
+- Sprint 02.1 inserida entre a 02 e a 00.3; roadmap com **53 sprints**.
+- Regra permanente "Integração com DebugTools" no `docs/PROMPT_MESTRE.md`.
+
+### Adicionado
+- Painel **F4** (`components/debug/`), independente do F3: categorias do roadmap, busca sem acento, favoritos, inspetor, histórico e console, snapshots, importação/exportação com prévia.
+- Rota `/api/debug` com autorização no servidor (`DEBUGTOOLS_ENABLED` + `DEBUGTOOLS_ALLOWED_UIDS`, declaradas vazias em `.env.example`), allowlist, limite de taxa, idempotência e revisão esperada.
+- Cenários experimentais isolados (`debugSandboxes/`, `debugSnapshots/`, `debugUsers/`) com motor de cenários sobre as regras do jogo: tempo, economia, balanceamento, população, felicidade, construções, vias, God Mode, eventos, presets.
+- Relógio visual local para validar o dia/noite sem tocar o servidor.
+- Contratos JSON A/B/C, replay determinístico e perfis de regressão.
+- Documentos: `docs/DEBUGTOOLS.md`, `DEBUGTOOLS_MODULOS.md`, `DEBUGTOOLS_CONTRATOS.md`, `DEBUGTOOLS_SEGURANCA.md`, `DEBUGTOOLS_TESTES.md`, `docs/sprints/SPRINT_02.1.md`; roteiro manual §9–§10.
+
+### Alterado (sem mudar regras)
+- `lib/game/balance.ts`, `economy.ts`, `server.ts`: coeficientes como objeto, opções explícitas e funções puras exportadas. Sem opções, o resultado é idêntico (DBG-I-38 e toda a suíte anterior).
+- `CityScene`/`useDayNightVisual`: instante do céu via `visualClockNow` (no modo real, igual ao `Date.now()`). `CameraController`: evento de foco.
+- `lib/api/client.ts`: `apiRequestRaw`. `tests/support/fakeFirestore.ts`: `Transaction.delete`.
+
+### Testes
+- Novos: DBG-01..25, DBG-I-01..39, CLK-29..31, UI-45..49. Matriz com a área "DebugTools (Sprint 02.1)".
+- 5 falhas esperadas intactas (KD-03, 04, 06, 12, 19).
+
 ## [Não lançado] — Sprint 02: dia/noite, céu, iluminação e sincronização (KD-01)
 
 Base `newArena` @ `8df2290`. Versão inalterada (0.6.0.2). Sem migration, deploy, nova dependência ou mudança de persistência. **AGUARDANDO VALIDAÇÃO.**

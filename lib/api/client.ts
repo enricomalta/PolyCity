@@ -82,3 +82,37 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
+
+// DebugTools (Sprint 02.1): a rota /api/debug devolve erros estruturados
+// ({ ok:false, error:{ code, message }, issues? }) que o painel F4 exibe por
+// completo (prévia de importação, conflito, limite de taxa). Por isso esta
+// variante NÃO lança em respostas 4xx/5xx: devolve status + corpo. O token e a
+// URL continuam centralizados aqui.
+export interface RawApiResponse<T> {
+  status: number
+  body: T | null
+}
+
+export async function apiRequestRaw<T>(path: string, options: RequestOptions = {}): Promise<RawApiResponse<T>> {
+  const token = await getIdToken()
+  const headers: Record<string, string> = { "Content-Type": "application/json" }
+  if (token) headers.Authorization = `Bearer ${token}`
+  let res: Response
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      signal: options.signal,
+    })
+  } catch {
+    throw new ApiError("NETWORK", 0, FRIENDLY.NETWORK)
+  }
+  let body: T | null = null
+  try {
+    body = (await res.json()) as T
+  } catch {
+    body = null
+  }
+  return { status: res.status, body }
+}

@@ -221,7 +221,8 @@ describe("Sprint 02 — guarda de regressão do controlador da cena", () => {
     // getDelta() dentro do useFrame devolve ~0 (o R3F já consumiu o delta):
     // essa era a causa do céu congelado até o F5.
     expect(scene).not.toMatch(/getDelta\s*\(/)
-    expect(scene).toMatch(/getDayNightState\(start, Date\.now\(\)\)/)
+    // 02.1: o instante passa pelo relógio visual do DebugTools (em "real" = Date.now()).
+    expect(scene).toMatch(/getDayNightState\(start, visualClockNow\(start, Date\.now\(\)\)\)/)
     // Fundo e neblina não dependem mais do estágio do servidor (sem recriação a cada troca).
     expect(scene).not.toMatch(/skyColor/)
     expect(scene).toMatch(/timeStage=\{workStage\}/)
