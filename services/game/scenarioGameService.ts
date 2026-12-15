@@ -77,3 +77,33 @@ export async function performScenarioAction(action: GameAction): Promise<GameRes
     message: body?.message ?? body?.error?.message ?? `HTTP ${res.status}`,
   }
 }
+
+/**
+ * Prompt 17 — chegadas de veículos no cenário ativo, EM LOTE: um único comando
+ * `traffic.completeTrips` (sem `expectedRevision`: cada item é revalidado pelo
+ * motor real e é idempotente; o commandId evita processamento duplicado).
+ * Nunca uma requisição por veículo. `delivered` = o servidor processou o lote
+ * (itens aceitos OU recusados por regra); rede/limite/pausa = não entregue.
+ */
+export async function completeScenarioTrips(
+  sandboxId: string,
+  trips: Array<{ type: "OCCUPY"; x: number; z: number } | { type: "ARRIVE_WORK" | "ARRIVE_HOME"; citizenId: string }>,
+): Promise<{ delivered: boolean; view: SandboxView | null; message: string | null }> {
+  const envelope = {
+    commandId: newDebugCommandId(),
+    command: "traffic.completeTrips",
+    sandboxId,
+    args: { batch: { trips } },
+    origin: "ui",
+  }
+  try {
+    const res = await apiRequestRaw<DebugBody>("/api/debug", { method: "POST", body: envelope })
+    const body = res.body
+    const view = body?.sandbox ?? null
+    if (view) receiveScenarioView(view)
+    const processed = res.status === 200 && view !== null && !view.sim.paused && (body?.ok === true || body?.error?.code === "REJECTED")
+    return { delivered: processed, view, message: body?.message ?? body?.error?.message ?? null }
+  } catch {
+    return { delivered: false, view: null, message: null }
+  }
+}

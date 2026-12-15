@@ -10,6 +10,7 @@ import {
   ROAD_W,
 } from "./roadAutoTile"
 import { GRID_SIZE } from "./constants"
+import { createUtilityConnectivity } from "./utilityNetwork"
 
 // ---------------------------------------------------------------------------
 // Rede viária: pontos de entrada/saída da cidade (rodovias END que tocam a
@@ -416,122 +417,114 @@ function createTripIndex(buildings: Building[]): TripIndex {
   return { network, reachable: networkReachable(network, buildings), byId, roadLike }
 }
 
+// ---------------------------------------------------------------------------
+// Deslocamentos INTERNOS (casa ↔ trabalho) — prompt 17.
+//
+// Antes, a rua da casa precisava ser alcançável a partir da BORDA do mapa
+// (`reachable`): uma malha interna, sem rodovia de borda, nunca gerava idas ao
+// trabalho nem retornos, mesmo com casa e trabalho ligados pela mesma rua.
+// Somente a ENTRADA de novos moradores (findVacantConnectedHouses /
+// isHouseReachable, validação do OCCUPY no servidor) depende da borda — é por
+// ela que as famílias chegam. Ida e volta do trabalho exigem apenas um caminho
+// por ruas ABERTAS entre uma rua vizinha da casa e uma rua vizinha do
+// trabalho; malhas desconectadas continuam sem rota (BFS devolve null).
+//
+// Compatibilidade: primeiro tenta exatamente o par de ruas do algoritmo
+// anterior (rua da casa alcançável pela borda + primeira rua/ponte vizinha do
+// trabalho). Se ele tiver caminho, a rota é IDÊNTICA à de antes; só quando ele
+// não existe procura outro par de ruas abertas conectadas.
+// ---------------------------------------------------------------------------
+
+function firstNeighborIn(building: Building, tiles: Set<string>): Coord | null {
+  for (const n of neighbors4(building.x, building.z)) {
+    if (tiles.has(tileKey(n.x, n.z))) return n
+  }
+  return null
+}
+
+interface RoadPair {
+  homeRoad: Coord
+  workplaceRoad: Coord
+  path: Coord[]
+}
+
+function findRoadPair(index: TripIndex, home: Building, workplace: Building, direction: "TO_WORK" | "TO_HOME"): RoadPair | null {
+  const pathBetween = (homeRoad: Coord, workplaceRoad: Coord) =>
+    direction === "TO_WORK"
+      ? networkPath(index.network, homeRoad.x, homeRoad.z, workplaceRoad.x, workplaceRoad.z)
+      : networkPath(index.network, workplaceRoad.x, workplaceRoad.z, homeRoad.x, homeRoad.z)
+
+  // 1) Par do algoritmo anterior (resultado idêntico quando existe).
+  const legacyHomeRoad = firstNeighborIn(home, index.reachable)
+  const legacyWorkplaceRoad = firstNeighborIn(workplace, index.roadLike)
+  if (legacyHomeRoad && legacyWorkplaceRoad) {
+    const path = pathBetween(legacyHomeRoad, legacyWorkplaceRoad)
+    if (path) return { homeRoad: legacyHomeRoad, workplaceRoad: legacyWorkplaceRoad, path }
+  }
+
+  // 2) Malha interna: qualquer par de ruas ABERTAS vizinhas, ligadas entre si.
+  const roads = index.network.roads
+  for (const homeRoad of neighbors4(home.x, home.z)) {
+    if (!roads.has(tileKey(homeRoad.x, homeRoad.z))) continue
+    for (const workplaceRoad of neighbors4(workplace.x, workplace.z)) {
+      if (!roads.has(tileKey(workplaceRoad.x, workplaceRoad.z))) continue
+      const path = pathBetween(homeRoad, workplaceRoad)
+      if (path) return { homeRoad, workplaceRoad, path }
+    }
+  }
+  return null
+}
+
+function toRoute(citizen: Citizen, home: Building, workplace: Building, pair: RoadPair): WorkTripRoute {
+  return {
+    citizenId: citizen.id,
+    buildingId: home.id,
+    workplaceId: workplace.id,
+    homeRoadX: pair.homeRoad.x,
+    homeRoadZ: pair.homeRoad.z,
+    workplaceRoadX: pair.workplaceRoad.x,
+    workplaceRoadZ: pair.workplaceRoad.z,
+    path: pair.path,
+  }
+}
+
+/**
+ * Casa, trabalho e par de ruas de UM deslocamento casa↔trabalho, com as
+ * mesmas condições de antes (cidadão empregado, prédios existentes e abertos,
+ * trabalho que oferece vagas). null = não há deslocamento possível agora.
+ * Fonte única para o cliente (findWorkTripRoutes / findReturnTripRoutes) e
+ * para o servidor (createCommuteRoutes) — prompt 18.
+ */
+function commuteLeg(index: TripIndex, citizen: Citizen, direction: "TO_WORK" | "TO_HOME"): { home: Building; workplace: Building; pair: RoadPair } | null {
+  if (!citizen.employed) return null
+  if (!citizen.workplaceBuildingId) return null
+  const home = index.byId.get(citizen.homeBuildingId)
+  const workplace = index.byId.get(citizen.workplaceBuildingId)
+  if (!home || !workplace) return null
+  if (direction === "TO_WORK") {
+    if (home.closed || workplace.closed) return null
+    const workplaceDef = getBuilding(workplace.type)
+    if (workplaceDef.category === "RESIDENTIAL") return null
+    if (workplaceDef.jobs <= 0) return null
+  } else if (home.closed) {
+    return null
+  }
+  const pair = findRoadPair(index, home, workplace, direction)
+  return pair ? { home, workplace, pair } : null
+}
+
 export function findWorkTripRoutes(
   buildings: Building[],
   citizens: Citizen[],
 ): WorkTripRoute[] {
   const index = createTripIndex(buildings)
-  const reachable = index.reachable
-
   const result: WorkTripRoute[] = []
 
   for (const citizen of citizens) {
-    if (!citizen.employed) continue
-    if (!citizen.workplaceBuildingId) {
-      continue
-    }
-
-    if (
-      citizen.workState !==
-      "TO_WORK"
-    ) {
-      continue
-    }
-
-    const home =
-      index.byId.get(citizen.homeBuildingId)
-
-    const workplace =
-      index.byId.get(citizen.workplaceBuildingId)
-
-    if (!home || !workplace) {
-      continue
-    }
-
-    if (home.closed || workplace.closed) {
-      continue
-    }
-
-    const workplaceDef =
-      getBuilding(
-        workplace.type,
-      )
-
-    if (
-      workplaceDef.category ===
-      "RESIDENTIAL"
-    ) {
-      continue
-    }
-
-    if (workplaceDef.jobs <= 0) {
-      continue
-    }
-
-    let homeRoad: Coord | null =
-      null
-
-    for (const n of neighbors4(
-      home.x,
-      home.z,
-    )) {
-      if (
-        reachable.has(
-          tileKey(n.x, n.z),
-        )
-      ) {
-        homeRoad = n
-        break
-      }
-    }
-
-    if (!homeRoad) {
-      continue
-    }
-
-    let workplaceRoad:
-      | Coord
-      | null = null
-
-    for (const n of neighbors4(
-      workplace.x,
-      workplace.z,
-    )) {
-      if (index.roadLike.has(tileKey(n.x, n.z))) {
-        workplaceRoad = n
-        break
-      }
-    }
-
-    if (!workplaceRoad) {
-      continue
-    }
-
-    const path =
-      networkPath(
-        index.network,
-        homeRoad.x,
-        homeRoad.z,
-        workplaceRoad.x,
-        workplaceRoad.z,
-      )
-
-    if (!path) {
-      continue
-    }
-
-    result.push({
-      citizenId: citizen.id,
-      buildingId: home.id,
-      workplaceId: workplace.id,
-      homeRoadX: homeRoad.x,
-      homeRoadZ: homeRoad.z,
-      workplaceRoadX:
-        workplaceRoad.x,
-      workplaceRoadZ:
-        workplaceRoad.z,
-      path,
-    })
+    if (citizen.workState !== "TO_WORK") continue
+    const leg = commuteLeg(index, citizen, "TO_WORK")
+    if (!leg) continue
+    result.push(toRoute(citizen, leg.home, leg.workplace, leg.pair))
   }
 
   return result
@@ -542,98 +535,80 @@ export function findReturnTripRoutes(
   citizens: Citizen[],
 ): WorkTripRoute[] {
   const index = createTripIndex(buildings)
-  const reachable = index.reachable
-
   const result: WorkTripRoute[] = []
 
   for (const citizen of citizens) {
-    if (!citizen.employed) continue
-    if (!citizen.workplaceBuildingId) continue
-
-    if (citizen.workState !== "TO_HOME") {
-      continue
-    }
-
-    const home =
-      index.byId.get(citizen.homeBuildingId)
-
-    const workplace =
-      index.byId.get(citizen.workplaceBuildingId)
-
-    if (!home || !workplace) {
-      continue
-    }
-
-    if (home.closed) {
-      continue
-    }
-
-    let workplaceRoad:
-      | Coord
-      | null = null
-
-    for (const n of neighbors4(
-      workplace.x,
-      workplace.z,
-    )) {
-      if (index.roadLike.has(tileKey(n.x, n.z))) {
-        workplaceRoad = n
-        break
-      }
-    }
-
-    if (!workplaceRoad) {
-      continue
-    }
-
-    let homeRoad:
-      | Coord
-      | null = null
-
-    for (const n of neighbors4(
-      home.x,
-      home.z,
-    )) {
-      if (
-        reachable.has(
-          tileKey(n.x, n.z),
-        )
-      ) {
-        homeRoad = n
-        break
-      }
-    }
-
-    if (!homeRoad) {
-      continue
-    }
-
-    const path =
-      networkPath(
-        index.network,
-        workplaceRoad.x,
-        workplaceRoad.z,
-        homeRoad.x,
-        homeRoad.z,
-      )
-
-    if (!path) {
-      continue
-    }
-
-    result.push({
-      citizenId: citizen.id,
-      buildingId: home.id,
-      workplaceId: workplace.id,
-      homeRoadX: homeRoad.x,
-      homeRoadZ: homeRoad.z,
-      workplaceRoadX:
-        workplaceRoad.x,
-      workplaceRoadZ:
-        workplaceRoad.z,
-      path,
-    })
+    if (citizen.workState !== "TO_HOME") continue
+    const leg = commuteLeg(index, citizen, "TO_HOME")
+    if (!leg) continue
+    result.push(toRoute(citizen, leg.home, leg.workplace, leg.pair))
   }
 
   return result
+}
+
+// ---------------------------------------------------------------------------
+// Rota disponível? (prompt 18 — cidadãos sem rota)
+//
+// O servidor só coloca um cidadão em TO_WORK / TO_HOME se existir o MESMO
+// deslocamento que o cliente consegue desenhar (commuteLeg). Sem rota, a
+// viagem não começa e o cidadão fica onde está (lib/game/citizens.ts,
+// resolveCommuteStates). Cache por (sentido, casa, trabalho): famílias inteiras
+// compartilham a mesma resposta.
+// ---------------------------------------------------------------------------
+export interface CommuteRouteChecker {
+  canCommute(citizen: Citizen, direction: "TO_WORK" | "TO_HOME"): boolean
+}
+
+export function createCommuteRoutes(buildings: Building[]): CommuteRouteChecker {
+  let index: TripIndex | null = null
+  const cache = new Map<string, boolean>()
+  return {
+    canCommute(citizen, direction) {
+      const key = `${direction}|${citizen.homeBuildingId}|${citizen.workplaceBuildingId ?? ""}|${citizen.employed ? 1 : 0}`
+      let ok = cache.get(key)
+      if (ok === undefined) {
+        index ??= createTripIndex(buildings)
+        ok = commuteLeg(index, citizen, direction) !== null
+        cache.set(key, ok)
+      }
+      return ok
+    },
+  }
+}
+
+/**
+ * Assinatura do que decide se um deslocamento existe (ruas abertas, prédios,
+ * posições, fechamentos). Mudou = a infraestrutura mudou → o servidor tenta de
+ * novo as viagens que não puderam começar.
+ */
+export function commuteInfrastructureSignature(buildings: unknown): string {
+  if (!Array.isArray(buildings)) return ""
+  const parts: string[] = []
+  for (const b of buildings as Partial<Building>[]) {
+    if (!b || typeof b !== "object") continue
+    parts.push(`${b.id}:${b.type}:${b.x}:${b.z}:${b.closed ? 1 : 0}:${b.roadCondition ?? ""}`)
+  }
+  return parts.join("|")
+}
+
+// ---------------------------------------------------------------------------
+// Destinos de MUDANÇA (prompt 17): casas vagas alcançáveis pela borda E com
+// energia e água — exatamente o que o servidor exige no OCCUPY. Antes, o
+// cliente mandava caminhões de mudança para casas sem redes; o servidor
+// recusava, a casa continuava vaga e um novo caminhão saía a cada 1–2 s
+// (veículos infinitos). A validação do servidor continua sendo a autoridade.
+// ---------------------------------------------------------------------------
+export function findImmigrationTargets(
+  buildings: Building[],
+): VacantHouse[] {
+  const vacant = findVacantConnectedHouses(buildings)
+  if (vacant.length === 0) return vacant
+  const byId = new Map(buildings.map((b) => [b.id, b]))
+  const power = createUtilityConnectivity(buildings, "ELECTRIC_GRID")
+  const water = createUtilityConnectivity(buildings, "SEWER_NETWORK")
+  return vacant.filter((house) => {
+    const building = byId.get(house.buildingId)
+    return Boolean(building && power.hasUtility(building) && water.hasUtility(building))
+  })
 }

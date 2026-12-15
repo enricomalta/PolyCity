@@ -5,6 +5,7 @@ import { MODULE_BY_ID } from "./registry/modules"
 import { PARAMETER_BY_ID, SANDBOX_MAX_CITIZENS, validateParameterValue } from "./registry/parameters"
 import { INVARIANT_IDS, type InvariantId } from "./invariants"
 import { validateArgs } from "./validation"
+import { currentRegistryProfile, registryProfile, registryVersionIndex, type RegistryProfile } from "./compatibility"
 import { DEBUGTOOLS_REGISTRY_VERSION, DEBUGTOOLS_SCHEMA_VERSION, GAME_VERSION } from "./version"
 import type { CommandLogEntry } from "./types"
 
@@ -158,16 +159,27 @@ function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v)
 }
 
-function checkHeader(raw: Record<string, unknown>, format: string, issues: ContractIssue[], currentCommit: string) {
+/**
+ * Cabeçalho comum. Devolve o PERFIL da versão do registro do arquivo (tabela
+ * de compatibilidade em lib/debug/compatibility.ts) ou null se a versão é
+ * desconhecida/sem suporte (erro bloqueante: o arquivo é recusado).
+ */
+function checkHeader(raw: Record<string, unknown>, format: string, issues: ContractIssue[], currentCommit: string): RegistryProfile | null {
   if (raw.format !== format) issues.push({ level: "error", path: "format", message: `Formato esperado: ${format}.` })
   if (raw.schemaVersion !== DEBUGTOOLS_SCHEMA_VERSION) issues.push({ level: "error", path: "schemaVersion", message: `Versão de esquema não suportada (esperado ${DEBUGTOOLS_SCHEMA_VERSION}).` })
-  if (raw.registryVersion !== DEBUGTOOLS_REGISTRY_VERSION) issues.push({ level: "error", path: "registryVersion", message: `Registro ${String(raw.registryVersion)} ≠ atual ${DEBUGTOOLS_REGISTRY_VERSION}.` })
+  const lookup = registryProfile(raw.registryVersion)
+  const profile = lookup.ok ? lookup.profile : null
+  if (!lookup.ok) issues.push({ level: "error", path: "registryVersion", message: lookup.message })
+  else if (lookup.profile.version !== DEBUGTOOLS_REGISTRY_VERSION) {
+    issues.push({ level: "warning", path: "registryVersion", message: `Arquivo do registro ${lookup.profile.version} (compatível; atual ${DEBUGTOOLS_REGISTRY_VERSION}): comandos, parâmetros e argumentos validados pelas regras de ${lookup.profile.version}.` })
+  }
   if (typeof raw.gameVersion !== "string") issues.push({ level: "error", path: "gameVersion", message: "gameVersion ausente." })
   else if (raw.gameVersion !== GAME_VERSION) issues.push({ level: "warning", path: "gameVersion", message: `Exportado na versão ${raw.gameVersion}; atual ${GAME_VERSION}.` })
   if (typeof raw.baseCommit !== "string" || !raw.baseCommit) issues.push({ level: "error", path: "baseCommit", message: "baseCommit ausente." })
   else if (raw.baseCommit !== currentCommit) issues.push({ level: "warning", path: "baseCommit", message: `Exportado no commit ${raw.baseCommit.slice(0, 12)}; servidor em ${currentCommit.slice(0, 12)}.` })
   if (typeof raw.exportedAt !== "string" || Number.isNaN(Date.parse(raw.exportedAt))) issues.push({ level: "error", path: "exportedAt", message: "exportedAt inválido." })
   for (const p of findForbiddenKeys(raw)) issues.push({ level: "error", path: p, message: "Campo de identidade/credencial não é permitido." })
+  return profile
 }
 
 export interface Validation<T> {
@@ -185,7 +197,9 @@ function finish<T>(value: T, issues: ContractIssue[]): Validation<T> {
 export function validateConfigPatch(raw: unknown, currentCommit: string): Validation<ConfigPatchFile> {
   const issues: ContractIssue[] = []
   if (!isObj(raw)) return { ok: false, value: null, issues: [{ level: "error", path: "$", message: "Objeto JSON esperado." }] }
-  checkHeader(raw, FORMAT_CONFIG_PATCH, issues, currentCommit)
+  // Versão recusada → o arquivo já é inválido; o restante é avaliado pelas
+  // regras atuais só para a prévia completa de erros.
+  const profile = checkHeader(raw, FORMAT_CONFIG_PATCH, issues, currentCommit) ?? currentRegistryProfile()
   if (typeof raw.profileName !== "string" || !raw.profileName.trim() || raw.profileName.length > 80) issues.push({ level: "error", path: "profileName", message: "profileName obrigatório (até 80)." })
   if (typeof raw.description !== "string" || raw.description.length > 2000) issues.push({ level: "error", path: "description", message: "description obrigatório (até 2000)." })
   if (!Array.isArray(raw.changes) || raw.changes.length === 0 || raw.changes.length > 100) {
@@ -199,6 +213,7 @@ export function validateConfigPatch(raw: unknown, currentCommit: string): Valida
     const id = change.parameterId
     const def = typeof id === "string" ? PARAMETER_BY_ID.get(id) : undefined
     if (!def) { issues.push({ level: "error", path: `${path}.parameterId`, message: `Parâmetro desconhecido: ${String(id)}.` }); return }
+    if (!profile.parameters.has(def.id)) { issues.push({ level: "error", path: `${path}.parameterId`, message: `Parâmetro ${def.id} não existe no registro ${profile.version}.` }); return }
     if (seen.has(def.id)) issues.push({ level: "error", path, message: `Parâmetro repetido: ${def.id}.` })
     seen.add(def.id)
     if (def.kind === "ENGINE_LIMIT") issues.push({ level: "error", path, message: `${def.name} é limite do motor (somente leitura).` })
@@ -220,7 +235,7 @@ export function validateConfigPatch(raw: unknown, currentCommit: string): Valida
 }
 
 // ----------------------------- B -----------------------------
-function validateCommandLog(list: unknown, path: string, issues: ContractIssue[]): CommandLogEntry[] {
+function validateCommandLog(list: unknown, path: string, issues: ContractIssue[], profile: RegistryProfile): CommandLogEntry[] {
   if (!Array.isArray(list)) { issues.push({ level: "error", path, message: "Lista esperada." }); return [] }
   if (list.length > MAX_SCENARIO_COMMANDS) issues.push({ level: "error", path, message: `Máximo de ${MAX_SCENARIO_COMMANDS} comandos.` })
   const out: CommandLogEntry[] = []
@@ -230,6 +245,7 @@ function validateCommandLog(list: unknown, path: string, issues: ContractIssue[]
     if (!isObj(entry)) { issues.push({ level: "error", path: p, message: "Objeto esperado." }); return }
     const def = typeof entry.command === "string" ? COMMAND_BY_ID.get(entry.command) : undefined
     if (!def) { issues.push({ level: "error", path: `${p}.command`, message: `Comando fora da allowlist: ${String(entry.command)}.` }); return }
+    if (!profile.commands.has(def.id)) { issues.push({ level: "error", path: `${p}.command`, message: `Comando ${def.id} não existe no registro ${profile.version} (o arquivo não pode tê-lo gerado).` }); return }
     if (def.executor !== "server" || def.scope !== "SANDBOX" || NON_REPLAYABLE_COMMANDS.has(def.id)) { issues.push({ level: "error", path: `${p}.command`, message: `Comando não reexecutável: ${def.id}.` }); return }
     const mod = MODULE_BY_ID.get(def.moduleId)
     if (!mod || mod.status === "LOCKED") { issues.push({ level: "error", path: p, message: `Módulo bloqueado: ${def.moduleId}.` }); return }
@@ -271,12 +287,13 @@ function validateCityPayload(raw: unknown, path: string, issues: ContractIssue[]
   })
 }
 
-function validateConfigs(raw: unknown, path: string, issues: ContractIssue[]) {
+function validateConfigs(raw: unknown, path: string, issues: ContractIssue[], profile: RegistryProfile) {
   if (!isObj(raw)) { issues.push({ level: "error", path, message: "configs obrigatório." }); return }
   if (!isObj(raw.balanceOverrides)) issues.push({ level: "error", path: `${path}.balanceOverrides`, message: "Objeto esperado." })
   else for (const [id, value] of Object.entries(raw.balanceOverrides)) {
     const def = PARAMETER_BY_ID.get(id)
     if (!def || !def.sandboxOverridable) issues.push({ level: "error", path: `${path}.balanceOverrides.${id}`, message: "Parâmetro não substituível em cenário." })
+    else if (!profile.parameters.has(id)) issues.push({ level: "error", path: `${path}.balanceOverrides.${id}`, message: `Parâmetro ${id} não existe no registro ${profile.version}.` })
     else { const v = validateParameterValue(id, value); if (!v.ok) issues.push({ level: "error", path: `${path}.balanceOverrides.${id}`, message: v.message }) }
   }
   const bools = (obj: unknown, keys: string[], p: string) => {
@@ -301,7 +318,9 @@ function validateMetricMap(raw: unknown, path: string, issues: ContractIssue[], 
 export function validateScenario(raw: unknown, currentCommit: string): Validation<ScenarioFile> {
   const issues: ContractIssue[] = []
   if (!isObj(raw)) return { ok: false, value: null, issues: [{ level: "error", path: "$", message: "Objeto JSON esperado." }] }
-  checkHeader(raw, FORMAT_SCENARIO, issues, currentCommit)
+  // Versão recusada → o arquivo já é inválido; o restante é avaliado pelas
+  // regras atuais só para a prévia completa de erros.
+  const profile = checkHeader(raw, FORMAT_SCENARIO, issues, currentCommit) ?? currentRegistryProfile()
   if (typeof raw.name !== "string" || !raw.name.trim() || raw.name.length > 40) issues.push({ level: "error", path: "name", message: "name obrigatório (até 40)." })
   if (typeof raw.description !== "string" || raw.description.length > 2000) issues.push({ level: "error", path: "description", message: "description (até 2000)." })
   if (typeof raw.seed !== "number" || !Number.isInteger(raw.seed)) issues.push({ level: "error", path: "seed", message: "seed inteiro obrigatório." })
@@ -312,7 +331,7 @@ export function validateScenario(raw: unknown, currentCommit: string): Validatio
     if (isObj(raw.initialState.city) && raw.initialState.city.seed !== raw.seed) issues.push({ level: "error", path: "seed", message: "seed diverge do estado inicial." })
   }
   if (raw.snapshotRef !== null && typeof raw.snapshotRef !== "string") issues.push({ level: "error", path: "snapshotRef", message: "Texto ou null." })
-  validateConfigs(raw.configs, "configs", issues)
+  validateConfigs(raw.configs, "configs", issues, profile)
   if (!isObj(raw.entities)) issues.push({ level: "error", path: "entities", message: "entities obrigatório." })
   else if (isObj(raw.initialState) && isObj(raw.initialState.city)) {
     const city = raw.initialState.city
@@ -321,8 +340,8 @@ export function validateScenario(raw: unknown, currentCommit: string): Validatio
       issues.push({ level: "error", path: "entities", message: "Contagem de entidades diverge do estado inicial." })
     }
   }
-  const commands = validateCommandLog(raw.commands, "commands", issues)
-  validateCommandLog(raw.events, "events", issues)
+  const commands = validateCommandLog(raw.commands, "commands", issues, profile)
+  validateCommandLog(raw.events, "events", issues, profile)
   if (isObj(raw.initialState) && typeof raw.initialState.virtualNow === "number" && commands.length && commands[0].simulatedAt < raw.initialState.virtualNow) {
     issues.push({ level: "error", path: "commands[0].simulatedAt", message: "Comando anterior ao estado inicial." })
   }
@@ -335,15 +354,20 @@ export function validateScenario(raw: unknown, currentCommit: string): Validatio
 export function validateRegressionProfile(raw: unknown, currentCommit: string): Validation<RegressionProfileFile> {
   const issues: ContractIssue[] = []
   if (!isObj(raw)) return { ok: false, value: null, issues: [{ level: "error", path: "$", message: "Objeto JSON esperado." }] }
-  checkHeader(raw, FORMAT_REGRESSION, issues, currentCommit)
+  // Versão recusada → o arquivo já é inválido; o restante é avaliado pelas
+  // regras atuais só para a prévia completa de erros.
+  const profile = checkHeader(raw, FORMAT_REGRESSION, issues, currentCommit) ?? currentRegistryProfile()
   if (typeof raw.testId !== "string" || !/^[A-Za-z0-9._-]{3,64}$/.test(raw.testId)) issues.push({ level: "error", path: "testId", message: "testId inválido ([A-Za-z0-9._-]{3,64})." })
   if (typeof raw.commit !== "string" || !raw.commit) issues.push({ level: "error", path: "commit", message: "commit obrigatório." })
   if (typeof raw.description !== "string" || raw.description.length > 2000) issues.push({ level: "error", path: "description", message: "description (até 2000)." })
   const scenario = validateScenario(raw.initialScenario, currentCommit)
   for (const i of scenario.issues) issues.push({ ...i, path: `initialScenario.${i.path}` })
-  validateConfigs(raw.configs, "configs", issues)
-  validateCommandLog(raw.commands, "commands", issues)
-  validateCommandLog(raw.events, "events", issues)
+  if (isObj(raw.initialScenario) && registryVersionIndex(raw.initialScenario.registryVersion) > registryVersionIndex(profile.version)) {
+    issues.push({ level: "error", path: "initialScenario.registryVersion", message: `Cenário do registro ${String(raw.initialScenario.registryVersion)} é mais novo que o perfil (${profile.version}).` })
+  }
+  validateConfigs(raw.configs, "configs", issues, profile)
+  validateCommandLog(raw.commands, "commands", issues, profile)
+  validateCommandLog(raw.events, "events", issues, profile)
   validateMetricMap(raw.expectedResults, "expectedResults", issues, false)
   if (!Array.isArray(raw.invariants) || raw.invariants.some((i) => !(INVARIANT_IDS as readonly string[]).includes(String(i)))) issues.push({ level: "error", path: "invariants", message: "Lista de invariantes conhecidos." })
   if (!isObj(raw.metrics)) issues.push({ level: "error", path: "metrics", message: "metrics obrigatório." })

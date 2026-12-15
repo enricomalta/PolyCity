@@ -97,13 +97,41 @@ function randomCity(seed: number): City {
   return { buildings, citizens }
 }
 
+// Prompt 17 — ida/volta do trabalho deixaram de exigir conexão com a BORDA.
+// Toda rota que o algoritmo anterior encontrava continua IDÊNTICA; as rotas
+// novas (malha interna) precisam ser caminhos válidos por ruas abertas entre
+// uma rua vizinha da casa e uma rua vizinha do trabalho.
+let internalRoutes = 0
+
+function expectRoutesExtendLegacy(buildings: Building[], current: ReturnType<typeof findWorkTripRoutes>, legacy: ReturnType<typeof findWorkTripRoutes>, label: string) {
+  const legacyIds = new Set(legacy.map((r) => r.citizenId))
+  expect(current.filter((r) => legacyIds.has(r.citizenId)), label).toEqual(legacy)
+  const open = new Set(
+    buildings.filter((b) => (b.type === "ROAD" || b.type === "BRIDGE") && !b.closed && b.roadCondition !== "CLOSED").map((b) => `${b.x}:${b.z}`),
+  )
+  const byId = new Map(buildings.map((b) => [b.id, b]))
+  const adjacent = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z) === 1
+  const extras = current.filter((r) => !legacyIds.has(r.citizenId))
+  for (const route of extras) {
+    for (const p of route.path) expect(open.has(`${p.x}:${p.z}`), `${label}: ${route.citizenId} passa por rua fechada`).toBe(true)
+    for (let i = 1; i < route.path.length; i += 1) expect(adjacent(route.path[i - 1], route.path[i]), label).toBe(true)
+    const home = byId.get(route.buildingId)
+    const work = byId.get(route.workplaceId)
+    expect(home && work, label).toBeTruthy()
+    if (!home || !work) continue
+    expect(adjacent(home, { x: route.homeRoadX, z: route.homeRoadZ }), label).toBe(true)
+    expect(adjacent(work, { x: route.workplaceRoadX, z: route.workplaceRoadZ }), label).toBe(true)
+  }
+  return extras.length
+}
+
 function expectSameAsLegacy({ buildings, citizens }: City, label: string) {
   expect(findSpawnPoints(buildings), label).toEqual(legacyFindSpawnPoints(buildings))
   expect([...reachableRoadTiles(buildings)].sort(), label).toEqual([...legacyReachableRoadTiles(buildings)].sort())
   const vacant = findVacantConnectedHouses(buildings)
   expect(vacant, label).toEqual(legacyFindVacantConnectedHouses(buildings))
-  expect(findWorkTripRoutes(buildings, citizens), label).toEqual(legacyFindWorkTripRoutes(buildings, citizens))
-  expect(findReturnTripRoutes(buildings, citizens), label).toEqual(legacyFindReturnTripRoutes(buildings, citizens))
+  internalRoutes += expectRoutesExtendLegacy(buildings, findWorkTripRoutes(buildings, citizens), legacyFindWorkTripRoutes(buildings, citizens), label)
+  internalRoutes += expectRoutesExtendLegacy(buildings, findReturnTripRoutes(buildings, citizens), legacyFindReturnTripRoutes(buildings, citizens), label)
   const spawns = legacyFindSpawnPoints(buildings)
   for (const house of vacant.slice(0, 6)) {
     expect(isHouseReachable(house.x, house.z, buildings)).toBe(legacyIsHouseReachable(house.x, house.z, buildings))
@@ -132,8 +160,9 @@ describe("PERF — cache de rotas e malha viária (P5)", () => {
       routes += legacyFindWorkTripRoutes(city.buildings, city.citizens).length
       routes += legacyFindReturnTripRoutes(city.buildings, city.citizens).length
     }
-    // O corpus precisa exercitar rotas de verdade.
+    // O corpus precisa exercitar rotas de verdade (inclusive internas).
     expect(routes).toBeGreaterThan(200)
+    expect(internalRoutes).toBeGreaterThan(0)
   }, 60_000)
 
   it("PERF-06: construir, demolir, fechar e reabrir vias invalida o cache (sem rota obsoleta)", () => {

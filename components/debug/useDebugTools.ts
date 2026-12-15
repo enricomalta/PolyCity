@@ -19,6 +19,7 @@ import {
 } from "@/lib/debug/activeScenario"
 import { fetchScenarioView, newDebugCommandId } from "@/services/game/scenarioGameService"
 import { tileToWorld } from "@/lib/game/constants"
+import { CAMERA_FOCUS_EVENT } from "@/lib/game/cameraFocus"
 
 // Estado e chamadas do painel F4. Toda decisão de acesso é do servidor; este
 // hook só reflete o que a rota /api/debug devolve.
@@ -164,11 +165,11 @@ export function useDebugTools(enabled: boolean) {
       return { ok: true, message }
     }
     if (command === "camera.focus") {
-      window.dispatchEvent(new CustomEvent("polycity:camera-focus", { detail: { x: tileToWorld(Number(args.x)), z: tileToWorld(Number(args.z)) } }))
+      window.dispatchEvent(new CustomEvent(CAMERA_FOCUS_EVENT, { detail: { tileX: Number(args.x), tileZ: Number(args.z), x: tileToWorld(Number(args.x)), z: tileToWorld(Number(args.z)) } }))
       return { ok: true, message: `Câmera focada no tile (${String(args.x)}, ${String(args.z)}).` }
     }
     if (command === "camera.reset") {
-      window.dispatchEvent(new CustomEvent("polycity:camera-focus", { detail: { x: 0, z: 0 } }))
+      window.dispatchEvent(new CustomEvent(CAMERA_FOCUS_EVENT, { detail: { reset: true, x: 0, z: 0 } }))
       return { ok: true, message: "Câmera recentralizada." }
     }
     return { ok: false, message: "Comando local desconhecido." }

@@ -23,7 +23,7 @@ const AUTHORIZED = {
   authorized: true,
   uid: "owner-uid-1",
   permissions: ["debug:read", "debug:sandbox", "debug:balance", "debug:godmode", "debug:visual", "debug:export"],
-  registryVersion: "02.1.1",
+  registryVersion: "02.1.2",
   schemaVersion: 1,
   gameVersion: "0.6.0.2",
   commit: "local",

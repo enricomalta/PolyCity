@@ -115,6 +115,14 @@ export const COMMANDS: readonly CommandDef[] = [
   // Não aparece como formulário no F4: é usado pelo próprio jogo.
   { id: "game.action", moduleId: "debug.sandboxes", label: "Ação normal do jogo no cenário", description: "Executa no cenário ativo a mesma ação do jogo (BUILD, DEMOLISH, MOVE, ROTATE, terreno, regiões, SET_POLICY, RENAME_CITY, CLOSE/OPEN, VACATE), com a validação e o motor reais. Ações automáticas (OCCUPY, ARRIVE_*, SYNC_TIME_STAGE) não são aceitas: o cenário evolui pelo relógio virtual.", executor: "server", scope: "SANDBOX", permission: "debug:sandbox", mutates: true, undoable: true,
     args: [{ name: "action", label: "Ação do jogo (GameAction)", type: "json", required: true }] },
+  // Prompt 17 — conclusão dos deslocamentos no cenário ativo, EM LOTE. O
+  // TrafficSystem do jogo junta as chegadas dos veículos (mudança, chegada ao
+  // trabalho, chegada em casa) e envia um único comando a cada poucos
+  // segundos; cada item passa pela ação real (OCCUPY / ARRIVE_WORK /
+  // ARRIVE_HOME) do motor, somente no cenário. Recusado com o relógio pausado.
+  // Não aparece como formulário no F4: é usado pelo próprio jogo.
+  { id: "traffic.completeTrips", moduleId: "debug.sandboxes", label: "Concluir deslocamentos (lote)", description: "Registra no cenário ativo as chegadas dos veículos (OCCUPY, ARRIVE_WORK, ARRIVE_HOME) em um único comando, com a validação e o motor reais. Usado automaticamente pelo tráfego do jogo; recusado enquanto o cenário está pausado.", executor: "server", scope: "SANDBOX", permission: "debug:sandbox", mutates: true, undoable: false,
+    args: [{ name: "batch", label: "Lote de chegadas ({ \"trips\": [ações OCCUPY / ARRIVE_WORK / ARRIVE_HOME] })", type: "json", required: true }] },
   { id: "sandbox.recalculate", moduleId: "debug.sandboxes", label: "Recalcular estado derivado", description: "Reconcilia o cenário no instante simulado atual e verifica a integridade referencial.", executor: "server", scope: "SANDBOX", permission: "debug:read", mutates: false, undoable: false, args: [] },
 
   // ----- Tempo -----

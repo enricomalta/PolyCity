@@ -305,9 +305,8 @@ export function CityScene() {
     build,
     demolish,
 
-    occupyHouse,
-    arriveWork,
-    arriveHome,
+    source,
+    completeTrips,
 
     rotateBuilding,
     moveBuilding,
@@ -810,13 +809,19 @@ export function CityScene() {
 
         <HouseLightPool buildings={buildings} isNight={visualNight} intensity={nightIntensity} />
 
+        {/* Prompt 17: o tráfego segue a FONTE ATIVA — pausa e velocidade do
+            cenário; a cidade oficial nunca pausa (1×). Remontado ao trocar
+            de fonte: veículos de uma fonte nunca chegam na outra. */}
         <TrafficSystem
+          key={source.kind === "scenario" ? `scenario:${source.id}` : "official"}
           buildings={buildings}
           citizens={citizens}
-          occupyHouse={occupyHouse}
-          arriveWork={arriveWork}
-          arriveHome={arriveHome}
           timeStage={workStage}
+          paused={source.kind === "scenario" ? source.paused : false}
+          speed={source.kind === "scenario" ? source.speed : 1}
+          sourceKind={source.kind}
+          sourceKey={source.kind === "scenario" ? source.id : "official"}
+          completeTrips={completeTrips}
         />
 
         <SelectionIndicator
@@ -844,7 +849,7 @@ export function CityScene() {
           far={10}
         />
       </Suspense>
-      <CameraController />
+      <CameraController buildings={buildings} />
 
       <OrbitControls
         makeDefault

@@ -40,10 +40,12 @@ import {
   activateScenario,
 } from "@/lib/debug/activeScenario"
 import {
+  completeScenarioTrips,
   fetchScenarioView,
   performScenarioAction,
   refreshActiveScenario,
 } from "@/services/game/scenarioGameService"
+import type { TripCompletion, TripDelivery } from "@/lib/game/trafficController"
 import { createStageSyncTracker } from "@/lib/game/dayNight"
 import { DEFAULT_CITY_ID } from "@/lib/game/constants"
 import {
@@ -187,6 +189,15 @@ interface GameContextValue {
     citizenId: string,
   ) => Promise<void>
 
+  // Prompt 17 — chegadas do TrafficSystem (ciclo de vida em
+  // lib/game/trafficController.ts). Cidade oficial: as mesmas ações
+  // individuais OCCUPY / ARRIVE_* (uma por vez). Cenário ativo: UM comando em
+  // lote `traffic.completeTrips` no estado do cenário (nunca na oficial).
+  // `sourceKey` impede que chegadas de uma fonte sejam enviadas a outra.
+  completeTrips: (
+    items: TripCompletion[],
+    sourceKey: string,
+  ) => Promise<TripDelivery>
 
   vacateBuilding: (
     x: number,
@@ -746,6 +757,56 @@ export function GameProvider({
       [performAction],
     )
   // ---------------------------------------------------------------------------
+  // Chegadas do tráfego (prompt 17)
+  // ---------------------------------------------------------------------------
+  const completeTrips =
+    useCallback<GameContextValue["completeTrips"]>(
+      async (items, sourceKey) => {
+        const none: TripDelivery = { delivered: [], buildings: null, citizens: null }
+        const scenarioNow = getActiveScenario()
+        if (items.length === 0 || (scenarioNow ? scenarioNow.id : "official") !== sourceKey) return none
+
+        const toAction = (item: TripCompletion): GameAction | null => {
+          if (item.purpose === "OCCUPY") {
+            return typeof item.x === "number" && typeof item.z === "number" ? { type: "OCCUPY", x: item.x, z: item.z } : null
+          }
+          if (!item.citizenId) return null
+          return { type: item.purpose === "WORK" ? "ARRIVE_WORK" : "ARRIVE_HOME", citizenId: item.citizenId }
+        }
+
+        if (scenarioNow) {
+          const valid = items.filter((item) => toAction(item) !== null)
+          const trips = valid.map((item) => toAction(item)) as Parameters<typeof completeScenarioTrips>[1]
+          const result = await completeScenarioTrips(scenarioNow.id, trips)
+          if (!result.delivered || !result.view) return none
+          if (result.view.state.citizens.length > scenarioNow.view.state.citizens.length && result.message) setLastMessage(result.message)
+          return { delivered: valid.map((item) => item.key), buildings: result.view.state.buildings, citizens: result.view.state.citizens }
+        }
+
+        // Cidade oficial: ações individuais de sempre, em sequência.
+        const delivered: string[] = []
+        let latest: CityState | null = null
+        for (const item of items) {
+          if (getActiveScenario()) break
+          const action = toAction(item)
+          if (!action) continue
+          try {
+            const res = await gameService.performAction(cityId, action)
+            if (getActiveScenario()) break
+            setState(res.state)
+            latest = res.state
+            delivered.push(item.key)
+            setLastMessage(res.message ?? null)
+          } catch {
+            // não entregue: o controlador tenta de novo (com limite)
+          }
+        }
+        return latest ? { delivered, buildings: latest.buildings, citizens: latest.citizens ?? [] } : none
+      },
+      [cityId],
+    )
+
+  // ---------------------------------------------------------------------------
   // Vacate
   // ---------------------------------------------------------------------------
 
@@ -1076,6 +1137,7 @@ export function GameProvider({
         
         arriveWork,
         arriveHome,
+        completeTrips,
 
         vacateBuilding,
 
@@ -1129,6 +1191,7 @@ export function GameProvider({
 
         arriveWork,
         arriveHome,
+        completeTrips,
 
         vacateBuilding,
 

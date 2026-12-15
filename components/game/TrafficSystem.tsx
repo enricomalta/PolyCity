@@ -1,661 +1,198 @@
 "use client"
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import { useFrame } from "@react-three/fiber"
 import type * as THREE from "three"
 
 import type { Building, Citizen } from "@/types/city"
 import { tileToWorld } from "@/lib/game/constants"
-
 import {
-  findRoadPath,
-  findSpawnPoints,
-  findVacantConnectedHouses,
-  findWorkTripRoutes,
-  findReturnTripRoutes,
-  type Coord,
-} from "@/lib/game/traffic"
-// Quantos tiles por segundo o carro percorre.
-const CAR_SPEED = 2.4
+  TRAFFIC_LIMITS,
+  TrafficController,
+  carPose,
+  speedFactor,
+  type TripCompletion,
+  type TripDelivery,
+} from "@/lib/game/trafficController"
 
-// Intervalo (em segundos) entre tentativas de spawnar um novo carro.
+// Intervalo (segundos reais, na velocidade 1×) entre tentativas de gerar um
+// veículo. Acelera com a simulação (mínimo de 0,2 s).
 const SPAWN_INTERVAL_MIN = 1
 const SPAWN_INTERVAL_MAX = 2
 
-// Quantos carros podem estar circulando ao mesmo tempo.
-const MAX_CARS = 20
+// Cadência de envio das chegadas. Cenário: um lote a cada 2,5 s (um único
+// comando `traffic.completeTrips`, sem requisição por veículo). Cidade
+// oficial: as ações individuais de sempre (OCCUPY / ARRIVE_*), uma por vez.
+const FLUSH_MS = { official: 500, scenario: 2_500 } as const
+const BATCH_SIZE = { official: 5, scenario: TRAFFIC_LIMITS.MAX_BATCH } as const
 
-interface ActiveCar {
+interface RenderedCar {
   id: string
-  path: Coord[]
-  houseX: number
-  houseZ: number
-  homeBuildingId?: string
-  workplaceId?: string
-  citizenId?: string
-  tripType: "OCCUPY" | "WORK" | "HOME"
+  start: { x: number; z: number; heading: number }
 }
 
+export type CompleteTrips = (items: TripCompletion[], sourceKey: string) => Promise<TripDelivery>
 
-// Renderiza e anima o tráfego. Não desenha nada quando não há pontos de
-// entrada (nenhuma rodovia tocando a borda do mapa) ou nenhuma casa vaga
-// alcançável — nesse caso simplesmente não spawna carros, silenciosamente.
+// Renderiza e anima o tráfego. Toda a regra de ciclo de vida (um veículo por
+// cidadão + finalidade, confirmação pelo estado do servidor, cancelamento,
+// espera após recusa, pausa) vive em lib/game/trafficController.ts.
 export function TrafficSystem({
   buildings,
   citizens,
-  occupyHouse,
-  arriveWork,
-  arriveHome,
   timeStage,
+  paused,
+  speed,
+  sourceKind,
+  sourceKey,
+  completeTrips,
 }: {
   buildings: Building[]
   citizens: Citizen[]
-  occupyHouse: (
-    x: number,
-    z: number,
-  ) => Promise<void>
-
-  arriveWork: (
-    citizenId: string,
-  ) => Promise<void>
-
-  arriveHome: (
-    citizenId: string,
-  ) => Promise<void>
   timeStage: "DAY" | "NIGHT"
+  paused: boolean
+  speed: number
+  sourceKind: "official" | "scenario"
+  /** "official" ou o id do cenário: chegadas nunca vão para outra fonte. */
+  sourceKey: string
+  completeTrips: CompleteTrips
 }) {
-  const [cars, setCars] = useState<
-    ActiveCar[]
-  >([])
+  // Instância estável por montagem (o CityScene remonta ao trocar de fonte).
+  const [controller] = useState(() => new TrafficController())
+  const [groups] = useState(() => new Map<string, THREE.Group>())
 
-  // Espelha `cars` num ref pra o loop de spawn (rodando fora do ciclo de
-  // render, num setTimeout) sempre ver a contagem atual sem precisar
-  // reiniciar o agendamento a cada carro que entra/sai.
-  const carsRef = useRef<ActiveCar[]>([])
-  const carSeqRef = useRef(0)
-  const createCarId = () => {
-    carSeqRef.current += 1
-    return `car_${carSeqRef.current}`
-  }
+  // Lista de veículos desenhados: espelho do controlador, atualizada só quando
+  // um veículo nasce, chega ou é cancelado (não a cada quadro).
+  const [cars, setCars] = useState<RenderedCar[]>([])
+  const renderedVersion = useRef(-1)
+  const syncRender = useCallback(() => {
+    if (renderedVersion.current === controller.version) return
+    renderedVersion.current = controller.version
+    setCars(controller.listCars().map((car) => ({ id: car.id, start: carPose(car) })))
+  }, [controller])
+
+  // Estado autoritativo → controlador (cancela veículos sem necessidade).
   useEffect(() => {
-    carsRef.current = cars
-  }, [cars])
+    controller.setInputs({ buildings, citizens, timeStage, paused, speed })
+    syncRender()
+  }, [controller, buildings, citizens, timeStage, paused, speed, syncRender])
 
-  // Casas "reservadas" por um carro a caminho, pra dois carros não mirarem
-  // a mesma casa vaga ao mesmo tempo.
-  const claimedHouses = useRef<Set<string>>(
-    new Set(),
-  )
-
-  const spawnPoints = useMemo(
-    () => findSpawnPoints(buildings),
-    [buildings],
-  )
-
-  const vacantHouses = useMemo(
-    () =>
-      findVacantConnectedHouses(
-        buildings,
-      ),
-    [buildings],
-  )
-
-  const workTripRoutes = useMemo(
-    () =>
-      findWorkTripRoutes(
-        buildings,
-        citizens,
-      ),
-    [buildings, citizens],
-  )
-
-  const returnTripRoutes = useMemo(
-    () =>
-      findReturnTripRoutes(
-        buildings,
-        citizens,
-      ),
-    [buildings, citizens],
-  )
-
-  // Casas que sumiram (demolidas, ou já ocupadas por outro caminho) não
-  // continuam reservadas indefinidamente.
+  // Troca de fonte (oficial ↔ cenário): nada do mundo anterior sobrevive.
   useEffect(() => {
-    const validKeys = new Set<string>()
+    return () => controller.reset()
+  }, [controller, sourceKey])
 
-    for (const house of vacantHouses) {
-      validKeys.add(
-        `${house.x}:${house.z}`,
-      )
-    }
-
-    for (const trip of workTripRoutes) {
-      validKeys.add(
-        `${trip.buildingId}:WORK`,
-      )
-    }
-
-    for (const key of Array.from(
-      claimedHouses.current,
-    )) {
-      if (!validKeys.has(key)) {
-        claimedHouses.current.delete(key)
-      }
-    }
-  }, [vacantHouses, workTripRoutes])
-
-  /*
-   * Spawn loop.
-   *
-   * Priority:
-   *
-   * 1. New residents entering the city.
-   * 2. Existing residents going to work.
-   */
+  // Agendador de geração — um único timer; não reinicia a cada mudança de
+  // estado (o controlador já tem os candidatos atuais).
+  const speedRef = useRef(speed)
+  useEffect(() => {
+    speedRef.current = speed
+  }, [speed])
   useEffect(() => {
     let cancelled = false
     let timeoutId: number
-
-    function trySpawn() {
-      if (spawnPoints.length === 0) {
-        return
-      }
-
-      if (
-        carsRef.current.length >= MAX_CARS
-      ) {
-        return
-      }
-
-      // ---------------------------------------------------------------
-      // ESTÁGIO 0 — novo morador entrando na cidade
-      // ---------------------------------------------------------------
-
-      const availableHouses =
-        vacantHouses.filter(
-          (house) =>
-            !claimedHouses.current.has(
-              `${house.x}:${house.z}`,
-            ),
-        )
-
-      if (availableHouses.length > 0) {
-        const spawn =
-          spawnPoints[
-            Math.floor(
-              Math.random() *
-                spawnPoints.length,
-            )
-          ]
-
-        const house =
-          availableHouses[
-            Math.floor(
-              Math.random() *
-                availableHouses.length,
-            )
-          ]
-
-        const path = findRoadPath(
-          spawn.intoX,
-          spawn.intoZ,
-          house.roadX,
-          house.roadZ,
-          buildings,
-        )
-
-        if (
-          path &&
-          path.length > 0
-        ) {
-          const houseKey =
-            `${house.x}:${house.z}`
-
-          claimedHouses.current.add(
-            houseKey,
-          )
-
-          setCars((prev) => [
-            ...prev,
-            {
-              id: createCarId(),
-              path: [
-                {
-                  x: spawn.x,
-                  z: spawn.z,
-                },
-                ...path,
-              ],
-              houseX: house.x,
-              houseZ: house.z,
-              tripType: "OCCUPY",
-            },
-          ])
-
-          return
-        }
-      }
-      // ---------------------------------------------------------------
-      // ESTÁGIO 0 — morador voltando pra casa do trabalho
-      // ---------------------------------------------------------------
-      if (timeStage === "NIGHT") {
-        const availableReturnTrips =
-          returnTripRoutes.filter(
-            (trip) =>
-              !claimedHouses.current.has(
-                `${trip.citizenId}:HOME`,
-              ),
-          )
-
-        if (
-          availableReturnTrips.length === 0
-        ) {
-          return
-        }
-
-        const trip =
-          availableReturnTrips[
-            Math.floor(
-              Math.random() *
-                availableReturnTrips.length,
-            )
-          ]
-
-        claimedHouses.current.add(
-          `${trip.citizenId}:HOME`,
-        )
-
-        setCars((prev) => [
-          ...prev,
-          {
-            id: createCarId(),
-            path: trip.path,
-            houseX: trip.homeRoadX,
-            houseZ: trip.homeRoadZ,
-            homeBuildingId:
-              trip.buildingId,
-            workplaceId:
-              trip.workplaceId,
-            citizenId:
-              trip.citizenId,
-            tripType: "HOME",
-          },
-        ])
-
-        return
-      }
-      // ---------------------------------------------------------------
-      // ESTÁGIO 1 — morador saindo de casa para trabalhar
-      // ---------------------------------------------------------------
-      if (timeStage !== "DAY") {
-        return
-      }
-      const availableTrips =
-        workTripRoutes.filter(
-          (trip) =>
-            !claimedHouses.current.has(
-              `${trip.buildingId}:WORK`,
-            ),
-        )
-
-      if (availableTrips.length === 0) {
-        return
-      }
-
-      const trip =
-        availableTrips[
-          Math.floor(
-            Math.random() *
-              availableTrips.length,
-          )
-        ]
-
-      claimedHouses.current.add(
-        `${trip.buildingId}:WORK`,
-      )
-
-      setCars((prev) => [
-        ...prev,
-        {
-          id: createCarId(),
-          path: trip.path,
-          houseX: trip.homeRoadX,
-          houseZ: trip.homeRoadZ,
-          homeBuildingId: trip.buildingId,
-          workplaceId: trip.workplaceId,
-          citizenId: trip.citizenId,
-          tripType: "WORK",
-        },
-      ])
+    const schedule = () => {
+      const base = SPAWN_INTERVAL_MIN + Math.random() * (SPAWN_INTERVAL_MAX - SPAWN_INTERVAL_MIN)
+      const delay = Math.max(0.2, base / speedFactor(speedRef.current))
+      timeoutId = window.setTimeout(() => {
+        if (cancelled) return
+        if (controller.trySpawn()) syncRender()
+        schedule()
+      }, delay * 1000)
     }
-
-    function scheduleNext() {
-      const delaySeconds =
-        SPAWN_INTERVAL_MIN +
-        Math.random() *
-          (SPAWN_INTERVAL_MAX -
-            SPAWN_INTERVAL_MIN)
-
-      timeoutId =
-        window.setTimeout(() => {
-          if (cancelled) return
-
-          trySpawn()
-          scheduleNext()
-        }, delaySeconds * 1000)
-    }
-
-    scheduleNext()
-
+    schedule()
     return () => {
       cancelled = true
       window.clearTimeout(timeoutId)
     }
+  }, [controller, syncRender])
 
-    // O loop reinicia apenas quando a malha
-    // ou os destinos realmente mudam.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    spawnPoints,
-    vacantHouses,
-    workTripRoutes,
-    returnTripRoutes,
-    buildings,
-  ])
-
-  function handleArrive(car: ActiveCar) {
-    setCars((prev) =>
-      prev.filter(
-        (c) => c.id !== car.id,
-      ),
-    )
-
-    if (car.tripType === "OCCUPY") {
-      claimedHouses.current.delete(
-        `${car.houseX}:${car.houseZ}`,
-      )
-
-      void occupyHouse(
-        car.houseX,
-        car.houseZ,
-      )
-
-      return
-    }
-
-    if (car.tripType === "WORK") {
-      claimedHouses.current.delete(
-        `${car.homeBuildingId}:WORK`,
-      )
-
-      if (!car.citizenId) {
-        return
+  // Envio das chegadas: um lote por vez, nunca durante a pausa.
+  const completeRef = useRef(completeTrips)
+  useEffect(() => {
+    completeRef.current = completeTrips
+  }, [completeTrips])
+  useEffect(() => {
+    let flushing = false
+    const flush = async () => {
+      if (flushing) return
+      const batch = controller.drainCompletions(BATCH_SIZE[sourceKind])
+      if (batch.length === 0) return
+      flushing = true
+      try {
+        const delivery = await completeRef.current(batch, sourceKey)
+        controller.confirm(batch, delivery)
+      } catch {
+        controller.confirm(batch, { delivered: [], buildings: null, citizens: null })
+      } finally {
+        flushing = false
       }
-
-      void arriveWork(
-        car.citizenId,
-      )
-
-      return
     }
+    const intervalId = window.setInterval(() => void flush(), FLUSH_MS[sourceKind])
+    return () => window.clearInterval(intervalId)
+  }, [controller, sourceKind, sourceKey])
 
-    if (car.tripType === "HOME") {
-      if (car.citizenId) {
-        claimedHouses.current.delete(
-          `${car.citizenId}:HOME`,
-        )
-      }
+  // Pontes elevam o veículo.
+  const bridges = useMemo(() => {
+    const set = new Set<string>()
+    for (const b of buildings) if (b.type === "BRIDGE") set.add(`${b.x}:${b.z}`)
+    return set
+  }, [buildings])
 
-      if (car.citizenId) {
-        void arriveHome(
-          car.citizenId,
-        )
-      }
-
-      return
+  useFrame((_, delta) => {
+    // Pausado: `step` não move nada (os veículos ficam onde estão).
+    controller.step(Math.min(delta, 0.25))
+    const heightAt = (x: number, z: number) => (bridges.has(`${x}:${z}`) ? 0.72 : 0.12)
+    for (const car of controller.listCars()) {
+      const group = groups.get(car.id)
+      if (!group) continue
+      const pose = carPose(car)
+      const y = heightAt(pose.from.x, pose.from.z) + (heightAt(pose.to.x, pose.to.z) - heightAt(pose.from.x, pose.from.z)) * car.progress
+      group.position.set(tileToWorld(pose.x), y, tileToWorld(pose.z))
+      group.rotation.y = pose.heading
     }
-  }
+    syncRender()
+  })
 
   return (
     <>
       {cars.map((car) => (
-        <Car
+        <CarMesh
           key={car.id}
-          path={car.path}
-          buildings={buildings}
-          onArrive={() =>
-            handleArrive(car)
-          }
+          id={car.id}
+          groups={groups}
+          start={car.start}
         />
       ))}
     </>
   )
 }
-// Um único carro. Anima sua posição imperativamente via useFrame (sem
-// re-render React a cada frame — mesmo princípio de performance do resto
-// do jogo), avançando por segmentos do caminho de tile em tile.
 
-/*
- * Retorna a primeira rua adjacente ao prédio.
- */
-// function findWorkplaceRoad(
-//   workplace: Building,
-//   buildings: Building[],
-// ): Coord | null {
-//   const neighbors: Coord[] = [
-//     {
-//       x: workplace.x,
-//       z: workplace.z - 1,
-//     },
-//     {
-//       x: workplace.x + 1,
-//       z: workplace.z,
-//     },
-//     {
-//       x: workplace.x,
-//       z: workplace.z + 1,
-//     },
-//     {
-//       x: workplace.x - 1,
-//       z: workplace.z,
-//     },
-//   ]
-
-//   for (const neighbor of neighbors) {
-//     const road = buildings.find(
-//       (building) =>
-//         building.type === "ROAD" &&
-//         building.x === neighbor.x &&
-//         building.z === neighbor.z,
-//     )
-
-//     if (road) {
-//       return neighbor
-//     }
-//   }
-
-//   return null
-// }
-
-function Car({
-  path,
-  buildings,
-  onArrive,
+function CarMesh({
+  id,
+  groups,
+  start,
 }: {
-  path: Coord[]
-  buildings: Building[]
-  onArrive: () => void
+  id: string
+  groups: Map<string, THREE.Group>
+  start: { x: number; z: number; heading: number }
 }) {
-  const groupRef =
-    useRef<THREE.Group>(null)
-
-  const segmentRef = useRef(0)
-  const progressRef = useRef(0)
-  const arrivedRef = useRef(false)
-
-  const worldPath = useMemo(
-    () =>
-      path.map((p) => ({
-        x: tileToWorld(p.x),
-        z: tileToWorld(p.z),
-      })),
-    [path],
+  const register = useCallback(
+    (group: THREE.Group | null) => {
+      if (group) groups.set(id, group)
+      else groups.delete(id)
+    },
+    [groups, id],
   )
-
-  const heightAt = (point: Coord) => {
-    const bridge = buildings.some((building) => building.type === "BRIDGE" && building.x === point.x && building.z === point.z)
-    return bridge ? 0.72 : 0.12
-  }
-
-  useFrame((_, delta) => {
-    if (
-      arrivedRef.current ||
-      !groupRef.current ||
-      worldPath.length < 2
-    ) {
-      return
-    }
-
-    let from =
-      worldPath[
-        segmentRef.current
-      ]
-
-    let to =
-      worldPath[
-        segmentRef.current + 1
-      ]
-
-    if (!to) {
-      arrivedRef.current = true
-      onArrive()
-      return
-    }
-
-    const segLength =
-      Math.hypot(
-        to.x - from.x,
-        to.z - from.z,
-      ) || 1
-
-    progressRef.current +=
-      (CAR_SPEED * delta) /
-      segLength
-
-    if (
-      progressRef.current >= 1
-    ) {
-      progressRef.current = 0
-      segmentRef.current += 1
-
-      if (
-        segmentRef.current >=
-        worldPath.length - 1
-      ) {
-        const last =
-          worldPath[
-            worldPath.length - 1
-          ]
-
-        groupRef.current.position.set(
-          last.x,
-          heightAt(path[path.length - 1] ?? { x: 0, z: 0 }),
-          last.z,
-        )
-
-        arrivedRef.current = true
-        onArrive()
-        return
-      }
-
-      from =
-        worldPath[
-          segmentRef.current
-        ]
-
-      to =
-        worldPath[
-          segmentRef.current + 1
-        ]
-    }
-
-    const x =
-      from.x +
-      (to.x - from.x) *
-        progressRef.current
-
-    const z =
-      from.z +
-      (to.z - from.z) *
-        progressRef.current
-
-    groupRef.current.position.set(
-      x,
-      heightAt(from) + (heightAt(to) - heightAt(from)) * progressRef.current,
-      z,
-    )
-
-    groupRef.current.rotation.y =
-      Math.atan2(
-        to.x - from.x,
-        to.z - from.z,
-      )
-  })
-
-  const start =
-    worldPath[0] ?? {
-      x: 0,
-      z: 0,
-    }
-
   return (
-    <group
-      ref={groupRef}
-      position={[
-        start.x,
-      heightAt(path[0] ?? { x: 0, z: 0 }),
-        start.z,
-      ]}
-    >
-      <mesh
-        castShadow
-        position={[0, 0.05, 0]}
-      >
-        <boxGeometry
-          args={[
-            0.34,
-            0.16,
-            0.55,
-          ]}
-        />
-
-        <meshStandardMaterial
-          color="#d64545"
-          flatShading
-        />
+    <group ref={register} position={[tileToWorld(start.x), 0.12, tileToWorld(start.z)]} rotation={[0, start.heading, 0]}>
+      <mesh castShadow position={[0, 0.05, 0]}>
+        <boxGeometry args={[0.34, 0.16, 0.55]} />
+        <meshStandardMaterial color="#d64545" flatShading />
       </mesh>
-
-      <mesh
-        position={[0, 0.13, -0.03]}
-      >
-        <boxGeometry
-          args={[
-            0.26,
-            0.1,
-            0.28,
-          ]}
-        />
-
-        <meshStandardMaterial
-          color="#cfe8ff"
-          flatShading
-        />
+      <mesh position={[0, 0.13, -0.03]}>
+        <boxGeometry args={[0.26, 0.1, 0.28]} />
+        <meshStandardMaterial color="#cfe8ff" flatShading />
       </mesh>
     </group>
   )

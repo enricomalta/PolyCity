@@ -11,6 +11,7 @@ import {
   applyActionToCityDoc,
   cityDocToState,
   reconcileCityDoc,
+  refreshCommuteStates,
   roadStatusForWear,
   settleHousehold,
   type CityDoc,
@@ -66,6 +67,13 @@ export interface SandboxState {
   happinessOverride: number | null
   balanceOverrides: Record<string, number>
   commandLog: CommandLogEntry[]
+  /**
+   * Prompt 18 — quantas operações reexecutáveis saíram do `commandLog` por
+   * causa do limite MAX_COMMAND_LOG. > 0 = o registro NÃO reproduz mais o
+   * cenário a partir do estado inicial: a exportação B/C é recusada (nunca
+   * exporta um replay infiel em silêncio). Ausente em documentos antigos = 0.
+   */
+  commandLogDropped?: number
 }
 
 export interface SandboxDoc extends SandboxState {
@@ -95,6 +103,12 @@ export interface SandboxDoc extends SandboxState {
 export const SCENARIO_AUTOMATIC_ACTIONS: ReadonlySet<GameAction["type"]> = new Set(["OCCUPY", "ARRIVE_WORK", "ARRIVE_HOME", "SYNC_TIME_STAGE"])
 
 export const MAX_HISTORY = 150
+/**
+ * Limite do registro de replay (pendência do prompt 18: lotes de chegadas do
+ * tráfego também contam). Ao passar dele a operação mais antiga sai do
+ * registro DE FORMA EXPLÍCITA (appendCommandLog): contador, aviso no
+ * histórico e exportação recusada.
+ */
 export const MAX_COMMAND_LOG = 500
 export const MAX_RECENT_COMMAND_IDS = 64
 export const MAX_MANUAL_SNAPSHOTS = 10
@@ -265,6 +279,10 @@ function setRoadWear(sb: SandboxState, idx: number, wear: number) {
   const clamped = Math.max(0, Math.min(100, wear))
   const status = roadStatusForWear(clamped)
   sb.city.buildings[idx] = { ...building, closed: status === "CLOSED", roadCondition: status, maintenance: { ...current, wear: clamped, status } }
+  // Prompt 18 — rua fechada/reaberta pelo DebugTools é mudança de
+  // infraestrutura como qualquer outra: cidadãos sem rota saem do trânsito e
+  // quem esperava uma rota tenta de novo (mesma regra do motor do jogo).
+  if (building.roadCondition !== status || Boolean(building.closed) !== (status === "CLOSED")) refreshCommuteStates(sb.city, { retry: true })
   return { before: current.wear, after: clamped, status }
 }
 
@@ -308,6 +326,40 @@ function setPolicy(sb: SandboxState, mutate: (policy: CityPolicy) => void, realN
   const policy = structuredClone(sb.city.policy)
   mutate(policy)
   return runAction(sb, { type: "SET_POLICY", policy }, realNow)
+}
+
+
+// ---------------------------------------------------------------------------
+// Prompt 17 — lote de chegadas do tráfego (traffic.completeTrips)
+// ---------------------------------------------------------------------------
+export const MAX_TRIPS_PER_BATCH = 40
+export const TRAFFIC_TRIP_ACTIONS: ReadonlySet<GameAction["type"]> = new Set(["OCCUPY", "ARRIVE_WORK", "ARRIVE_HOME"])
+type TripAction = Extract<GameAction, { type: "OCCUPY" | "ARRIVE_WORK" | "ARRIVE_HOME" }>
+
+/** `batch` = `{ trips: [...] }` (argumentos `json` do registro são objetos). */
+export function parseTripBatch(batch: unknown): TripAction[] {
+  const raw = batch && typeof batch === "object" && !Array.isArray(batch) ? (batch as { trips?: unknown }).trips : undefined
+  if (!Array.isArray(raw) || raw.length === 0) throw new DebugCommandError("INVALID", "batch.trips: lista não vazia de ações OCCUPY / ARRIVE_WORK / ARRIVE_HOME.")
+  if (raw.length > MAX_TRIPS_PER_BATCH) throw new DebugCommandError("INVALID", `batch.trips: no máximo ${MAX_TRIPS_PER_BATCH} chegadas por lote.`)
+  return raw.map((item, index) => {
+    const validation = validateGameAction(item)
+    if (validation.kind !== "valid" || !TRAFFIC_TRIP_ACTIONS.has(validation.action.type)) {
+      throw new DebugCommandError("INVALID", `batch.trips[${index}]: somente OCCUPY, ARRIVE_WORK ou ARRIVE_HOME válidos.`)
+    }
+    return validation.action as TripAction
+  })
+}
+
+export interface TripCounts {
+  occupy: number
+  work: number
+  home: number
+  rejected: number
+  batches: number
+}
+
+export function tripSummary(c: TripCounts): string {
+  return `Deslocamentos concluídos: ${c.occupy} mudança(s), ${c.work} chegada(s) ao trabalho, ${c.home} chegada(s) em casa${c.rejected ? `; ${c.rejected} recusada(s)` : ""}${c.batches > 1 ? ` — ${c.batches} lotes acumulados` : ""}.`
 }
 
 export interface ApplyContext {
@@ -580,6 +632,38 @@ async function applyCommandInner(
       const at = "x" in action && "z" in action ? `${String(action.x)}:${String(action.z)}` : null
       return { message: `${action.type}: ${result.message ?? "ok"}`, entity: at, parameter: "money", oldValue: before, newValue: sb.city.money }
     }
+    case "traffic.completeTrips": {
+      const trips = parseTripBatch(args.batch)
+      const v = syncClock(sb, realNow)
+      const counts = { occupy: 0, work: 0, home: 0, rejected: 0, batches: 1 }
+      const refusals: string[] = []
+      for (const action of trips) {
+        const label = action.type === "OCCUPY" ? `OCCUPY ${action.x}:${action.z}` : `${action.type} ${action.citizenId}`
+        if (action.type === "OCCUPY") {
+          const target = sb.city.buildings.find((b) => b.x === action.x && b.z === action.z)
+          if (target && sb.city.citizens.length + getBuilding(target.type).population > SANDBOX_MAX_CITIZENS) {
+            counts.rejected++
+            refusals.push(`${label}: limite de ${SANDBOX_MAX_CITIZENS} cidadãos do cenário`)
+            continue
+          }
+        }
+        // Ação REAL do motor (mesma validação da cidade oficial).
+        const result = await applyActionToCityDoc(sb.city, action, v, writesInto(sb.city), engineOptionsFor(sb))
+        if (!result.success) {
+          counts.rejected++
+          refusals.push(`${label}: ${result.message ?? "recusada"}`)
+          continue
+        }
+        if (action.type === "OCCUPY") counts.occupy++
+        else if (action.type === "ARRIVE_WORK") counts.work++
+        else counts.home++
+      }
+      pinUnlimitedMoney(sb)
+      if (counts.occupy + counts.work + counts.home === 0) {
+        throw new DebugCommandError("REJECTED", `Nenhuma chegada registrada (${counts.rejected} recusada(s)): ${refusals.slice(0, 3).join("; ")}.`)
+      }
+      return { message: tripSummary(counts), parameter: "trips", oldValue: null, newValue: counts }
+    }
     case "roads.setWear": {
       syncClock(sb, realNow)
       const idx = findBuildingById(sb, String(args.buildingId))
@@ -678,6 +762,9 @@ export interface SandboxView {
   undoDepth: number
   redoDepth: number
   commandLogLength: number
+  /** Prompt 18: limite do registro e operações já fora dele (0 = replay fiel). */
+  commandLogCapacity: number
+  commandLogDropped: number
   integrity: IntegrityReport
   sizeBytes: number
 }
@@ -726,6 +813,8 @@ export function buildSandboxView(sb: SandboxDoc, realNow: number): SandboxView {
     undoDepth: sb.undoStack.length,
     redoDepth: sb.redoStack.length,
     commandLogLength: sb.commandLog.length,
+    commandLogCapacity: MAX_COMMAND_LOG,
+    commandLogDropped: sb.commandLogDropped ?? 0,
     // Documentos anteriores ao prompt 14 não têm `total`: recalcula do estado
     // guardado (mesmo resultado que o servidor gravaria hoje).
     integrity: typeof sb.integrity?.total === "number" ? sb.integrity : integrityOf(sb),
@@ -742,7 +831,32 @@ export function sandboxStateOf(sb: SandboxState): SandboxState {
     happinessOverride: sb.happinessOverride,
     balanceOverrides: sb.balanceOverrides,
     commandLog: sb.commandLog,
+    commandLogDropped: sb.commandLogDropped ?? 0,
   }
+}
+
+/**
+ * Acrescenta uma operação ao registro de replay. Se o limite for excedido, a
+ * mais antiga sai, o contador `commandLogDropped` sobe e a função devolve o
+ * aviso que o chamador PRECISA anexar ao histórico (nada é descartado em
+ * silêncio). Devolve null quando o registro continua fiel.
+ */
+export function appendCommandLog(sb: SandboxState, entry: CommandLogEntry): string | null {
+  const next = [...sb.commandLog, entry]
+  if (next.length <= MAX_COMMAND_LOG) {
+    sb.commandLog = next
+    return null
+  }
+  const dropped = next.length - MAX_COMMAND_LOG
+  sb.commandLog = next.slice(dropped)
+  sb.commandLogDropped = (sb.commandLogDropped ?? 0) + dropped
+  return replayTruncationMessage(sb.commandLogDropped)
+}
+
+export const REPLAY_TRUNCATION_PREFIX = "Registro de replay no limite"
+
+export function replayTruncationMessage(dropped: number): string {
+  return `${REPLAY_TRUNCATION_PREFIX} (${MAX_COMMAND_LOG}): ${dropped} operação(ões) mais antiga(s) fora do registro — este cenário não pode mais ser exportado como replay fiel (B/C). Restaure um snapshot anterior ou crie um novo cenário a partir deste estado.`
 }
 
 function integritySubjectOf(sb: SandboxState) {

@@ -10,7 +10,7 @@
 | 00.2 | Otimização de desempenho (P1, P4, P5, P6) e painel F3 | **APROVADA** (proprietário, 2026-12-14) | `1f78189` | merge na `newArena` (hash no `git log`; commits `42199b9` P6, `4f238e1` P5, `db416c4` P4, `cd83b72` P1, `dcb58a5` F3) | `docs/sprints/SPRINT_00.2.md` §3 (antes × depois), PERF-01..32 | GPU real, WebKit/Safari e Firestore Emulator não executados. P2/P3/P7 e atualização do `next` dependem de autorização |
 | 01 | Economia, arrecadação, base temporal e orçamento (+ retificação 0–100%) | **APROVADA** (proprietário, 2026-12-14, com ressalvas: validação manual parcial; ver `docs/ROTEIRO_VALIDACAO_MANUAL.md` §7) | `1bf11db` | PR #6 → `b85cc08`; retificação PR #7 → `f63c7eb` | `docs/sprints/SPRINT_01.md` §3 (antes × depois), §6 (roteiro manual), §9 (retificação da tributação); ECO-01..41, ECO-I-01..09, POL-I-06, ECO-S-01..07, PER-06..08, UI-20..34 | KD-02, KD-13, KD-14 corrigidos e promovidos. Retificação: alíquotas 0–100% centralizadas (decisão 1 do §8 resolvida). Pendentes no §8: dívida offline, coeficientes, ponte no transporte |
 | 02 | Dia/noite, céu, iluminação e sincronização | **AGUARDANDO VALIDAÇÃO** (aprovada tecnicamente no prompt 9; validação manual conjunta com a 02.1) | `8df2290` | PR #10 → `8e65c19` | `docs/sprints/SPRINT_02.md` §Registro; roteiro manual `docs/ROTEIRO_VALIDACAO_MANUAL.md` §8; CLK-14..28, UI-40..44 | **KD-01 corrigido e promovido** (CLK-14..16). 5 falhas esperadas preservadas (KD-03, 04, 06, 12, 19) |
-| 02.1 | DebugTools: God Mode, Simulation Control Center e Runtime Editor (F4) | **AGUARDANDO VALIDAÇÃO** | `8e65c19` | PR #11 → merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_02.1.md`; `docs/DEBUGTOOLS*.md`; roteiro conjunto `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10; DBG-01..25, DBG-I-01..39, CLK-29..31, UI-45..49 | ativação exige `DEBUGTOOLS_ENABLED=true` + uid em `DEBUGTOOLS_ALLOWED_UIDS` (decisão do proprietário; nenhuma variável foi cadastrada) |
+| 02.1 | DebugTools: God Mode, Simulation Control Center e Runtime Editor (F4) | **AGUARDANDO VALIDAÇÃO** | `8e65c19` | PR #11 → merge na `newArena` (hash no `git log`) | `docs/sprints/SPRINT_02.1.md`; `docs/DEBUGTOOLS*.md`; roteiro conjunto `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10; DBG-01..29, DBG-I-01..51, CLK-29..31, UI-45..50 | ativação exige `DEBUGTOOLS_ENABLED=true` + uid em `DEBUGTOOLS_ALLOWED_UIDS` (decisão do proprietário; nenhuma variável foi cadastrada) |
 | 00.3 | Migração para Supabase e PostgreSQL + contrato territorial | PENDENTE · 📋 | | | | ordem aprovada (D-01: depois da 02 e da 02.1, prompt 9); projeto `polycity-dev` criado (D-09); AR-02/04/05/06 |
 | 00.4 | Motor de simulação e persistência inteligente | PENDENTE · 📋 | | | | AR-01; sincronização do relógio do navegador com horário autoritativo do servidor (prompt 9); rebobinar do DebugTools; limite offline de 24 h reais para finanças (D-03) e desgaste (D-10); **KD-06** (antecipado da 07, D-13) |
 | 00.5 | Escalabilidade e observabilidade | PENDENTE · 📋 | | | | reavaliação de P2/P3/P7 (sem implementar) |
@@ -64,7 +64,7 @@
 - **Data:** 2026-12-14. **Base:** `newArena` @ `8e65c19` (merge do PR #10). **Autorização:** prompt 9 do proprietário (Sprint 02.1 entre a 02 e a 00.3; 53 sprints). A Sprint 00.3 **não** foi iniciada.
 - **Entregas (implementadas):**
   - painel **F4** (`components/debug/`), independente do F3; os dois podem ficar abertos; barra lateral por categoria, busca global sem acento, favoritos, histórico do cenário + console, inspetor de entidades, importação/exportação com prévia, snapshots, desfazer/refazer, minimizar/expandir/redimensionar;
-  - registros (`lib/debug/registry/`): **50 módulos** (10 implementados, 8 parciais, 32 bloqueados com sprint/versão/dependências/critério), 43 comandos (40 de servidor, 3 locais/visuais; `game.action` no prompt 11), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais, 8 bloqueados), 5 inspetores, 4 presets;
+  - registros (`lib/debug/registry/`): **50 módulos** (10 implementados, 8 parciais, 32 bloqueados com sprint/versão/dependências/critério), 44 comandos (41 de servidor, 3 locais/visuais; `game.action` no prompt 11, `traffic.completeTrips` no prompt 17), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais, 8 bloqueados), 5 inspetores, 4 presets;
   - rota `/api/debug` com autorização no servidor (`DEBUGTOOLS_ENABLED` exato + `DEBUGTOOLS_ALLOWED_UIDS`; `NODE_ENV` ignorado), allowlist de comandos e argumentos, limite de taxa, `commandId` idempotente, revisão esperada (409), histórico completo e limites de tamanho;
   - **cenários experimentais isolados** (`debugSandboxes/`, `debugSnapshots/`, `debugUsers/`): em branco, cópia somente leitura da própria cidade, importação de cenário; até 5 por usuário; cidades reais nunca recebem escrita;
   - motor de cenários (`lib/debug/server/engine.ts`) que reutiliza as regras do jogo (`reconcileCityDoc`, `applyActionToCityDoc`, `buildNewCityDoc`, `settleHousehold`, `cityDocToState`) — tempo (pausar, velocidade, ticks, avançar minutos→anos, ir para horário/dia com escolha das consequências), economia, balanceamento (7 coeficientes com efeito real), população sintética com integridade, felicidade com override explícito, construções, vias, God Mode, eventos e presets;
@@ -90,7 +90,7 @@
   - Contratos A, B e C e registro inalterados.
   - A investigação **4 → 32 continua aberta** (pendência 6).
   - Vitest **554 + 6 falhas esperadas (560)**.
-- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências: segue registrada. **Prompt 15:**
+- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências: **encerrada como KD-22 no prompt 16**. **Prompt 15:**
   - **Causa provável identificada pelo proprietário: KD-22 na cidade oficial.** Os órfãos estão em `b_bfdryauc` (4), `b_vkb4jw21` (24, era `LOW_INCOME_APARTMENT`) e `b_04jfnxw4` (4), e os números fecham: população 32 − 24 − 4 + 4 = 8, cidadãos 36 + 4 = 40.
   - **Efeitos dos órfãos verificados (nada corrigido):**
     - ficam com as vagas de emprego;
@@ -99,6 +99,22 @@
     - aparecem como trabalhadores no Gabinete e no Inspetor.
   - Encerramento formal a critério do proprietário.
   - Vitest **556 + 6 falhas esperadas (562)**.
+- **Merge do PR #17 (prompt 16):** `57c1085` na `newArena`, CI pós-merge verde. **Não é homologação.** **Pendência 6 (4 → 32) encerrada como KD-22** (Sprint 03; save oficial intocado). **Nova entrada separada: veículos infinitos** (ocorre também em cenário em branco, portanto não é KD-22).
+- **Prompt 17 (PR aberto, sem merge) — correções reais:**
+  - tráfego interno casa↔trabalho sem depender da borda; nada entre redes desconexas; imigração continua exigindo borda + energia + esgoto;
+  - veículos infinitos: novo ciclo de vida (`lib/game/trafficController.ts`) — um veículo por cidadão + finalidade, confirmação pelo estado do servidor, espera crescente após recusa, cancelamento quando a necessidade some, limite de 20 carros;
+  - ocupação, ida e volta no cenário: chegadas em **lote** pelo novo comando `traffic.completeTrips` (motor real, recusado com o cenário pausado, histórico acumulado; sem requisição por veículo). Extensão aditiva do registro (43 → 44); versão decidida no prompt 18 (02.1.2, opção C);
+  - pausa: nada nasce, carros param, nada é enviado; avanço manual respeita as opções e não retoma; velocidade dos carros acompanha a simulação;
+  - câmera: foco centraliza e enquadra a entidade (zoom adaptado à altura), descarta a inércia e preserva a navegação; recentralizar volta à pose inicial;
+  - 33 testes novos (CID-T-01..17, CID-V-01..06, UI-C-01..09, ASC-16); roteiro manual §12. Nenhum teste rodou em navegador real (cena 3D).
+  - Vitest **589 + 6 falhas esperadas (595)**.
+- **Prompt 18 (mesmo PR #18, sem merge) — decisões do proprietário aplicadas:**
+  - **contratos (opção C):** registro **02.1.2** + tabela explícita de compatibilidade (`lib/debug/compatibility.ts`); arquivos 02.1.0/02.1.1/02.1.2 aceitos e validados pela própria versão; desconhecidos recusados; arquivos reais dos builds antigos nos fixtures; política permanente no `PROMPT_MESTRE.md`;
+  - **cidadãos sem rota:** sem caminho a viagem não começa (TO_WORK → HOME, TO_HOME → WORK), nova tentativa a cada virada e quando a infraestrutura muda; vale para a cidade oficial e cenários; órfãos do KD-22 deixam de ficar em TO_WORK (KD-22 segue aberto);
+  - **replay:** limite de 500 operações registrado como pendência; corte explícito (contador, aviso, painéis B/C) e exportação infiel recusada (409);
+  - 34 testes novos (DBG-26..29, DBG-I-47..51, CID-R-01..06, CID-V-07..08, UI-50/50b); evidência KD-22 atualizada; roteiro manual §13.
+  - Vitest **623 + 6 falhas esperadas (629)**.
+- **Próxima tarefa obrigatória (após a integração do PR #18):** auditoria completa do DebugTools e eliminação de redundâncias (Inspetor de entidade duplicado em várias categorias e toda a interface), preservando o visual.
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
 

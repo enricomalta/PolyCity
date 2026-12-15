@@ -3,6 +3,14 @@
 import { useEffect, useRef } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
+import type { Building } from "@/types/city"
+import {
+  CAMERA_FOCUS_EVENT,
+  CameraFocusAnimator,
+  focusTargetAt,
+  type CameraFocusDetail,
+  type FocusTarget,
+} from "@/lib/game/cameraFocus"
 
 const PAN_KEYS = new Set([
   "w",
@@ -32,7 +40,7 @@ function isTypingTarget(el: EventTarget | null): boolean {
  * relative to where the camera is looking, and both the camera and the
  * OrbitControls target move together so the orbit pivot follows along.
  */
-export function CameraController({ speed = 14 }: { speed?: number }) {
+export function CameraController({ speed = 14, buildings = [] }: { speed?: number; buildings?: Building[] }) {
   const camera = useThree((s) => s.camera)
   // OrbitControls registers itself here via `makeDefault`.
   const controls = useThree((s) => s.controls) as
@@ -66,19 +74,41 @@ export function CameraController({ speed = 14 }: { speed?: number }) {
     }
   }, [])
 
-  // DebugTools (02.1): "Focar tile" / "Recentralizar" — somente visual. O
-  // evento traz coordenadas de mundo; câmera e alvo se movem juntos.
+  // DebugTools (02.1) "Focar câmera" / "Recentralizar" — somente visual.
+  // Prompt 17: o foco enquadra a ENTIDADE do tile (centro, altura e distância
+  // calculados em lib/game/cameraFocus.ts) com uma transição curta; a inércia
+  // dos controles é descartada e a navegação normal volta ao final.
+  const buildingsRef = useRef(buildings)
   useEffect(() => {
+    buildingsRef.current = buildings
+  }, [buildings])
+  const animator = useRef<CameraFocusAnimator | null>(null)
+  useEffect(() => {
+    if (!controls?.target) return
+    const instance = new CameraFocusAnimator(camera, controls)
+    animator.current = instance
     const focus = (event: Event) => {
-      const detail = (event as CustomEvent<{ x: number; z: number }>).detail
-      if (!controls?.target || !detail || !Number.isFinite(detail.x) || !Number.isFinite(detail.z)) return
-      const delta = new THREE.Vector3(detail.x - controls.target.x, 0, detail.z - controls.target.z)
-      camera.position.add(delta)
-      controls.target.add(delta)
-      controls.update()
+      const detail = (event as CustomEvent<CameraFocusDetail>).detail
+      if (!detail) return
+      if (detail.reset) {
+        instance.reset(performance.now())
+        return
+      }
+      if (Number.isInteger(detail.tileX) && Number.isInteger(detail.tileZ)) {
+        instance.focus(focusTargetAt(buildingsRef.current, Number(detail.tileX), Number(detail.tileZ), detail.buildingId ?? null), performance.now())
+        return
+      }
+      // Compatibilidade: só coordenadas de mundo (sem entidade conhecida).
+      if (!Number.isFinite(detail.x) || !Number.isFinite(detail.z)) return
+      const target: FocusTarget = { kind: "TILE", buildingId: null, tileX: -1, tileZ: -1, center: { x: Number(detail.x), y: 0, z: Number(detail.z) }, size: { w: 1, h: 0.1, d: 1 } }
+      instance.focus(target, performance.now())
     }
-    window.addEventListener("polycity:camera-focus", focus)
-    return () => window.removeEventListener("polycity:camera-focus", focus)
+    window.addEventListener(CAMERA_FOCUS_EVENT, focus)
+    return () => {
+      window.removeEventListener(CAMERA_FOCUS_EVENT, focus)
+      instance.cancel()
+      if (animator.current === instance) animator.current = null
+    }
   }, [camera, controls])
 
   const forward = useRef(new THREE.Vector3())
@@ -88,6 +118,8 @@ export function CameraController({ speed = 14 }: { speed?: number }) {
 
   useFrame((_, delta) => {
     const pressed = keys.current
+    if (pressed.size > 0) animator.current?.cancel()
+    else if (animator.current?.active) animator.current.update(performance.now())
     if (pressed.size === 0) return
 
     // Horizontal forward direction (where the camera looks, flattened to XZ).

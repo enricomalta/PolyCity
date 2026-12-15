@@ -43,6 +43,8 @@ import {
 } from "./grid"
 
 import {
+  commuteInfrastructureSignature,
+  createCommuteRoutes,
   isHouseReachable,
 } from "./traffic"
 
@@ -63,6 +65,7 @@ import {
 import {
   canCitizenWork,
   createCitizen,
+  resolveCommuteStates,
   updateCitizenWorkStates,
 } from "./citizens"
 
@@ -658,7 +661,7 @@ export function settleHousehold(doc: CityDoc, idx: number, random: () => number 
   const household = createHousehold(getBuilding(building.type).population, building.id, random)
   doc.citizens = [...doc.citizens, ...household]
   doc.citizens = assignCitizensToWorkplaces(doc.citizens, doc.buildings)
-  doc.citizens = updateCitizenWorkStates(doc.citizens, doc.timeStage)
+  doc.citizens = updateCitizenWorkStates(doc.citizens, doc.timeStage, createCommuteRoutes(doc.buildings))
   return household
 }
 
@@ -929,6 +932,7 @@ export function reconcileCityDoc(
       updateCitizenWorkStates(
         doc.citizens,
         doc.timeStage,
+        createCommuteRoutes(doc.buildings),
       )
 
     doc.citizens =
@@ -1048,6 +1052,40 @@ export async function applyActionToCityDoc(
   writes: PendingCityWrites,
   options: EngineOptions = {},
 ): Promise<GameResponse> {
+  const infrastructureBefore = commuteInfrastructureSignature(doc.buildings)
+  const result = await applyActionRules(doc, action, now, writes, options)
+  if (!result.success || options.processCitizens === false || !Array.isArray(doc.citizens) || !Array.isArray(doc.buildings)) return result
+  // Prompt 18 — cidadãos sem rota: depois de cada ação aceita, ninguém fica
+  // em trânsito sem caminho viário; se a infraestrutura mudou (rua construída,
+  // reaberta, demolida…), quem não pôde viajar tenta de novo.
+  const retry = commuteInfrastructureSignature(doc.buildings) !== infrastructureBefore
+  const citizens = resolveCommuteStates(doc.citizens, doc.timeStage, createCommuteRoutes(doc.buildings), { retry })
+  if (citizens === doc.citizens) return result
+  doc.citizens = citizens
+  writes.update({ citizens: doc.citizens })
+  return { ...result, state: docToState(doc, now, options) }
+}
+
+/**
+ * Prompt 18 — o mesmo ajuste para mudanças de infraestrutura feitas FORA de
+ * uma ação do jogo (DebugTools: estado de rua forçado). Devolve true se algum
+ * cidadão mudou.
+ */
+export function refreshCommuteStates(doc: CityDoc, options: { retry: boolean }): boolean {
+  if (!Array.isArray(doc.citizens) || !Array.isArray(doc.buildings)) return false
+  const citizens = resolveCommuteStates(doc.citizens, doc.timeStage, createCommuteRoutes(doc.buildings), options)
+  if (citizens === doc.citizens) return false
+  doc.citizens = citizens
+  return true
+}
+
+async function applyActionRules(
+  doc: CityDoc,
+  action: GameAction,
+  now: number,
+  writes: PendingCityWrites,
+  options: EngineOptions = {},
+): Promise<GameResponse> {
   const rawBuildings = doc.buildings
   doc.buildings = normalizeBuildings(rawBuildings)
   if (!Array.isArray(rawBuildings)) {
@@ -1116,6 +1154,7 @@ export async function applyActionToCityDoc(
       updateCitizenWorkStates(
         doc.citizens,
         doc.timeStage,
+        createCommuteRoutes(doc.buildings),
       )
 
     doc.citizens =

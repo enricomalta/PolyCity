@@ -28,12 +28,12 @@ import { currentCommit, resolveDebugAccess, type DebugAccess } from "./access"
 import { checkRateLimit } from "./rateLimit"
 import {
   DebugCommandError,
-  MAX_COMMAND_LOG,
   MAX_HISTORY,
   MAX_MANUAL_SNAPSHOTS,
   MAX_RECENT_COMMAND_IDS,
   MAX_SANDBOX_BYTES,
   MAX_UNDO,
+  appendCommandLog,
   applySandboxCommand,
   buildSandboxView,
   cityToPayload,
@@ -45,11 +45,15 @@ import {
   allIntegrityIssuesOf,
   metricsOf,
   payloadToCity,
+  REPLAY_TRUNCATION_PREFIX,
+  replayTruncationMessage,
   sandboxSizeBytes,
   sandboxStateOf,
   syncClock,
+  tripSummary,
   virtualNowOf,
   type CommandOutcome,
+  type TripCounts,
   type SandboxDoc,
   type SandboxOrigin,
   type SandboxState,
@@ -152,6 +156,38 @@ function historyEntry(
   }
 }
 
+// Prompt 17 — comandos automáticos e frequentes (lotes de chegadas do
+// tráfego) não podem expulsar do histórico os comandos do proprietário: lotes
+// consecutivos com o mesmo resultado viram UMA entrada, com contagens somadas.
+const COALESCED_HISTORY_COMMANDS: ReadonlySet<string> = new Set(["traffic.completeTrips"])
+
+function isTripCounts(value: unknown): value is TripCounts {
+  if (!value || typeof value !== "object") return false
+  const v = value as Record<string, unknown>
+  return ["occupy", "work", "home", "rejected", "batches"].every((k) => typeof v[k] === "number")
+}
+
+function pushHistory(list: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
+  const last = list[list.length - 1]
+  if (last && COALESCED_HISTORY_COMMANDS.has(entry.command) && last.command === entry.command && last.result === entry.result) {
+    if (entry.result === "OK" && isTripCounts(last.newValue) && isTripCounts(entry.newValue)) {
+      const merged: TripCounts = {
+        occupy: last.newValue.occupy + entry.newValue.occupy,
+        work: last.newValue.work + entry.newValue.work,
+        home: last.newValue.home + entry.newValue.home,
+        rejected: last.newValue.rejected + entry.newValue.rejected,
+        batches: last.newValue.batches + entry.newValue.batches,
+      }
+      // O aviso de limite do registro de replay nunca some na coalescência.
+      const cut = entry.message.indexOf(REPLAY_TRUNCATION_PREFIX)
+      const warning = cut >= 0 ? ` ${entry.message.slice(cut)}` : ""
+      return [...list.slice(0, -1), { ...entry, newValue: merged, message: `${tripSummary(merged)}${warning}` }]
+    }
+    return [...list.slice(0, -1), entry]
+  }
+  return pushCapped(list, entry, MAX_HISTORY)
+}
+
 /** Firestore recusa `undefined`; o histórico guarda só valores JSON. */
 function jsonSafe<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
@@ -202,6 +238,7 @@ function freshState(city: SandboxState["city"], realNow: number, configs?: Scena
     happinessOverride: configs ? configs.happinessOverride : null,
     balanceOverrides: configs ? { ...configs.balanceOverrides } : {},
     commandLog: [],
+    commandLogDropped: 0,
   }
 }
 
@@ -230,7 +267,9 @@ async function replayCommands(sb: SandboxDoc, commands: CommandLogEntry[], endVi
     moveTo(entry.simulatedAt)
     try {
       await applySandboxCommand(sb, entry.command, entry.args, { realNow: ctx.realNow, commit: ctx.commit })
-      sb.commandLog = pushCapped(sb.commandLog, { command: entry.command, args: entry.args, simulatedAt: entry.simulatedAt }, MAX_COMMAND_LOG)
+      // Entrada de importação tem no máximo MAX_SCENARIO_COMMANDS (= limite do
+      // registro), então o replay nunca transborda; se transbordar, conta.
+      appendCommandLog(sb, { command: entry.command, args: entry.args, simulatedAt: entry.simulatedAt })
       report.executed++
     } catch (err) {
       report.errors.push({ index, command: entry.command, message: err instanceof Error ? err.message : String(err) })
@@ -320,6 +359,10 @@ export async function exportScenario(user: DecodedIdToken, sandboxId: string): P
   if (!sb) return fail(404, "NOT_FOUND", "Cenário não encontrado.")
   const initial = (await snapshotRef(db, user.uid, sandboxId, "initial").get()).data() as SnapshotDoc | undefined
   if (!initial) return fail(404, "NOT_FOUND", "Estado inicial do cenário não encontrado.")
+  // Prompt 18 — nunca exporta um replay infiel: se operações saíram do
+  // registro (limite MAX_COMMAND_LOG), estado inicial + comandos não
+  // reproduzem mais o cenário.
+  if ((sb.commandLogDropped ?? 0) > 0) return fail(409, "CONFLICT", replayTruncationMessage(sb.commandLogDropped ?? 0))
   const realNow = Date.now()
   const endVirtual = virtualNowOf(sb, realNow)
   const startVirtual = initial.state.sim.anchorVirtualMs
@@ -489,6 +532,7 @@ function restoreState(next: SandboxDoc, state: SandboxState, realNow: number) {
   next.happinessOverride = restored.happinessOverride
   next.balanceOverrides = restored.balanceOverrides
   next.commandLog = restored.commandLog
+  next.commandLogDropped = restored.commandLogDropped ?? 0
   // Restaurar = voltar à versão salva com o relógio PAUSADO naquele instante.
   next.sim = { ...restored.sim, paused: true, anchorRealMs: realNow, anchorVirtualMs: restored.sim.anchorVirtualMs }
 }
@@ -507,6 +551,13 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
     }
     if (envelope.expectedRevision !== undefined && envelope.expectedRevision !== sb.revision) {
       throw new DebugCommandError("CONFLICT", `O cenário mudou (revisão ${sb.revision}, esperada ${envelope.expectedRevision}). Recarregue antes de repetir.`)
+    }
+
+    // Prompt 17: a pausa controla TODOS os sistemas dependentes do tempo —
+    // chegadas automáticas do tráfego não são registradas com o relógio
+    // pausado (nada é gravado; o jogo reenvia depois da retomada).
+    if (def.id === "traffic.completeTrips" && sb.sim.paused) {
+      throw new DebugCommandError("REJECTED", "Cenário pausado: chegadas automáticas só são registradas com o relógio em execução.")
     }
 
     // ---- leituras adicionais (antes de qualquer escrita) ----
@@ -611,12 +662,13 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       }
       next.integrity = integrity
       if (def.mutates && !NON_REPLAYABLE_COMMANDS.has(def.id) && def.scope === "SANDBOX") {
-        next.commandLog = pushCapped(next.commandLog, { command: def.id, args: envelope.args, simulatedAt }, MAX_COMMAND_LOG)
+        const truncation = appendCommandLog(next, { command: def.id, args: envelope.args, simulatedAt })
+        if (truncation) outcome = { ...outcome, message: `${outcome.message} ${truncation}` }
       }
       next.revision = sb.revision + 1
       next.updatedAt = new Date(realNow).toISOString()
       next.recentCommandIds = pushCapped(next.recentCommandIds, envelope.commandId, MAX_RECENT_COMMAND_IDS)
-      next.history = pushCapped(next.history, historyEntry(next, envelope, def, realNow, simulatedAt, "OK", outcome, []), MAX_HISTORY)
+      next.history = pushHistory(next.history, historyEntry(next, envelope, def, realNow, simulatedAt, "OK", outcome, []))
       if (sandboxSizeBytes(next) > MAX_SANDBOX_BYTES) throw new DebugCommandError("LIMIT", "O cenário excederia o limite do documento (≈900 KB). Reduza a população ou o histórico.")
       tx.set(ref, jsonSafe(next))
       for (const w of writes) tx.set(w.ref, jsonSafe(w.data as Record<string, unknown>))
@@ -628,7 +680,7 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       // registrados (repetir o mesmo commandId devolve "duplicado").
       const logged = structuredClone(sb)
       logged.recentCommandIds = pushCapped(logged.recentCommandIds, envelope.commandId, MAX_RECENT_COMMAND_IDS)
-      logged.history = pushCapped(logged.history, historyEntry(logged, envelope, def, realNow, simulatedAt, "REJECTED", null, [err.message]), MAX_HISTORY)
+      logged.history = pushHistory(logged.history, historyEntry(logged, envelope, def, realNow, simulatedAt, "REJECTED", null, [err.message]))
       tx.set(ref, jsonSafe(logged))
       return { status: 200, body: { ok: false, error: { code: err.code, message: err.message }, sandbox: jsonSafe(buildSandboxView(logged, realNow)) } }
     }
