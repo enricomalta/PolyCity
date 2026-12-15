@@ -431,3 +431,30 @@ Vitest: **623 aprovados + 6 falhas esperadas (629)**.
   Vitest 640 + 6 falhas esperadas (646). Typecheck, lint e build aprovados.
 - **Regra permanente:** "Funcionalidade com local único no DebugTools" no `PROMPT_MESTRE.md`.
 - **Status:** AGUARDANDO VALIDAÇÃO.
+
+### Prompt 21 — correção definitiva do KD-22 e reconciliação do save oficial
+- **Escopo:** o KD-22 sai da Sprint 03 e é **antecipado para a 02.1**, exclusivamente. É uma tarefa isolada, executada depois da auditoria de redundâncias (PR #19, `05fa203`). Nenhum outro KD foi corrigido e nenhuma outra funcionalidade da 03 foi antecipada.
+- **Reprodução do proprietário:** casa construída na oficial → 4 moradores → demolida (`b_hkljefzt`) → cópia para cenário: inconsistências de 32 → 36.
+- **Correção (motor real, `lib/game/server.ts`):**
+  - o DEMOLISH chama `removeResidentsOf(doc.citizens, doc.buildings, {id demolido})`, a mesma função do VACATE (`lib/game/residents.ts`);
+  - remove apenas os moradores da construção demolida e redistribui as vagas (`assignCitizensToWorkplaces`, movida sem mudança de regra);
+  - tudo na mesma escrita atômica (`writes.update` único da transação);
+  - população, orçamento e derivados saem do estado novo;
+  - o cliente cancela veículos do cidadão removido (`TrafficController.reconcile`), e uma chegada atrasada é recusada.
+
+  Custos, reembolso de 25% e permissões não mudaram, e não é preciso um VACATE manual antes. Os cenários usam o mesmo motor (`applyActionToCityDoc`).
+- **Reconciliação** (`lib/admin/orphanReconciliation.ts`, `scripts/reconcile-orphans.mjs`, procedimento em `docs/RECONCILIACAO_KD22.md`):
+  - abrange **um** save (`--uid`) e usa a autorização fechada dos 36 cidadãos (`b_vkb4jw21` 24, `b_bfdryauc` 4, `b_04jfnxw4` 4, `b_hkljefzt` 4);
+  - remove só quem continuar órfão da residência autorizada;
+  - preserva e relata quem tiver casa válida;
+  - relata, sem remover, órfãos fora da lista;
+  - dry-run por padrão com identificação do save e sha256;
+  - backup local integral antes de qualquer alteração;
+  - na execução, uma transação grava backup, `citizens`/`updatedAt` e auditoria, e é recusada se o save mudou desde o diagnóstico;
+  - é idempotente (`NOOP`) e restaurável.
+- **Dry-run no save oficial: NÃO executado.** O sandbox do agente não tem credenciais nem rede para o Firestore de produção, e nenhuma credencial foi pedida. O resultado esperado, pelas evidências do proprietário, é 36 a remover, 0 divergências e 0 órfãos não autorizados. O mesmo cenário (28 válidos + 36 órfãos) foi verificado em PER-R-02/03: dry-run sem escrita, 36 removidos, 28 preservados, integridade íntegra.
+- **Testes:** os itens 1–13 do §7 correspondem a CID-I-31, 32, 33, 34, 35, 36, 40 (cenário e save oficial preservado), PER-R-02/03 (36 órfãos), PER-R-04 (idempotência), CID-I-38 e PER-R-07 (falha de persistência), PER-R-03 (outros dados) e CID-I-39 (ciclos).
+  - Também: CID-I-30 (regra desejada promovida), CID-I-37 (função pura) e PER-R-01/05/06/08/09/10 (autorização, divergências, concorrência, restauração, escopo, script).
+  - Com o motor antigo, 8 dos 11 CID-I falham.
+  - ASC-12 usa save legado semeado; DBG-I-44/46 simulam o comando que piora a integridade (`integration/debugtools-integrity-guard`). A intenção (a guarda usa a contagem REAL) foi mantida.
+- **Status:** AGUARDANDO VALIDAÇÃO.

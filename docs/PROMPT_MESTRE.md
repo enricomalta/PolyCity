@@ -201,6 +201,18 @@ Cada funcionalidade do DebugTools tem **um único local principal** na interface
 
 Reutilizar um componente internamente (ex.: `CommandForm`, `ParametersTable`) **não** é redundância de interface. Redundância é o mesmo controle ou informação visível em dois lugares.
 
+## Integridade referencial em operações sobre entidades (regra permanente, correção do KD-22 na Sprint 02.1)
+
+Toda ação que **remove, move, fecha, substitui ou transforma** uma entidade deve tratar, na **mesma operação atômica**, todas as entidades que a referenciam. Nenhuma operação aceita pode deixar referência para entidade inexistente. Regras obrigatórias:
+1. **Mapear as referências antes de implementar.** Hoje existem: cidadão → residência (`homeBuildingId`) e cidadão → local de trabalho (`workplaceBuildingId`); viagens e veículos → cidadão e construção (`lib/game/trafficController.ts`); reservas e caches derivados (rotas, redes, orçamento). Toda entidade nova declara as próprias referências e o que acontece com elas quando o alvo some.
+2. **Reutilizar a regra existente, sem duplicar.** Remoção de moradores segue `lib/game/residents.ts` (`removeResidentsOf`, a mesma regra do VACATE); vagas, por `assignCitizensToWorkplaces`. O DEMOLISH de residência usa exatamente essa regra.
+3. **Atomicidade.** A entidade e os dependentes mudam no mesmo commit (uma transação ou uma escrita do documento). Falha de persistência não deixa estado parcial. Cada nova operação tem teste de falha de commit.
+4. **Mesmo motor na cidade oficial e nos cenários.** Os cenários do DebugTools usam `applyActionToCityDoc`. Nenhuma correção pode valer só num dos dois.
+5. **A integridade continua detectando.** `lib/debug/invariants.ts` (`referentialIntegrity`) não pode ser enfraquecida para esconder dado ruim. HOME não é prova de residência válida.
+6. **Dados legados não são apagados silenciosamente.** Registros inconsistentes em saves existentes só são corrigidos por operação administrativa explícita e por save, com dry-run, identificação do save, backup integral, lista autorizada, transação com controle de concorrência, idempotência, auditoria e recuperação. Exemplo: `lib/admin/orphanReconciliation.ts` e `docs/RECONCILIACAO_KD22.md`. Nunca limpar globalmente.
+7. **Testes obrigatórios por operação:** entidade vazia e ocupada, vários dependentes, dependentes de outras entidades preservados, liberação de recursos (empregos, vagas), cancelamento de viagens, cenário × oficial, falha de persistência e ciclos sucessivos com `checkIntegrity` íntegro (modelo: CID-I-30..40).
+8. **Migração para PostgreSQL (Sprint 00.3):** referências viram chaves estrangeiras com comportamento de remoção explícito, coerente com estas regras. A regra de negócio continua no serviço, para valer igual em qualquer persistência.
+
 ## Responsividade e compatibilidade de navegadores (regra permanente, diretriz do proprietário de 2026-12-15)
 
 O iPhone 12 Pro **nunca foi requisito** do PolyCity: foi usado só como referência de dimensões no modo responsivo do navegador durante uma validação manual. Regras obrigatórias:

@@ -32,6 +32,27 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Corrigido — KD-22: demolição de residência sem moradores órfãos (prompt 21; antecipado da Sprint 03)
+- `DEMOLISH` de residência ocupada removia a construção e mantinha os moradores, com `homeBuildingId` apontando para construção inexistente e as vagas de emprego retidas. Agora os moradores saem pela **mesma regra do VACATE** (`lib/game/residents.ts`, novo módulo puro), na mesma escrita atômica. Efeitos:
+  - as vagas são redistribuídas;
+  - população, orçamento e estados derivados são recalculados;
+  - chegadas atrasadas do cidadão removido são recusadas;
+  - o cliente cancela os veículos dele.
+
+  Custos, reembolso de 25% e permissões não mudaram. A correção vale para a cidade oficial e para os cenários do DebugTools.
+- **Adicionado — reconciliação administrativa de saves com órfãos:** `lib/admin/orphanReconciliation.ts` + `scripts/reconcile-orphans.mjs` (+ `scripts/lib/ts-loader-hooks.mjs`, `scripts/data/kd22-authorized-orphans.json`, `docs/RECONCILIACAO_KD22.md`).
+  - Abrange **um** save por vez e só os cidadãos autorizados que ainda estiverem órfãos.
+  - Dry-run por padrão, backup integral, transação protegida por sha256, idempotência, auditoria (`adminAudit/`) e restauração (`adminBackups/`).
+  - Sem dependência nova. `firestore.rules` inalterado (deny-all cobre as coleções novas). `/admin-backups/` adicionado ao `.gitignore`.
+- **Não executado:** a reconciliação do save oficial (o agente não tem acesso ao banco de produção); fica com o proprietário.
+- **Testes:**
+  - CID-I-30..40 e PER-R-01..10;
+  - KD-22 promovido de `regression/pending`;
+  - ASC-12, DBG-I-44 e DBG-I-46 reescritos sem depender do defeito, com a mesma intenção.
+
+  Vitest 658 + 5 falhas esperadas (663).
+- Regra permanente "Integridade referencial em operações sobre entidades" (`PROMPT_MESTRE.md`).
+
 ### Correção definitiva das redundâncias do DebugTools (prompt 20)
 - **Local único por funcionalidade** (`components/debug/organization.ts`, fonte única). O inspetor genérico com abas Cidadãos/Construções/Vias/Bairros/Chunks, que aparecia em quatro módulos, virou um inspetor de **um** tipo por módulo, sem abas e sem comandos de outro domínio. Chunks ficam sem seletor até a 17.1.
 - **Entidade selecionada usada automaticamente:**

@@ -74,3 +74,10 @@ O catálogo completo está em `docs/BASELINE_0.6.0.2.md` (seção "Defeitos conh
   Evidência + `it.fails`. Nenhum dado corrigido; o save oficial não é alterado.
 - **Pendentes (6 `it.fails`)**: KD-03, KD-04, KD-06, KD-12, KD-19, KD-22.
 - Distribuição vigente: KD-03, KD-12, KD-19, KD-22 → 03 · KD-06 → 00.4 · KD-04 → 13.
+
+## Sprint 02.1 (prompt 21): KD-22 antecipado e corrigido
+
+- **KD-22 promovido.** A regra desejada virou `tests/integration/kd22-demolish.test.ts` CID-I-30 (+ CID-I-31..40), e as 3 evidências foram apagadas.
+- Protocolo seguido: com a correção, o `it.fails` falhou ("Expect test to fail") e as 3 evidências também. Com o motor antigo, 8 dos 11 testes novos falham.
+- **Pendentes (5 `it.fails`)**: KD-03, KD-04, KD-06, KD-12, KD-19 (intactos).
+- Distribuição vigente: KD-03, KD-12, KD-19 → 03 · KD-06 → 00.4 · KD-04 → 13.

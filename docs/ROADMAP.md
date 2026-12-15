@@ -201,6 +201,8 @@ para o gate (protocolo em `docs/TESTES.md`). Nenhum deles foi corrigido nas Spri
 >
 > **Atualização (2026-12-14, Sprint 02):** KD-01 corrigido e promovido (CLK-14..16). KDs abertos: **03** KD-03, KD-12, KD-19 · **00.4** KD-06 · **13** KD-04 (5 `it.fails`).
 
+> **Atualização (Sprint 02.1, prompt 21):** o KD-22 (registrado na 02.1 com destino à 03) foi **antecipado e corrigido na Sprint 02.1**. O DEMOLISH de residência não deixa mais moradores órfãos (CID-I-30..40), e a reconciliação administrativa do save oficial está em `docs/RECONCILIACAO_KD22.md`. KDs abertos continuam: **03** KD-03, KD-12, KD-19 · **00.4** KD-06 · **13** KD-04 (5 `it.fails`). A Sprint 03 mantém a saída animada e reutiliza a regra de `lib/game/residents.ts`.
+
 | KD | Defeito | Sprint |
 |---|---|---|
 | KD-01 | Relógio perde 1 min em fronteiras exatas de segundo | **02** — ✅ corrigido (CLK-14..16), aguardando validação da sprint |

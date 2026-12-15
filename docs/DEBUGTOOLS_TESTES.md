@@ -147,6 +147,7 @@ DBG-I-44..46 (prompt 14):
 - **DBG-I-44:** a recusa usa a contagem real acima do limite de 50 guardados; com a regra antiga, demolir casa ocupada passava.
 - **DBG-I-45:** `GET ?integrity=all` paginado, validado, isolado e sem escrita.
 - **DBG-I-46:** documento no formato anterior continua legível, com `total` recalculado.
+- Desde o prompt 21 (KD-22 corrigido), DBG-I-44 e DBG-I-46 estão em `tests/integration/debugtools-integrity-guard.test.ts`. O comando que piora a integridade passou a ser **simulado** ("Ajustar saldo" com valor-sentinela injeta 4 órfãos), porque o DEMOLISH não cria mais órfãos. DBG-I-44 também verifica que demolir a casa ocupada no cenário **não** piora a integridade.
 
 DBG-I-43 (`tests/integration/debugtools.test.ts`, prompt 13): 5 cenários `cloneOwnCity` seguidos da mesma oficial com 4 inconsistências → 4 em cada um (resposta e documento persistido), 8 ids únicos iguais aos da oficial, cenário anterior avançado 1 dia entre as criações, `cities/{uid}` igual e sem escrita.
 
