@@ -194,6 +194,16 @@ describe("KD-22 — DEMOLISH de residência ocupada deixa moradores órfãos · 
     expect([...stages].some((s) => s.includes("TO_WORK") || s.includes("TO_HOME") || s.endsWith(":WORK"))).toBe(false)
     // Reconciliação não duplica nem cria cidadãos (28 = 24 órfãos + 4 moradores).
     expect(maxCitizens).toBe(28)
+    // HOME é estado de deslocamento, NÃO prova de residência válida: todo
+    // órfão em HOME continua acusado pela integridade (referentialIntegrity).
+    const doc = readCity<{ money: number; buildings: Building[]; citizens: Citizen[] }>("u-kd22-c")!
+    const orphans = doc.citizens.filter((c) => c.homeBuildingId === apartmentId)
+    expect(orphans.length).toBe(24)
+    expect(orphans.every((c) => c.workState === "HOME")).toBe(true)
+    const report = checkIntegrity({ money: doc.money, buildings: doc.buildings, citizens: doc.citizens })
+    expect(report.ok).toBe(false)
+    const flagged = new Set(report.issues.filter((i) => i.code === "referentialIntegrity" && i.message.includes("inexistente")).map((i) => i.entity))
+    for (const orphan of orphans) expect(flagged.has(orphan.id)).toBe(true)
   })
 
   it.fails("KD-22 regra desejada: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra)", async () => {

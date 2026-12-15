@@ -177,10 +177,11 @@ Testes automatizados não substituem o teste humano. Roteiro mínimo:
 | `tests/unit/components/debugtools.dom.test.tsx` | UI-45..49 | F4 abre/fecha, módulos bloqueados, acesso negado, formulário gerado pelo registro e recusa local de argumento fora do intervalo |
 | `tests/unit/trafficController.test.ts` | CID-T-01..17 | ciclo de vida dos deslocamentos (prompt 17): rotas internas, redes desconexas, um veículo por chave, confirmação pelo estado, espera após recusa, cancelamentos, limite, pausa e velocidade |
 | `tests/integration/traffic-trips.test.ts` | CID-V-01..08 | controlador de tráfego real contra `/api/debug` (`traffic.completeTrips`) e `/api/cities` reais: cenário em branco jogável, ida e volta com pausa/avanço/retomada, histórico, validação, cidade oficial, replay; (prompt 18) cidadãos sem rota na cidade oficial (CID-V-07) e no cenário (CID-V-08): nunca em trânsito sem caminho, nova tentativa quando a rua é reaberta, viagem real e chegada |
-| `tests/unit/commuteRoutes.test.ts` | CID-R-01..06 | (prompt 18) cidadãos sem rota: permanecem na origem, emprego preservado, nova tentativa por estágio, vários dias sem trânsito, servidor ⇔ cliente na verificação de rota, assinatura de infraestrutura, nenhum veículo sem rota |
+| `tests/unit/commuteRoutes.test.ts` | CID-R-01..07 | (prompt 18) cidadãos sem rota: permanecem na origem, emprego preservado, nova tentativa por estágio, vários dias sem trânsito, servidor ⇔ cliente na verificação de rota, assinatura de infraestrutura, nenhum veículo sem rota |
 | `tests/unit/debugtools-compat.test.ts` | DBG-26..29 | (prompt 18) tabela de compatibilidade do registro e validação por versão com arquivos reais 02.1.0/02.1.1/02.1.2 |
 | `tests/integration/debugtools-compat.test.ts` | DBG-I-47..51 | (prompt 18) importação/replay/regressão/patch das três versões pela rota real; recusas; limite de 500 do registro de replay sem descarte silencioso |
 | `tests/unit/components/replayLog.dom.test.tsx` | UI-50, UI-50b | (prompt 18) aviso do registro de replay nos painéis B/C |
+| `tests/unit/components/inspectorHome.dom.test.tsx` | UI-51 | (prompt 19) Inspetor confere a moradia: HOME não é apresentado como residência válida |
 | `tests/unit/components/cameraFocus.dom.test.ts` | UI-C-01..09 | foco e enquadramento com `PerspectiveCamera` e `OrbitControls` reais (three-stdlib), inércia real, regiões diferentes, navegação após o foco, recentralizar |
 
 Detalhes e roteiro de casos: `docs/DEBUGTOOLS_TESTES.md`.

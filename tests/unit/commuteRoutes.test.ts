@@ -3,6 +3,7 @@ import type { Building, Citizen } from "@/types/city"
 import { resolveCommuteStates, updateCitizenWorkStates, type CommuteRoutes } from "@/lib/game/citizens"
 import { commuteInfrastructureSignature, createCommuteRoutes, findReturnTripRoutes, findWorkTripRoutes } from "@/lib/game/traffic"
 import { TrafficController } from "@/lib/game/trafficController"
+import { checkIntegrity } from "@/lib/debug/invariants"
 import { building, citizen, roadLine } from "../fixtures/cities"
 
 // Matriz: cidadãos sem rota (CID-R-xx) — Sprint 02.1, prompt 18 (decisão 2).
@@ -116,5 +117,20 @@ describe("CID-R — cidadãos sem rota", () => {
     expect(ctrl.trySpawn(100_000)?.key).toBe("work:c1")
     for (let i = 0; i < 20; i++) ctrl.trySpawn(101_000 + i * 1_000)
     expect(ctrl.stats().spawned).toBe(1)
+  })
+
+  it("CID-R-07: HOME não é prova de residência válida — órfão sem casa vai a HOME, mas a integridade continua acusando a moradia inexistente", () => {
+    const town = connectedTown().filter((b) => b.type !== "HOUSE") // casa demolida (KD-22)
+    const orphan = worker("TO_WORK", "orfao")
+    const [resolved] = resolveCommuteStates([orphan], DAY, createCommuteRoutes(town), { retry: true })
+    expect(resolved.workState).toBe("HOME")
+    expect(resolved.homeBuildingId).toBe("fx_house_5_5") // nada é realojado
+    // Com retry de dia, sem casa nunca há rota: não volta a TO_WORK.
+    expect(resolveCommuteStates([resolved], DAY, createCommuteRoutes(town), { retry: true })[0].workState).toBe("HOME")
+    for (const state of ["HOME", "TO_WORK", "WORK", "TO_HOME"] as const) {
+      const report = checkIntegrity({ money: 0, buildings: town, citizens: [{ ...resolved, workState: state }] })
+      expect(report.ok).toBe(false)
+      expect(report.issues.some((i) => i.code === "referentialIntegrity" && i.entity === "orfao" && i.message.includes("inexistente"))).toBe(true)
+    }
   })
 })

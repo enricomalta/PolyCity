@@ -709,10 +709,19 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
         .map((b) => ({ id: b.id, label: `${getBuilding(b.type).name} (${b.x},${b.z})`, detail: { id: b.id, tipo: b.type, x: b.x, z: b.z, nível: b.level, ocupada: b.occupied ?? false, fechada: b.closed ?? false, manutenção: b.maintenance ? `${b.maintenance.status} · desgaste ${b.maintenance.wear}` : "—" } }))
     }
     if (tab === "citizen") {
+      // Prompt 18: `estado` (HOME…) é só o estado de deslocamento — não prova
+      // que a moradia existe. A moradia é conferida contra as construções.
+      const homes = new Map(sb.state.buildings.map((b) => [b.id, b]))
+      const homeLabel = (id: string) => {
+        const home = homes.get(id)
+        if (!home) return `${id} (inexistente — inconsistência de integridade)`
+        if (getBuilding(home.type).category !== "RESIDENTIAL") return `${id} (não residencial — inconsistência de integridade)`
+        return home.occupied ? id : `${id} (marcada como vazia — inconsistência de integridade)`
+      }
       return sb.state.citizens
         .filter((c) => match(`${c.id} ${c.name} ${c.homeBuildingId}`))
         .slice(0, 200)
-        .map((c) => ({ id: c.id, label: `${c.name} · ${c.age} anos`, detail: { id: c.id, idade: c.age, fase: c.lifeStage, classe: c.citizenClass, moradia: c.homeBuildingId, trabalho: c.workplaceBuildingId ?? "—", empregado: c.employed, estado: c.workState, opinião: c.opinion?.score ?? "—" } }))
+        .map((c) => ({ id: c.id, label: `${c.name} · ${c.age} anos`, detail: { id: c.id, idade: c.age, fase: c.lifeStage, classe: c.citizenClass, moradia: homeLabel(c.homeBuildingId), trabalho: c.workplaceBuildingId ?? "—", empregado: c.employed, estado: c.workState, opinião: c.opinion?.score ?? "—" } }))
     }
     if (tab === "region") {
       return (sb.state.regions ?? []).filter((r) => match(`${r.id} ${r.name}`)).map((r) => ({ id: r.id, label: r.name, detail: { id: r.id, nome: r.name, zona: r.zone, classe: r.citizenClass ?? "—", tiles: r.tiles.length } }))

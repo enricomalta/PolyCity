@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T15:27:53.863Z · Vitest: 629 aprovados, 0 falhos, 0 pulados, 629 no total.
+> Gerado em 2026-12-15T16:10:56.808Z · Vitest: 631 aprovados, 0 falhos, 0 pulados, 631 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -193,7 +193,7 @@
 | UTL-08 | UTL-08: [atual] conectividade ≠ capacidade — consumidor conectado conta mesmo com déficit | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
 | UTL-09 | UTL-09: fixture família conectada tem energia e saneamento na casa | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
 
-## Cidadãos e tráfego (58)
+## Cidadãos e tráfego (59)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -238,6 +238,7 @@
 | CID-R-04 | CID-R-04: o servidor e o cliente concordam — canCommute ⇔ existe veículo possível (findWorkTripRoutes / findReturnTripRoutes) | `tests/unit/commuteRoutes.test.ts` | ✅ aprovado |
 | CID-R-05 | CID-R-05: assinatura de infraestrutura muda com rua construída, demolida, fechada ou degradada — não com ocupação | `tests/unit/commuteRoutes.test.ts` | ✅ aprovado |
 | CID-R-06 | CID-R-06: sem rota nenhum veículo nasce (nem repetidamente); com a rota de volta, exatamente UM veículo por cidadão | `tests/unit/commuteRoutes.test.ts` | ✅ aprovado |
+| CID-R-07 | CID-R-07: HOME não é prova de residência válida — órfão sem casa vai a HOME, mas a integridade continua acusando a moradia inexistente | `tests/unit/commuteRoutes.test.ts` | ✅ aprovado |
 | CID-T-01 | CID-T-01: casa↔trabalho numa rede interna SEM ligação com a borda gera rota de ida e de volta | `tests/unit/trafficController.test.ts` | ✅ aprovado |
 | CID-T-02 | CID-T-02: nenhuma viagem entre redes desconectadas | `tests/unit/trafficController.test.ts` | ✅ aprovado |
 | CID-T-03 | CID-T-03: imigração exige borda E redes de energia/esgoto (não manda caminhão a casa sem infraestrutura) | `tests/unit/trafficController.test.ts` | ✅ aprovado |
@@ -653,7 +654,7 @@
 | DBG-24 | DBG-24: limite de taxa por janela e por usuário | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-25 | DBG-25: matriz documenta todo módulo, comando, parâmetro e evento com o estado do registro | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 
-## UI e navegador (37)
+## UI e navegador (38)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -684,6 +685,7 @@
 | UI-01 | UI-01: mostra os valores autoritativos do servidor formatados em pt-BR | `tests/unit/components/hud.dom.test.tsx` | ✅ aprovado |
 | UI-01b | UI-01b: caixa em centavos (Sprint 01) — inteiro sem casas, centavos quando existem, negativo destacado | `tests/unit/components/hud.dom.test.tsx` | ✅ aprovado |
 | UI-02 | UI-02: não renderiza sem mensagem e auto-dispensa após 3,2 s | `tests/unit/components/hud.dom.test.tsx` | ✅ aprovado |
+| UI-51 | UI-51: cidadão em HOME com casa demolida aparece com moradia inexistente (inconsistência); morador válido aparece normal | `tests/unit/components/inspectorHome.dom.test.tsx` | ✅ aprovado |
 | UI-20 | UI-20: população e totais do Gabinete são os do servidor; casa vaga não conta (KD-02) | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
 | UI-21 | UI-21: cada rubrica exibida corresponde ao orçamento do servidor, com a base efetiva | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |
 | UI-22 | UI-22: rascunho é marcado como estimativa e usa computeBudget com os mesmos dados (prévia = servidor) | `tests/unit/components/mayor-panel.dom.test.tsx` | ✅ aprovado |

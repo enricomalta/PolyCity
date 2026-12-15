@@ -248,4 +248,6 @@ Se algum passo falhar: anotar o passo, o horário do jogo e o texto do históric
 | 13.11 | Painel "Arquivo de cenário (JSON B)" e "Perfil de regressão (JSON C)" com um cenário ativo | Linha "Registro de replay: N/500 operações" (amarela a partir de 450) |
 | 13.12 | (Opcional, longo) passar de 500 operações num cenário | Histórico avisa "Registro de replay no limite (500)…", os painéis B/C mostram alerta vermelho e **Exportar** é recusado com a mesma mensagem; **Desfazer** a última operação volta a permitir exportar |
 | 13.13 | Sair do cenário; F5 | Cidade oficial igual à anotada (a única mudança possível é de estado de deslocamento de quem não tem rota, aplicada pelo próprio jogo) |
+| 13.14 | (Efeito colateral registrado) De dia, com um morador que já voltou para casa (HOME) e rota existente, construir ou demolir qualquer rua | Ele sai de novo para o trabalho (nova tentativa após mudança de vias). Anotar se esse comportamento é aceitável |
+| 13.15 | F4 → Inspetor → Cidadãos → um órfão do KD-22 (moradia demolida) | `estado` pode ser HOME, mas `moradia` mostra "(inexistente — inconsistência de integridade)" e a integridade continua acusando o cidadão |
 

@@ -405,4 +405,9 @@ Vitest: **623 aprovados + 6 falhas esperadas (629)**.
 8. Avançar o tempo com "Processar cidadãos" desmarcado através da virada não aplica a virada aos moradores (inalterado).
 9. A cidade oficial envia uma ação por chegada (inalterado; candidato à 00.4).
 10. **Limite de 500 operações do registro de replay** — pendência registrada; agora explícito (aviso + exportação recusada). Ampliar o limite ou compactar o registro (nova linha de base) é decisão futura do proprietário.
-11. De dia, a nova tentativa após mudança de infraestrutura também manda ao trabalho quem voltou para casa durante o dia (mesma regra que `settleHousehold` já aplicava ao chegar uma família); registrado para a validação manual.
+11. De dia, a nova tentativa após mudança de infraestrutura também manda ao trabalho quem voltou para casa durante o dia (mesma regra que `settleHousehold` já aplicava ao chegar uma família); **mantido registrado para a validação manual** (decisão do prompt 19; ROTEIRO §13.14).
+
+### Prompt 19 — decisões e merge do PR #18
+- **Mantido** o tratamento de cidadãos sem rota **também para os órfãos do KD-22**, sem exceção que os deixe indefinidamente em `TO_WORK`.
+- **HOME não é prova de residência válida:** `workState` é só o estado de deslocamento. A integridade (`referentialIntegrity`, `lib/debug/invariants.ts`) confere `homeBuildingId` contra as construções e não lê `workState` — os órfãos em HOME continuam acusados ("mora em construção inexistente"). O Inspetor de cidadãos do F4 passou a conferir a moradia e mostra "(inexistente — inconsistência de integridade)", "(não residencial…)" ou "(marcada como vazia…)" ao lado do id. Testes: CID-R-07 (órfão em HOME/TO_WORK/WORK/TO_HOME sempre acusado; sem casa nunca volta a TO_WORK), evidência KD-22 (os 24 órfãos em HOME todos acusados pela integridade, rota oficial real), UI-51 (Inspetor).
+- Seis falhas esperadas preservadas. Merge autorizado com `--merge`; hash e CI pós-merge em `docs/PROGRESSO.md`.

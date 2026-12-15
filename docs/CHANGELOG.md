@@ -32,6 +32,9 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Prompt 19 — decisões sobre o PR #18 e merge
+- Tratamento de cidadãos sem rota mantido também para os órfãos do KD-22 (sem exceção). HOME não é prova de residência válida: a integridade continua acusando moradia inexistente (CID-R-07, evidência KD-22 ampliada) e o Inspetor do F4 confere a moradia (UI-51). Efeito colateral de reinício de deslocamentos após mudança de vias mantido para validação manual (ROTEIRO §13.14).
+
 ### Prompt 18 — compatibilidade do registro (opção C), cidadãos sem rota e limite do replay
 - **Contratos:** registro **02.1.2** com tabela explícita de compatibilidade (`lib/debug/compatibility.ts`): arquivos A/B/C 02.1.0, 02.1.1 e 02.1.2 são aceitos e validados comando a comando, parâmetro a parâmetro e argumento a argumento pelas regras da versão de cada arquivo; versões desconhecidas, futuras ou malformadas são recusadas. Arquivos reais exportados pelos builds ca3166e e 327efde em `tests/fixtures/debugtools/`. Política permanente no `docs/PROMPT_MESTRE.md`. Testes DBG-26..29, DBG-I-47..50.
 - **Cidadãos sem rota:** o servidor só põe um cidadão em `TO_WORK`/`TO_HOME` se houver o mesmo caminho que o cliente usa para o veículo; sem rota ele permanece na origem e tenta de novo a cada virada e quando a infraestrutura muda (cidade oficial e cenários). Sem chegadas fictícias, sem remoção, sem veículos extras, emprego inalterado. Efeito: órfãos do KD-22 deixam de ficar presos em `TO_WORK` (KD-22 continua aberto). Testes CID-R-01..06, CID-V-07..08; evidência KD-22 atualizada.

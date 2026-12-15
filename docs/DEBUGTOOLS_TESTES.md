@@ -140,7 +140,8 @@ Prompt 18 — compatibilidade, cidadãos sem rota e replay:
 - **DBG-I-50:** arquivo 02.1.0 com comando de 02.1.2, perfil de versão futura e patch de versão desconhecida → recusados, nada criado.
 - **DBG-I-51:** limite de 500 operações: no limite o cenário continua exportável; acima, aviso no histórico, `commandLogDropped`, exportação 409; desfazer reabilita.
 - **UI-50/50b** (`tests/unit/components/replayLog.dom.test.tsx`): painéis B/C mostram "Registro de replay: N/500" e alerta explícito no corte.
-- **CID-R-01..06** (`tests/unit/commuteRoutes.test.ts`) e **CID-V-07..08** (`tests/integration/traffic-trips.test.ts`): cidadãos sem rota — ver `docs/TESTES.md`.
+- **UI-51** (`tests/unit/components/inspectorHome.dom.test.tsx`, prompt 19): Inspetor mostra moradia inexistente como inconsistência, mesmo com estado HOME.
+- **CID-R-01..07** (`tests/unit/commuteRoutes.test.ts`) e **CID-V-07..08** (`tests/integration/traffic-trips.test.ts`): cidadãos sem rota — ver `docs/TESTES.md`.
 
 DBG-I-44..46 (prompt 14):
 - **DBG-I-44:** a recusa usa a contagem real acima do limite de 50 guardados; com a regra antiga, demolir casa ocupada passava.
