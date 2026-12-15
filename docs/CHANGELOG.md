@@ -32,6 +32,11 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Prompt 15 — evidências do 4 → 32 e efeitos dos órfãos (só documentação e evidência)
+- **Registrado:** evidências do proprietário. As 32 inconsistências vêm de três residências demolidas na cidade oficial: `b_bfdryauc` (4), `b_vkb4jw21` (24, `LOW_INCOME_APARTMENT`) e `b_04jfnxw4` (4). Isso é o KD-22, não duplicação de cenários.
+- **Verificado:** efeitos dos órfãos sobre empregos (retêm vagas), deslocamentos e veículos (não geram carros; travam em `TO_WORK`), orçamento (impostos de renda e consumo zerados) e interface (Gabinete e Inspetor os contam como trabalhadores). São 2 evidências novas em `tests/regression/pending/server.test.ts`.
+- **Não alterado:** save oficial, regra do DEMOLISH (KD-22 → Sprint 03) e as 6 falhas esperadas.
+
 ### Prompt 14 — contagem real de integridade (extensão aditiva)
 - **Corrigido (defeito latente):** com mais de 50 inconsistências, a recusa de comandos comparava a lista armazenada truncada (50 → 50) e aceitava comandos que pioravam a integridade. Agora a recusa usa a contagem real recalculada do estado (`integrityCountOf`) (DBG-I-44, DBG-I-46). O diagnóstico de origem passou a comparar com a cidade oficial completa.
 - **Adicionado (aditivo e compatível):**

@@ -248,3 +248,49 @@ Nada foi corrigido nos dados oficiais, e o KD-22 segue para a Sprint 03.
 - **ASC-15:** 70 inconsistências. O indicador mostra 70 e a lista avisa "Mostrando 50 de 70"; Copiar JSON busca tudo (70, `complete`) e a lista passa a mostrar as 70.
 - **ASU-09:** `checkIntegrity` com total real, `integrityTotal` com relatórios antigos e diagnóstico de origem além de 50.
 - **Vitest: 554 aprovados + 6 falhas esperadas (560).**
+
+## Prompt 15 — evidências do proprietário sobre 4 → 32 e efeitos dos órfãos
+
+### Evidências registradas (enviadas pelo proprietário, a partir do Copiar JSON)
+As 32 inconsistências de um cenário copiado da cidade oficial são **todas `referentialIntegrity`**, todas classificadas como **"já na cidade oficial"**:
+
+| Residência inexistente | Órfãos | Observação do proprietário |
+|---|---|---|
+| `b_bfdryauc` | 4 | Os 4 problemas originais (prompt 12) |
+| `b_vkb4jw21` | 24 | No JSON anterior a construção existia e era `LOW_INCOME_APARTMENT` (população 24) |
+| `b_04jfnxw4` | 4 | Equivale a uma HOUSE (população 4) |
+
+| | Cidadãos | População derivada | Inconsistências |
+|---|---|---|---|
+| Antes | 36 | 32 | 4 |
+| Depois | 40 | 8 | 32 |
+
+**Conferência aritmética:** os números fecham exatamente com o KD-22.
+- **População:** 32 − 24 (apartamento demolido) − 4 (casa demolida) + 4 (uma residência ocupada depois) = **8**.
+- **Cidadãos:** 36 + 4 (nova família) = **40** = 8 com casa + 32 órfãos.
+- **Inconsistências:** 4 + 24 + 4 = **32**.
+
+**Conclusão:** as evidências indicam que o aumento veio de demolições de residências ocupadas na **cidade oficial** (KD-22), e não de duplicação na criação de cenários. Isso é coerente com DBG-I-43 e ASC-13.
+
+**Status da pendência 6:** continua registrada, agora **com causa provável identificada pelo proprietário (KD-22)**. O encerramento formal fica a critério do proprietário. Nada foi alterado no save oficial e o KD-22 não foi corrigido.
+
+### Efeitos dos cidadãos órfãos (verificados no motor real; nada corrigido)
+Evidência executável em `tests/regression/pending/server.test.ts` ("KD-22 evidência (efeitos)"), que reproduz o caminho do save: um `LOW_INCOME_APARTMENT` ocupado (24 moradores) é demolido pela ação oficial. A referência é o caminho correto de hoje: **VACATE** e depois **DEMOLISH**.
+
+| Área | Efeito atual | Evidência |
+|---|---|---|
+| **Empregos** | `assignCitizensToWorkplaces` não olha a moradia: órfãos adultos continuam empregados e, como estão antes na lista, **ficam com as vagas**. No teste, as 16 vagas ficam com órfãos, e os 4 moradores reais ficam desempregados (pelo caminho correto, os 4 trabalham) | KD-22 evidência (efeitos) — empregos |
+| **Deslocamentos / veículos** | `findWorkTripRoutes`/`findReturnTripRoutes` descartam quem não tem casa: **órfão nunca gera carro**. Indiretamente, o morador sem vaga também não. No teste foram **0 viagens de ida e 0 de volta**, contra 4 e 4 na referência | idem |
+| **Estado de deslocamento** | O órfão empregado passa a `TO_WORK` de dia e **fica preso** (DAY:TO_WORK, NIGHT:TO_WORK), porque nunca há viagem a concluir (ARRIVE_WORK). Não trava o jogo nem duplica cidadãos (a lista fica em 28) | KD-22 evidência (efeitos) — TO_WORK |
+| **Trânsito geral** | Carros de mudança (OCCUPY) e o limite de 20 carros **não são afetados**: órfãos não ocupam vagas de carro. O tráfego **diminui** (menos trabalhadores reais), não aumenta | leitura de `TrafficSystem.tsx` |
+| **Orçamento** | `computeBudget` ignora quem não tem casa: órfão não paga imposto nem consome. Como ele ocupa a vaga do morador, o **imposto de renda vai a 0**. O mercado também fica sem trabalhador real, e o **imposto de consumo vai a 0**. No teste, o saldo diário caiu de +2,42 para −7,82 | KD-22 evidência (efeitos) — orçamento |
+| **Interface** | Inconsistências de exibição:<ul><li>a tabela de vagas do Gabinete (`MayorPanel.jobOpenings`) e o contador de trabalhadores do Inspetor (`TileInspector`) **contam órfãos como trabalhadores**, enquanto o orçamento mostra `workers` = 0;</li><li>o F3 mostra cidadãos = 40 com população = 8</li></ul> | leitura do código |
+| **Serviços / opinião** | A opinião individual usa `deriveServiceIndices(policy, citizens.length)`, que **inclui órfãos**; a felicidade da cidade usa a população derivada. Hoje não muda nada, porque a cobertura é limitada pelo financiamento. Pode reduzir a opinião em cidades maiores (por exemplo, mais de 55 cidadãos com segurança no nível 1) | leitura de `reconcileCityDoc` e `economy.ts` |
+| **Cenários (F4)** | A cópia herda os órfãos com os mesmos efeitos. A recusa de comandos impede criar novos órfãos **dentro** do cenário | DBG-I-43, DBG-I-44 |
+
+**Implicação para a Sprint 03 (KD-22):** a correção da regra (DEMOLISH não pode deixar órfãos) **não basta** para saves existentes. Os 32 órfãos continuam ocupando vagas até uma reconciliação ou migração **aprovada pelo proprietário**, como já registrado. Isso inclui decidir o destino deles: remover, realojar ou desempregar. Nada disso foi feito agora.
+
+### Testes
+- 2 novas evidências do KD-22, que **passam** e documentam o comportamento atual. Elas mudam junto com a correção na Sprint 03.
+- Nenhum novo `it.fails`: as **6 falhas esperadas** seguem as mesmas.
+- Vitest: **556 aprovados + 6 falhas esperadas (562)**.

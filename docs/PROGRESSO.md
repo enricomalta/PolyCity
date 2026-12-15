@@ -90,7 +90,15 @@
   - Contratos A, B e C e registro inalterados.
   - A investigação **4 → 32 continua aberta** (pendência 6).
   - Vitest **554 + 6 falhas esperadas (560)**.
-- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências (aberta: sem reprodução automatizada, o que não comprova a inexistência do defeito).
+- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências: segue registrada. **Prompt 15:**
+  - **Causa provável identificada pelo proprietário: KD-22 na cidade oficial.** Os órfãos estão em `b_bfdryauc` (4), `b_vkb4jw21` (24, era `LOW_INCOME_APARTMENT`) e `b_04jfnxw4` (4), e os números fecham: população 32 − 24 − 4 + 4 = 8, cidadãos 36 + 4 = 40.
+  - **Efeitos dos órfãos verificados (nada corrigido):**
+    - ficam com as vagas de emprego;
+    - não geram veículos e travam em `TO_WORK`;
+    - zeram impostos de renda e de consumo;
+    - aparecem como trabalhadores no Gabinete e no Inspetor.
+  - Encerramento formal a critério do proprietário.
+  - Vitest **556 + 6 falhas esperadas (562)**.
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
 

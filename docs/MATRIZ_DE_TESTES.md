@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T11:55:02.878Z · Vitest: 560 aprovados, 0 falhos, 0 pulados, 560 no total.
+> Gerado em 2026-12-15T12:17:03.831Z · Vitest: 562 aprovados, 0 falhos, 0 pulados, 562 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -628,7 +628,7 @@
 | UI-10 | UI-10 (KD-21): useGame é chamado em todo render, inclusive sem tile selecionado (regra dos hooks) | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 | UI-11 | UI-11 (KD-21): aberto → fechado → aberto no mesmo componente não quebra a ordem dos hooks | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 
-## Defeitos conhecidos (expected-failure) (12)
+## Defeitos conhecidos (expected-failure) (14)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -643,6 +643,8 @@
 | KD-19 | KD-19 evidência: a mensagem contém o caractere de substituição U+FFFD | `tests/regression/pending/server.test.ts` | ✅ aprovado |
 | KD-19 | KD-19 regra desejada: 'Nenhuma construção encontrada aqui.' em UTF-8 correto | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
 | KD-22 | KD-22 evidência: casa some, população derivada cai 4, os 4 moradores ficam (ainda empregados) e a integridade acusa 4 referentialIntegrity | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-22 | KD-22 evidência (efeitos): órfãos retêm as vagas de emprego; moradores reais ficam desempregados, sem viagens de trabalho (veículos) e sem imposto de renda | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-22 | KD-22 evidência (efeitos): órfão empregado entra em TO_WORK de dia e nunca sai (não há viagem para concluir); a lista de cidadãos não cresce sozinha | `tests/regression/pending/server.test.ts` | ✅ aprovado |
 | KD-22 | KD-22 regra desejada: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra) | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
 
 ## Distribuição dos defeitos remanescentes (consolidação da baseline)
