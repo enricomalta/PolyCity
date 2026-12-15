@@ -5,8 +5,6 @@ import {
   Camera,
   ChevronRight,
   ChevronsDownUp,
-  Download,
-  History,
   Lock,
   Maximize2,
   Minimize2,
@@ -17,24 +15,38 @@ import {
   ShieldCheck,
   ShieldOff,
   Star,
-  Terminal,
   Undo2,
   Upload,
   Wrench,
   X,
 } from "lucide-react"
 
-import { COMMAND_BY_ID, EVENTS, MODULE_BY_ID, SCENARIO_PRESETS, commandsOf, searchRegistry, type SearchHit } from "@/lib/debug/registry"
+import { COMMAND_BY_ID, EVENTS, MODULE_BY_ID, searchRegistry, type SearchHit } from "@/lib/debug/registry"
 import type { CommandDef, ModuleDef } from "@/lib/debug/types"
 import { getVisualClockOverride, resetVisualClock, subscribeVisualClock, visualClockLabel } from "@/lib/debug/visualClock"
 import { CommandForm } from "./CommandForm"
+import {
+  ENTITY_BINDINGS,
+  ENTITY_NOUN,
+  EVENT_EQUIVALENTS,
+  commandTarget,
+  entityKindOf,
+  eventTarget,
+  formCommandsOf,
+  parameterTarget,
+  triggerableEventIds,
+  type EntityBinding,
+  type NavTarget,
+} from "./organization"
 import { FUTURE_GROUP, MAIN_GROUPS, UI_GROUPS, buildNavTree, displayName, navGroupIdOf, type NavGroup } from "./navigation"
 import {
   BalancingPanel,
   EntityInspector,
   HistoryConsole,
   ModuleHeader,
+  ModuleParameters,
   ModuleTechDetails,
+  PresetsPanel,
   RegressionPanel,
   RenderingMetrics,
   SandboxManager,
@@ -43,10 +55,9 @@ import {
   Section,
   SnapshotsPanel,
   StateSummary,
-  stamp,
   type HistoryTab,
 } from "./panels"
-import { downloadJson, useDebugTools, type DebugToolsApi } from "./useDebugTools"
+import { useDebugTools, type DebugToolsApi } from "./useDebugTools"
 
 // ---------------------------------------------------------------------------
 // DebugTools (F4) — Sprint 02.1. God Mode / Simulation Control Center /
@@ -116,9 +127,20 @@ function VisualClockIndicator() {
   )
 }
 
-const SPECIAL_COMMANDS = new Set(["game.action", "traffic.completeTrips", "snapshot.create", "snapshot.restore", "snapshot.delete", "history.undo", "history.redo", "scenario.import", "regression.run", "balance.applyPatch", "sandbox.create"])
+type Navigate = (target: NavTarget) => void
 
-function ModuleSpecial({ mod, api, onPick }: { mod: ModuleDef; api: DebugToolsApi; onPick: (p: { command: string; args: Record<string, unknown> }) => void }) {
+/** Link para o controle original (nunca uma cópia dele). */
+function GoTo({ target, children, onNavigate }: { target: NavTarget | null; children: ReactNode; onNavigate: Navigate }) {
+  if (!target) return <span>{children}</span>
+  const mod = MODULE_BY_ID.get(target.moduleId)
+  return (
+    <button type="button" onClick={() => onNavigate(target)} className="text-left text-sky-300/90 underline-offset-2 hover:underline" title={mod ? `Abrir ${displayName(mod)}` : undefined}>
+      {children}
+    </button>
+  )
+}
+
+function ModuleSpecial({ mod, api, onNavigate, presetReason }: { mod: ModuleDef; api: DebugToolsApi; onNavigate: Navigate; presetReason?: string }) {
   switch (mod.id) {
     case "debug.sandboxes":
       return <SandboxManager api={api} />
@@ -128,52 +150,64 @@ function ModuleSpecial({ mod, api, onPick }: { mod: ModuleDef; api: DebugToolsAp
       return (
         <>
           <ScenarioPanel api={api} />
-          <Section title="Presets" info="Cada preset executa comandos reais do registro, em sequência, no cenário selecionado. Passe o mouse sobre um preset para ver os passos.">
-            <div className="space-y-px">
-              {SCENARIO_PRESETS.map((p) => (
-                <div key={p.id} className="truncate px-1 text-[10.5px]" title={`${p.description}\n${p.steps.map((s) => s.command).join(" → ")}`}>
-                  <span className="font-medium">{p.name}</span> <span className="text-[10px] text-muted-foreground">— {p.description}</span>
-                </div>
-              ))}
-            </div>
-          </Section>
+          <PresetsPanel api={api} disabledReason={presetReason} />
         </>
       )
     case "debug.regression":
       return <RegressionPanel api={api} />
     case "economy.balancing":
       return <BalancingPanel api={api} />
-    case "buildings.core":
-    case "population.core":
-    case "roads.maintenance":
-    case "regions.neighborhoods":
-      return <EntityInspector api={api} onPick={onPick} />
     case "visual.rendering":
       return <RenderingMetrics />
-    case "visual.daynight":
-      return api.sandbox ? (
-        <button
-          type="button"
-          className="flex h-6 w-full items-center justify-center rounded border border-white/10 px-2 text-[10px] font-medium hover:bg-white/10"
-          onClick={() => void api.execute("visual.setClock", { mode: "fixed", hour: api.sandbox?.state.clock.hour ?? 18, minute: api.sandbox?.state.clock.minute ?? 0 })}
-        >
-          Aplicar ao céu o horário do cenário ({api.sandbox.sim.label})
-        </button>
-      ) : null
-    case "debug.events":
+    case "utilities.resources":
+      // Sem controles próprios: tudo o que este módulo mostrava se repetia
+      // em outro lugar. Aponta para os locais únicos.
       return (
-        <Section title={`Eventos (${EVENTS.filter((e) => e.status !== "LOCKED").length}/${EVENTS.length})`} info="Eventos bloqueados dependem da sprint indicada; o servidor recusa qualquer disparo deles.">
-          <div className="space-y-px">
-            {EVENTS.map((e) => (
-              <div key={e.id} className={`flex items-center gap-1 px-1 text-[10.5px] ${e.status === "LOCKED" ? "text-muted-foreground" : ""}`} title={e.status === "LOCKED" ? `Bloqueado (Sprint ${e.plannedSprint})` : e.effect}>
-                {e.status === "LOCKED" ? <Lock className="size-2.5 shrink-0" /> : <span className="size-1.5 shrink-0 rounded-full bg-emerald-400/80" />}
-                <span className="truncate">{e.name}</span>
-                {e.status === "LOCKED" ? <span className="ml-auto shrink-0 text-[9px] text-muted-foreground/70">S{e.plannedSprint}</span> : null}
-              </div>
-            ))}
+        <div className="space-y-0.5 px-1 text-[10px] text-muted-foreground" data-testid="dbg-resources-pointers">
+          <div>Energia e água atuais: resumo do cenário (topo do painel).</div>
+          <div>
+            Produtores e redes (construir, demolir, fechar):{" "}
+            <GoTo target={{ moduleId: "buildings.core" }} onNavigate={onNavigate}>
+              Construções
+            </GoTo>
+            .
           </div>
-        </Section>
+        </div>
       )
+    case "debug.events": {
+      const locked = EVENTS.filter((e) => e.status === "LOCKED")
+      return (
+        <>
+          <Section testId="dbg-events-equivalents" title="Eventos com comando equivalente" info="Estes eventos têm o mesmo efeito de um comando de domínio; o controle fica só no domínio. O servidor continua aceitando os eventos em presets, importações e replays.">
+            <div className="space-y-px">
+              {Object.entries(EVENT_EQUIVALENTS).map(([id, eq]) => {
+                const ev = EVENTS.find((e) => e.id === id)
+                const target = COMMAND_BY_ID.get(eq.command)
+                return (
+                  <div key={id} className="truncate px-1 text-[10.5px]" title={eq.note}>
+                    <span className="font-medium">{ev?.name ?? id}</span> <span className="text-muted-foreground">→</span>{" "}
+                    <GoTo target={commandTarget(eq.command)} onNavigate={onNavigate}>
+                      {target?.label}
+                    </GoTo>
+                  </div>
+                )
+              })}
+            </div>
+          </Section>
+          <Section title={`Eventos bloqueados (${locked.length})`} info="Dependem da sprint indicada; o servidor recusa qualquer disparo deles.">
+            <div className="space-y-px">
+              {locked.map((e) => (
+                <div key={e.id} className="flex items-center gap-1 px-1 text-[10.5px] text-muted-foreground" title={`Bloqueado (Sprint ${e.plannedSprint})`}>
+                  <Lock className="size-2.5 shrink-0" />
+                  <span className="truncate">{e.name}</span>
+                  <span className="ml-auto shrink-0 text-[9px] text-muted-foreground/70">S{e.plannedSprint}</span>
+                </div>
+              ))}
+            </div>
+          </Section>
+        </>
+      )
+    }
     default:
       return null
   }
@@ -187,63 +221,57 @@ function disabledReasonFor(def: CommandDef, api: DebugToolsApi): string | undefi
   return undefined
 }
 
-/** Valor atual mostrado ao lado do comando (somente leitura do cenário carregado). */
-function commandHint(id: string, api: DebugToolsApi, visualLabel: string): string | null {
-  if (id === "visual.setClock") return visualLabel
-  const sb = api.sandbox
-  if (!sb) return null
-  switch (id) {
-    case "economy.adjustBalance":
-      return `$${sb.state.money.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`
-    case "economy.runBudgetCycles":
-      return `$${sb.state.budget.net.toFixed(2)}/dia`
-    case "economy.setFlowFreeze":
-      return sb.flowFreeze.freezeRevenue || sb.flowFreeze.freezeExpenses ? `congelado: ${[sb.flowFreeze.freezeRevenue && "receitas", sb.flowFreeze.freezeExpenses && "despesas"].filter(Boolean).join(" + ")}` : "normal"
-    case "time.setSpeed":
-      return sb.sim.paused ? "pausado" : `${sb.sim.speed}×`
-    case "time.advance":
-    case "time.step":
-    case "time.setTimeOfDay":
-    case "time.advanceToDay":
-      return sb.sim.label
-    case "happiness.setOverride":
-      return sb.happinessOverride !== null ? `${sb.state.happiness}% (fixo)` : `${sb.state.happiness}%`
-    case "population.fill":
-    case "population.evictHouseholds":
-      return `${sb.state.population} hab.`
-    case "godMode.set": {
-      const n = Object.values(sb.godMode).filter((v) => v === true).length
-      return n ? `${n} ativa(s)` : "desligado"
-    }
-    case "balance.setParameter":
-    case "balance.resetParameter": {
-      const n = Object.keys(sb.balanceOverrides).length
-      return n ? `${n} alterado(s)` : "padrão"
-    }
-    case "sandbox.rename":
-      return sb.name
-    default:
-      return null
-  }
+/** Valores pré-definidos de formulário que dependem do cenário (sem duplicar controles). */
+function formPreset(id: string, api: DebugToolsApi): Record<string, unknown> | undefined {
+  // Antes havia um botão separado "Aplicar ao céu o horário do cenário" que
+  // executava este mesmo comando; agora o próprio formulário já abre com o
+  // horário do cenário selecionado.
+  if (id === "visual.setClock" && api.sandbox) return { mode: "fixed", hour: api.sandbox.state.clock.hour, minute: api.sandbox.state.clock.minute }
+  // Eventos: só os que não têm comando equivalente; a intensidade padrão do
+  // registro (1000) não é válida para o dano às vias (1–100).
+  if (id === "event.trigger") return { eventId: triggerableEventIds()[0], magnitude: 60 }
+  return undefined
 }
 
-type Pick = { command: string; args: Record<string, unknown> }
+const ALLOWED_OPTIONS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  "event.trigger": { eventId: triggerableEventIds() },
+}
 
-function ModuleView({ mod, api, pick, onPick }: { mod: ModuleDef; api: DebugToolsApi; pick: Pick | null; onPick: (p: Pick) => void }) {
-  const clock = useSyncExternalStore(subscribeVisualClock, getVisualClockOverride, getVisualClockOverride)
-  const visualLabel = clock.mode === "real" ? "real" : (visualClockLabel() ?? clock.mode)
-  const commands = commandsOf(mod.id).filter((c) => !SPECIAL_COMMANDS.has(c.id))
-  const quick = commands.filter((c) => c.args.every((a) => a.type === "json"))
+function ModuleView({ mod, api, focus, onNavigate }: { mod: ModuleDef; api: DebugToolsApi; focus: string | null; onNavigate: Navigate }) {
+  const [selected, setSelected] = useState<string | null>(null)
+  const commands = formCommandsOf(mod.id)
+  const kind = entityKindOf(mod.id)
+  const quick = commands.filter((c) => c.args.every((a) => a.type === "json" || Boolean(ENTITY_BINDINGS[c.id]?.argNames.includes(a.name))))
   const withArgs = commands.filter((c) => !quick.includes(c))
   const reasons = [...new Set(commands.map((c) => disabledReasonFor(c, api)).filter((r): r is string => Boolean(r)))]
-  const pickDef = pick ? COMMAND_BY_ID.get(pick.command) : undefined
-  const formProps = (def: CommandDef) => ({
-    favorite: api.favorites.includes(def.id),
-    onToggleFavorite: () => api.toggleFavorite(def.id),
-    disabled: api.busy || Boolean(disabledReasonFor(def, api)),
-    disabledReason: disabledReasonFor(def, api),
-    onRun: (args: Record<string, unknown>) => api.execute(def.id, args),
-  })
+  const city = api.sandbox?.state
+  const bindingOf = (def: CommandDef): EntityBinding | null => {
+    const binding = ENTITY_BINDINGS[def.id]
+    if (!binding) return null
+    if (!city) return { ok: false, reason: "Selecione ou crie um cenário experimental." }
+    if (!selected) return { ok: false, reason: `Selecione ${ENTITY_NOUN[binding.kind]} no inspetor acima.` }
+    return binding.bind(city, selected)
+  }
+  const formProps = (def: CommandDef) => {
+    const binding = bindingOf(def)
+    const reason = disabledReasonFor(def, api) ?? (binding && !binding.ok ? binding.reason : undefined)
+    const bound = binding?.ok ? { args: binding.args, label: binding.label } : null
+    return {
+      key: `${def.id}-${binding?.ok ? JSON.stringify(binding.args) : "none"}-${api.sandbox?.id ?? ""}`,
+      def,
+      favorite: api.favorites.includes(def.id),
+      onToggleFavorite: () => api.toggleFavorite(def.id),
+      disabled: api.busy || Boolean(reason),
+      disabledReason: reason,
+      onRun: (args: Record<string, unknown>) => api.execute(def.id, args),
+      bound,
+      boundArgNames: ENTITY_BINDINGS[def.id]?.argNames,
+      preset: { ...(formPreset(def.id, api) ?? {}), ...(binding?.ok ? (binding.preset ?? {}) : {}) },
+      allowedOptions: ALLOWED_OPTIONS[def.id],
+      highlight: focus === def.id,
+    }
+  }
+  const presetDef = COMMAND_BY_ID.get("scenario.applyPreset")
   return (
     <div className="space-y-1.5 py-1 pl-2 pr-1" data-testid={`dbg-module-${mod.id}`}>
       {mod.status === "LOCKED" ? (
@@ -262,24 +290,23 @@ function ModuleView({ mod, api, pick, onPick }: { mod: ModuleDef; api: DebugTool
               <span className="truncate">{reasons[0]}</span>
             </div>
           ) : null}
-          <ModuleSpecial mod={mod} api={api} onPick={onPick} />
-          {pick && pickDef ? (
-            <div className="rounded-md ring-1 ring-amber-500/30">
-              <CommandForm key={`${pick.command}-${JSON.stringify(pick.args)}`} def={pickDef} preset={pick.args} defaultOpen hint={commandHint(pickDef.id, api, visualLabel)} {...formProps(pickDef)} />
-            </div>
-          ) : null}
+          <ModuleSpecial mod={mod} api={api} onNavigate={onNavigate} presetReason={presetDef ? disabledReasonFor(presetDef, api) : undefined} />
+          {kind ? <EntityInspector api={api} kind={kind} selected={selected} onSelect={setSelected} /> : null}
+          {mod.id !== "economy.balancing" ? <ModuleParameters moduleId={mod.id} api={api} /> : null}
           {withArgs.length ? (
             <div className="space-y-px">
-              {withArgs.map((def) => (
-                <CommandForm key={def.id} def={def} hint={commandHint(def.id, api, visualLabel)} defaultOpen={withArgs.length === 1} {...formProps(def)} />
-              ))}
+              {withArgs.map((def) => {
+                const { key, ...props } = formProps(def)
+                return <CommandForm key={key} {...props} defaultOpen={withArgs.length === 1 || undefined} />
+              })}
             </div>
           ) : null}
           {quick.length ? (
             <div className="flex flex-wrap gap-1 pt-0.5">
-              {quick.map((def) => (
-                <CommandForm key={def.id} def={def} compact {...formProps(def)} />
-              ))}
+              {quick.map((def) => {
+                const { key, ...props } = formProps(def)
+                return <CommandForm key={key} {...props} compact />
+              })}
             </div>
           ) : null}
         </>
@@ -394,12 +421,14 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("")
   const [moduleId, setModuleId] = useState<string | null>("debug.sandboxes")
   const [view, setView] = useState<"module" | "favorites">("module")
-  const [pick, setPick] = useState<Pick | null>(null)
+  /** Comando destacado ao chegar pela busca ou pelos favoritos (o próprio formulário, nunca uma cópia). */
+  const [focus, setFocus] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(["scenarios"]))
   const [historyOpen, setHistoryOpen] = useState(false)
   const [historyTab, setHistoryTab] = useState<HistoryTab>("history")
   const tree = useMemo(() => buildNavTree(), [])
-  const hits = useMemo(() => searchRegistry(query), [query])
+  // Comandos internos do jogo não têm controle no painel: ficam fora da busca.
+  const hits = useMemo(() => searchRegistry(query).filter((h) => h.kind !== "command" || commandTarget(h.id) !== null), [query])
   const [drag, setDrag] = useState<{ mode: DragMode; startX: number; startY: number; start: Geom } | null>(null)
 
   useEffect(() => {
@@ -452,34 +481,31 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
       return next
     })
 
-  const openModule = (id: string, nextPick: Pick | null = null) => {
+  const openModule = (id: string, commandId: string | null = null) => {
     const m = MODULE_BY_ID.get(id)
     if (!m) return
     setModuleId(id)
     setView("module")
-    setPick(nextPick)
+    setFocus(commandId)
     setExpanded((cur) => new Set(cur).add(navGroupIdOf(m)))
   }
 
+  const navigate = (target: NavTarget) => openModule(target.moduleId, target.commandId ?? null)
+
+  /** Busca e favoritos levam ao controle ORIGINAL (equivalentes → comando equivalente). */
   const openHit = (hit: SearchHit) => {
-    openModule(hit.moduleId, hit.kind === "command" ? { command: hit.id, args: {} } : null)
+    const target =
+      hit.kind === "command" ? commandTarget(hit.id) : hit.kind === "event" ? eventTarget(hit.id) : hit.kind === "parameter" ? parameterTarget(hit.id) : { moduleId: hit.moduleId }
+    if (target) navigate(target)
     setQuery("")
   }
 
   const onNavClick = (m: ModuleDef) => {
-    if (view === "module" && moduleId === m.id && !pick) {
+    if (view === "module" && moduleId === m.id && !focus) {
       setModuleId(null) // recolhe o módulo aberto
       return
     }
     openModule(m.id)
-  }
-
-  const toggleHistory = (tab: HistoryTab) => {
-    if (historyOpen && historyTab === tab) setHistoryOpen(false)
-    else {
-      setHistoryTab(tab)
-      setHistoryOpen(true)
-    }
   }
 
   const status = api.status
@@ -506,7 +532,7 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
           <span className="truncate">{displayName(m)}</span>
           {locked ? <span className="ml-auto shrink-0 font-mono text-[9px] text-muted-foreground/60">S{m.responsibleSprint}</span> : m.status === "PARTIAL" ? <span className="ml-auto shrink-0 text-[9px] text-sky-300/70">parcial</span> : null}
         </button>
-        {active ? <ModuleView mod={m} api={api} pick={pick} onPick={setPick} /> : null}
+        {active ? <ModuleView mod={m} api={api} focus={focus} onNavigate={navigate} /> : null}
       </div>
     )
   }
@@ -637,20 +663,25 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
           {!query.trim() && view === "favorites" ? (
             <div className="space-y-px py-1" data-testid="dbg-favorites">
               {api.favorites.length === 0 ? <div className="px-1 text-[10px] text-muted-foreground">Marque comandos com ★ para acessá-los aqui.</div> : null}
+              {/* Favoritos são atalhos: levam ao formulário original no módulo dono (nunca o replicam). */}
               {api.favorites
                 .map((id) => COMMAND_BY_ID.get(id))
                 .filter((d): d is CommandDef => Boolean(d))
-                .map((def) => (
-                  <CommandForm
-                    key={def.id}
-                    def={def}
-                    favorite
-                    onToggleFavorite={() => api.toggleFavorite(def.id)}
-                    disabled={api.busy || Boolean(disabledReasonFor(def, api))}
-                    disabledReason={disabledReasonFor(def, api)}
-                    onRun={(args) => api.execute(def.id, args)}
-                  />
-                ))}
+                .map((def) => {
+                  const target = commandTarget(def.id)
+                  const owner = target ? MODULE_BY_ID.get(target.moduleId) : undefined
+                  return (
+                    <div key={def.id} className="group flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-white/[0.05]" data-testid={`dbg-favorite-${def.id}`}>
+                      <button type="button" disabled={!target} onClick={() => target && navigate(target)} title={target ? `Abrir ${def.label} em ${owner ? displayName(owner) : target.moduleId}` : "Sem controle no painel"} className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[10.5px] disabled:opacity-50">
+                        <span className="truncate font-medium">{def.label}</span>
+                        <span className="ml-auto shrink-0 truncate text-[9.5px] text-muted-foreground">{owner ? displayName(owner) : ""}</span>
+                      </button>
+                      <button type="button" onClick={() => api.toggleFavorite(def.id)} title="Remover dos favoritos" aria-label={`Remover ${def.label} dos favoritos`} className="rounded p-0.5 text-amber-400 hover:text-amber-300">
+                        <Star className="size-3 fill-amber-400" />
+                      </button>
+                    </div>
+                  )
+                })}
             </div>
           ) : null}
           <div hidden={!showTree} className="space-y-px pt-1">
@@ -702,25 +733,10 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
             <Redo2 className="size-3.5" />
           </IconButton>
           <span className="mx-0.5 h-4 w-px bg-white/10" />
-          <IconButton title="Importar (abre Presets, importar e exportar)" onClick={() => openModule("debug.scenarios")}>
+          {/* Atalho de navegação: importar e exportar ficam só em "Presets, importar e exportar".
+              Histórico e console: abas da área logo acima (sem botões repetidos aqui). */}
+          <IconButton title="Importar e exportar (abre Presets, importar e exportar)" onClick={() => openModule("debug.scenarios")}>
             <Upload className="size-3.5" />
-          </IconButton>
-          <IconButton
-            title="Exportar cenário (JSON B)"
-            disabled={!sb}
-            onClick={async () => {
-              const scenario = await api.exportScenario()
-              if (scenario) downloadJson(`polycity-scenario-${stamp()}.json`, scenario)
-            }}
-          >
-            <Download className="size-3.5" />
-          </IconButton>
-          <span className="mx-0.5 h-4 w-px bg-white/10" />
-          <IconButton title="Histórico do cenário" active={historyOpen && historyTab === "history"} onClick={() => toggleHistory("history")}>
-            <History className="size-3.5" />
-          </IconButton>
-          <IconButton title="Console" active={historyOpen && historyTab === "console"} onClick={() => toggleHistory("console")}>
-            <Terminal className="size-3.5" />
           </IconButton>
           <span className="ml-auto pr-3 font-mono text-[9px] text-muted-foreground/60" title="F3 = monitoramento · F4 = DebugTools · arraste o cabeçalho para mover e os cantos inferiores para redimensionar">
             F4

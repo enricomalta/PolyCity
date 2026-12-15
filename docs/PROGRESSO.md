@@ -114,7 +114,17 @@
   - **replay:** limite de 500 operações registrado como pendência; corte explícito (contador, aviso, painéis B/C) e exportação infiel recusada (409);
   - 34 testes novos (DBG-26..29, DBG-I-47..51, CID-R-01..06, CID-V-07..08, UI-50/50b); evidência KD-22 atualizada; roteiro manual §13.
   - Vitest **623 + 6 falhas esperadas (629)**.
-- **Próxima tarefa obrigatória (após a integração do PR #18):** auditoria completa do DebugTools e eliminação de redundâncias (Inspetor de entidade duplicado em várias categorias e toda a interface), preservando o visual.
+- **Diretriz de responsividade (2026-12-15):** registrada em `PROMPT_MESTRE.md` e `sprints/SPRINT_05.md`. Viewports genéricas, nada direcionado a modelo de aparelho, motor × responsividade separados. Migração dos projetos/CI com preset do iPhone 12 Pro: Sprint 05.
+- **Merge do PR #18 (prompt 19):** `f02f6c1` na `newArena` (`gh pr merge 18 --merge`), sobre o head `eb6b81a` (CI do PR 9/9 verde). **Não é homologação.** CI pós-merge (run 49586942365): Typecheck, Lint, Unit + integração + regressões pendentes, Build de produção, E2E Chromium (desktop + mobile emulado), Firebase Emulator e Auth Emulator **aprovados**; **E2E WebKit / iPhone 12 Pro travado no passo `playwright install --with-deps webkit`** (antes de qualquer teste; mesmo sintoma do run 49577103124, que passou ao ser reexecutado) — **pendência de infraestrutura da CI**, sem alteração de código. O agregador "CI aprovada" depende desse job.
+- **Correção definitiva das redundâncias do DebugTools (prompt 20; pendência 5 do prompt 15).** Auditoria completa de categorias, módulos, comandos, parâmetros, eventos, formulários, seletores, botões e indicadores:
+  - 17 redundâncias encontradas e eliminadas (R-01..R-17);
+  - matriz do local único de cada funcionalidade em `DEBUGTOOLS_MODULOS.md` §0;
+  - regra permanente no `PROMPT_MESTRE.md`;
+  - visual, motor, contratos, persistência, segurança e versão do registro (02.1.2) inalterados;
+  - 15 testes novos (DBG-30..37, UI-52..58);
+  - UI-51 e ASC-03/04/07 adaptados (mesmas verificações, sem digitar id e sem select de presets);
+  - capturas de todas as categorias em `docs/screenshots/debugtools/redundancias/` (componente real com `/api/debug` simulado; `/game` exige login Firebase, indisponível no sandbox).
+  - Vitest **640 + 6 falhas esperadas (646)**; `test:ci` APROVADO (build offline). PR para `newArena` aberto, **sem merge** (aguarda autorização).
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
 

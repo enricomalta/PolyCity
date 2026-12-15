@@ -256,6 +256,20 @@ async function runCommand(moduleId: string, commandId: string, fields: Record<st
   await settle()
 }
 
+/** Seleciona a entidade no inspetor do próprio módulo (os comandos ligados a ela a usam sem digitar id). */
+function selectEntity(moduleId: string, label: RegExp) {
+  if (!screen.queryByTestId(`dbg-module-${moduleId}`)) fireEvent.click(screen.getByTestId(`dbg-nav-${moduleId}`))
+  const list = within(screen.getByTestId(`dbg-module-${moduleId}`)).getByTestId("dbg-inspector-list")
+  const item = within(list).getByRole("button", { name: label })
+  if (item.getAttribute("aria-pressed") !== "true") fireEvent.click(item)
+}
+
+/** Via oficial da fixture, selecionada no inspetor de Vias e manutenção. */
+async function setRoadWear(wear: string) {
+  selectEntity("roads.maintenance", /\(3,10\)/)
+  await runCommand("roads.maintenance", "roads.setWear", { Desgaste: wear })
+}
+
 async function boot(options: { buildings?: ReturnType<typeof familyTownBuildings>; citizens?: ReturnType<typeof citizen>[] } = {}) {
   vi.stubEnv("DEBUGTOOLS_ENABLED", "true")
   vi.stubEnv("DEBUGTOOLS_ALLOWED_UIDS", OWNER)
@@ -355,7 +369,10 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     await boot()
     await createClone()
     expect(probe().visualStage).toBe("DAY")
-    await runCommand("debug.scenarios", "scenario.applyPreset", { Preset: "night1800" })
+    // Presets: a lista do módulo é o único controle (auditoria de redundâncias 02.1).
+    if (!screen.queryByTestId("dbg-module-debug.scenarios")) fireEvent.click(screen.getByTestId("dbg-nav-debug.scenarios"))
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar preset Entardecer (18:00)" }))
+    await settle()
     expect(view().state.clock.hour).toBe(18)
     expect(Number(probe().skyMinute)).toBe(18 * 60)
     expect(hudClock()).toMatch(/18:00$/)
@@ -373,16 +390,16 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }))
     await settle()
 
-    await runCommand("roads.maintenance", "roads.setWear", { "Id da via": ROAD_ID, Desgaste: "100" })
+    await setRoadWear("100")
     expect(probe().roadStatus).toBe("CLOSED")
     expect(probe().roadClosed).toBe("true")
     expect(view().state.buildings.find((b) => b.id === ROAD_ID)?.maintenance?.wear).toBe(100)
 
-    await runCommand("roads.maintenance", "roads.setWear", { "Id da via": ROAD_ID, Desgaste: "0" })
+    await setRoadWear("0")
     expect(probe().roadStatus).toBe("REGULAR")
     expect(probe().roadClosed).toBe("false")
 
-    await runCommand("roads.maintenance", "roads.setWear", { "Id da via": ROAD_ID, Desgaste: "100" })
+    await setRoadWear("100")
     expect(probe().roadStatus).toBe("CLOSED")
     if (!screen.queryByTestId("dbg-module-debug.snapshots")) fireEvent.click(screen.getByTestId("dbg-nav-debug.snapshots"))
     fireEvent.click(screen.getByRole("button", { name: /Restaurar antes do desgaste/ }))
@@ -441,7 +458,7 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     await createClone("Para sair")
     const writesDuring = officialWrites()
     await runCommand("economy.treasury", "economy.adjustBalance", { Valor: "777" })
-    await runCommand("roads.maintenance", "roads.setWear", { "Id da via": ROAD_ID, Desgaste: "100" })
+    await setRoadWear("100")
     fireEvent.click(screen.getByText("sonda: escolher loja"))
     fireEvent.click(screen.getByText("sonda: clique no canvas (7,11)"))
     await settle()
