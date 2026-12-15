@@ -81,7 +81,16 @@
     - 4 → 32 é compatível com novos órfãos do KD-22 na oficial entre as criações, a confirmar pelo novo **Copiar JSON**.
   - **Rolagem do F4 corrigida:** a barra superior agora tem limite e o detalhe do resumo rola por dentro, sem vazar a rolagem para o jogo (ASC-14).
   - Vitest **549 + 6 falhas esperadas (555)**.
-- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface.
+- **Merge do PR #15 (prompt 14):** `94adc83` na `newArena`, CI pós-merge verde. **Não é homologação.**
+- **Prompt 14 (PR aberto, sem merge):** extensão aditiva da integridade.
+  - `total`, `truncated` e `storedLimit` foram adicionados.
+  - A recusa de comandos usa a contagem **real**, corrigindo um defeito latente acima de 50 (DBG-I-44).
+  - Novo `GET ?integrity=all` paginado e sob demanda.
+  - O F4 mostra o total real e copia tudo.
+  - Contratos A, B e C e registro inalterados.
+  - A investigação **4 → 32 continua aberta** (pendência 6).
+  - Vitest **554 + 6 falhas esperadas (560)**.
+- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências (aberta: sem reprodução automatizada, o que não comprova a inexistência do defeito).
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
 

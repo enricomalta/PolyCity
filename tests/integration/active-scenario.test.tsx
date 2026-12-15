@@ -706,4 +706,34 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     expect(report.official).toMatchObject({ loaded: true, issues: 32 })
     expect(screen.getByText("Relatório copiado (32 problema(s)).")).toBeDefined()
   })
+
+  it("ASC-15 (prompt 14): 70 inconsistências (> 50 guardadas) — indicador mostra o total REAL; lista avisa que é parcial; Carregar todas e Copiar JSON trazem as 70", async () => {
+    const buildings = familyTownBuildings({ occupied: true })
+    const house = buildings.find((b) => b.type === "HOUSE")!
+    const orphans = Array.from({ length: 70 }, (_, n) => citizen(`orph${String(n).padStart(3, "0")}`, "b_bfdryauc"))
+    await boot({ buildings, citizens: [...[1, 2, 3, 4].map((n) => citizen(`res${n}`, house.id)), ...orphans] })
+    await createClone("Setenta")
+    expect(view().integrity.issues).toHaveLength(50)
+    expect(view().integrity.total).toBe(70)
+    fireEvent.click(within(screen.getByTestId("dbg-state-summary")).getAllByRole("button")[0])
+    const toggle = screen.getByTestId("dbg-integrity-toggle")
+    expect(toggle.textContent).toContain("70 problema(s) de integridade") // nunca o número truncado
+    fireEvent.click(toggle)
+    expect(screen.getByTestId("dbg-integrity-details").querySelectorAll("li")).toHaveLength(50)
+    expect(screen.getByTestId("dbg-integrity-partial").textContent).toContain("Mostrando 50 de 70")
+    // Copiar JSON com a lista parcial: busca TODAS antes (paginação sob demanda).
+    const writeText = vi.fn(async (_text: string) => {})
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
+    fireEvent.click(screen.getByTestId("dbg-integrity-copy"))
+    await settle()
+    const report = JSON.parse(writeText.mock.calls[0][0]) as { total: number; listed: number; complete: boolean; issues: { entity: string }[]; official: { issues: number } }
+    expect(report).toMatchObject({ total: 70, listed: 70, complete: true })
+    expect(report.issues.map((i) => i.entity)).toEqual(orphans.map((c) => c.id))
+    expect(report.official.issues).toBe(70)
+    expect(net.log.some((e) => e.path.includes("integrity=all"))).toBe(true)
+    // Depois de carregar, a lista mostra as 70 e o aviso some.
+    expect(screen.getByTestId("dbg-integrity-details").querySelectorAll("li")).toHaveLength(70)
+    expect(screen.queryByTestId("dbg-integrity-partial")).toBeNull()
+    expect(screen.getByText("Relatório copiado (70 problema(s)).")).toBeDefined()
+  })
 })

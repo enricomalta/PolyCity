@@ -204,4 +204,5 @@ Pré-requisito: §9. Anotar antes o caixa, o nome e o horário da cidade oficial
 | 11.17 | (prompt 13) Com a lista de integridade aberta (ex.: 32 itens), rolar até o fim no tamanho normal, depois **maximizado** e depois **redimensionado** pelo canto | O último item é alcançável nos três modos; cabeçalho, busca e rodapé ficam fixos; ao rolar dentro do painel o mapa **não** dá zoom nem gira |
 | 11.18 | (prompt 13) Clicar em **Copiar JSON** e colar num editor | O JSON tem `total` igual ao indicador, uma entrada por problema, `byOrigin` e `official.issues`. Se `byOrigin.SCENARIO` for maior que 0, enviar o JSON ao desenvolvimento |
 | 11.19 | (prompt 13) Criar 2 ou 3 cenários "Cópia da minha cidade" seguidos **sem mexer na cidade oficial** entre eles | Todos mostram o mesmo número de problemas da oficial (não aumenta a cada criação). Se aumentar sem demolição na oficial, enviar o JSON de cada um |
+| 11.20 | (prompt 14) Num cenário com mais de 50 problemas (se houver), abrir a lista | O indicador mostra o número **real**; a lista avisa "Mostrando 50 de N" e **Carregar todas** traz as N; **Copiar JSON** traz `total` = `listed` = N e `complete: true` |
 

@@ -7,11 +7,11 @@ import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
 import { validateConfigPatch, validateRegressionProfile, validateScenario, type ContractIssue, type ScenarioFile } from "@/lib/debug/contracts"
 import { COMMAND_BY_ID, ENTITY_INSPECTORS, PARAMETERS, type SearchHit } from "@/lib/debug/registry"
 import type { IntegrityIssue, ModuleDef } from "@/lib/debug/types"
-import { buildIntegrityReportJson, diagnoseIntegrityOrigin, type IntegrityReportJson } from "@/lib/debug/invariants"
+import { buildIntegrityReportJson, diagnoseIntegrityOrigin, integrityTotal, type IntegrityReportJson } from "@/lib/debug/invariants"
 import { getOfficialIntegritySubject, getServerOfficialIntegritySubject, subscribeOfficialIntegritySubject } from "@/lib/debug/activeScenario"
 import { getPerformanceSnapshot, getServerPerformanceSnapshot, subscribePerformance, formatCount, formatMs, formatBytes } from "@/lib/game/performance/performance"
 import { getBuilding } from "@/lib/game/buildings"
-import type { DebugToolsApi } from "./useDebugTools"
+import type { DebugToolsApi, IntegrityPageResult } from "./useDebugTools"
 import { downloadJson } from "./useDebugTools"
 
 // Estilo compacto do F4 (reformulação visual). Só apresentação: os handlers,
@@ -183,7 +183,7 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
     <div data-testid="dbg-state-summary" className="flex min-h-0 flex-col">
       <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full shrink-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-[10px] hover:bg-white/[0.04]" title="Resumo do cenário experimental (clique para detalhes)">
         <ChevronRight className={`size-3 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
-        <span className={`size-1.5 shrink-0 rounded-full ${sb.integrity.ok ? "bg-emerald-400" : "bg-red-400"}`} title={sb.integrity.ok ? "integridade OK" : `${sb.integrity.issues.length} problema(s)`} />
+        <span className={`size-1.5 shrink-0 rounded-full ${sb.integrity.ok ? "bg-emerald-400" : "bg-red-400"}`} title={sb.integrity.ok ? "integridade OK" : `${integrityTotal(sb.integrity)} problema(s)`} />
         <span className="min-w-0 truncate font-semibold text-foreground">{sb.name}</span>
         <span className="shrink-0 rounded bg-amber-500/15 px-1 text-[8.5px] font-semibold uppercase tracking-wide text-amber-300">exp.</span>
         <span className="ml-auto shrink-0 font-mono text-sky-300/90">{sb.sim.label}</span>
@@ -207,6 +207,8 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
         ) : (
           <IntegrityDetails
             issues={sb.integrity.issues}
+            total={integrityTotal(sb.integrity)}
+            loadAll={() => api.fetchAllIntegrityIssues(sb.id)}
             sandboxOrigin={sb.origin}
             scenario={{ id: sb.id, name: sb.name, origin: sb.origin, revision: sb.revision, citizens: s.citizens.length, buildings: s.buildings.length }}
           />
@@ -223,21 +225,56 @@ const ORIGIN_LABEL = { OFFICIAL_CITY: "já na cidade oficial", SCENARIO: "surgiu
  * (comparação com a cidade oficial carregada nesta aba). Só diagnóstico:
  * nada é corrigido nem escondido.
  */
-function IntegrityDetails({ issues, sandboxOrigin, scenario }: { issues: IntegrityIssue[]; sandboxOrigin: string; scenario: IntegrityReportJson["scenario"] }) {
+function IntegrityDetails({
+  issues: storedIssues,
+  total,
+  loadAll,
+  sandboxOrigin,
+  scenario,
+}: {
+  issues: IntegrityIssue[]
+  /** Quantidade REAL (servidor), mesmo quando a lista guardada é limitada. */
+  total: number
+  /** Busca TODAS as inconsistências (sob demanda, paginadas). */
+  loadAll: () => Promise<IntegrityPageResult | null>
+  sandboxOrigin: string
+  scenario: IntegrityReportJson["scenario"]
+}) {
   // Recolhido por padrão: o resumo mostra só a contagem; um clique lista as
   // inconsistências REAIS de `sandbox.integrity.issues` (nada filtrado).
   const [open, setOpen] = useState(false)
   const official = useSyncExternalStore(subscribeOfficialIntegritySubject, getOfficialIntegritySubject, getServerOfficialIntegritySubject)
+  // Lista completa carregada sob demanda; vale só para a revisão em que foi
+  // buscada (o cenário mudou → volta à lista guardada até carregar de novo).
+  const [full, setFull] = useState<IntegrityPageResult | null>(null)
+  const [loading, setLoading] = useState(false)
+  const fullCurrent = full && full.revision === scenario.revision ? full : null
+  const issues = fullCurrent ? fullCurrent.issues : storedIssues
+  const realTotal = fullCurrent ? fullCurrent.total : total
+  const partial = issues.length < realTotal
+  const fetchAll = async () => {
+    setLoading(true)
+    try {
+      const result = await loadAll()
+      if (result) setFull(result)
+      return result
+    } finally {
+      setLoading(false)
+    }
+  }
   const rows = useMemo(() => diagnoseIntegrityOrigin(issues, { sandboxOrigin, official }), [issues, sandboxOrigin, official])
   const [copied, setCopied] = useState<string | null>(null)
   // Relatório COMPLETO (todas as linhas, origem e contagem da oficial) para
   // o dono colar numa conversa/issue. O instante é lido no clique.
   const copyReport = async () => {
-    const report = buildIntegrityReportJson({ scenario, issues, official, generatedAt: new Date().toISOString() })
+    // Lista guardada incompleta → busca TODAS antes de copiar.
+    const complete = partial ? await fetchAll() : null
+    const listed = complete ? complete.issues : issues
+    const report = buildIntegrityReportJson({ scenario, issues: listed, total: complete ? complete.total : realTotal, official, generatedAt: new Date().toISOString() })
     const text = JSON.stringify(report, null, 2)
     try {
       await navigator.clipboard.writeText(text)
-      setCopied(`Relatório copiado (${report.total} problema(s)).`)
+      setCopied(report.complete ? `Relatório copiado (${report.total} problema(s)).` : `Relatório copiado INCOMPLETO (${report.listed} de ${report.total}); falha ao buscar o restante.`)
     } catch {
       downloadJson(`polycity-integridade-${scenario.id}.json`, report)
       setCopied("Área de transferência indisponível: relatório baixado como arquivo.")
@@ -255,7 +292,7 @@ function IntegrityDetails({ issues, sandboxOrigin, scenario }: { issues: Integri
         data-testid="dbg-integrity-toggle"
       >
         <ChevronRight className={`size-3 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
-        {issues.length} problema(s) de integridade
+        {realTotal} problema(s) de integridade
       </button>
       {open ? (
         <button
@@ -270,6 +307,14 @@ function IntegrityDetails({ issues, sandboxOrigin, scenario }: { issues: Integri
       ) : null}
       </div>
       {copied && open ? <div aria-live="polite" className="pl-4 text-[9.5px] text-emerald-300">{copied}</div> : null}
+      {open && partial ? (
+        <div className="flex items-center gap-1 pl-4 text-[9.5px] text-amber-300/90" data-testid="dbg-integrity-partial">
+          Mostrando {issues.length} de {realTotal} (lista guardada limitada).
+          <button type="button" disabled={loading} onClick={() => void fetchAll()} className="rounded px-1 underline hover:bg-white/[0.06] disabled:opacity-50" data-testid="dbg-integrity-load-all">
+            {loading ? "Carregando…" : `Carregar todas (${realTotal})`}
+          </button>
+        </div>
+      ) : null}
       <ul id="dbg-integrity-details" hidden={!open} className="mt-px space-y-0.5 pl-4" data-testid="dbg-integrity-details">
         {rows.map((row, i) => (
           <li key={`${row.issue.code}-${row.issue.entity ?? i}-${i}`} className="text-[9.5px] leading-snug" title={`${row.invariant}\n${row.explanation}`} data-origin={row.origin} data-code={row.issue.code} data-entity={row.issue.entity ?? ""}>

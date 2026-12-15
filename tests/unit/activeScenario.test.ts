@@ -13,7 +13,7 @@ import {
   subscribeActiveScenario,
 } from "@/lib/debug/activeScenario"
 import { resetVisualClock, setVisualClock, visualClockNow } from "@/lib/debug/visualClock"
-import { buildIntegrityReportJson, checkIntegrity, diagnoseIntegrityOrigin } from "@/lib/debug/invariants"
+import { INTEGRITY_STORED_LIMIT, buildIntegrityReportJson, checkIntegrity, collectIntegrityIssues, diagnoseIntegrityOrigin, integrityTotal } from "@/lib/debug/invariants"
 import type { SandboxView } from "@/lib/debug/server/engine"
 import { citizen, familyTownBuildings } from "../fixtures/cities"
 import type { Citizen } from "@/types/city"
@@ -156,5 +156,27 @@ describe("ASU — diagnóstico de origem da integridade (sem corrigir dados)", (
     const noRef = buildIntegrityReportJson({ scenario: report.scenario, issues, official: null, generatedAt: report.generatedAt })
     expect(noRef.official).toEqual({ loaded: false, issues: null, citizens: null, buildings: null })
     expect(noRef.byOrigin.UNKNOWN).toBe(32)
+  })
+
+  it("ASU-09 (prompt 14): checkIntegrity guarda até 50 itens mas informa total/truncated reais; integrityTotal aceita relatórios antigos", () => {
+    const buildings = familyTownBuildings().filter((b) => b.type !== "HOUSE")
+    const subject = { money: 5000, buildings, citizens: Array.from({ length: 73 }, (_, n) => citizen(`o${n}`, "fx_house_5_11")) }
+    const report = checkIntegrity(subject)
+    expect(INTEGRITY_STORED_LIMIT).toBe(50)
+    expect(report.issues).toHaveLength(50)
+    expect(report).toMatchObject({ ok: false, total: 73, truncated: true, storedLimit: 50 })
+    expect(collectIntegrityIssues(subject)).toHaveLength(73)
+    expect(collectIntegrityIssues(subject).slice(0, 50)).toEqual(report.issues)
+    expect(integrityTotal(report)).toBe(73)
+    // Relatório anterior ao prompt 14 (sem total): usa o tamanho da lista.
+    expect(integrityTotal({ issues: report.issues })).toBe(50)
+    // total inválido/menor que a lista nunca reduz a contagem exibida.
+    expect(integrityTotal({ issues: report.issues, total: 3 })).toBe(50)
+    expect(integrityTotal({ issues: [], total: Number.NaN })).toBe(0)
+    const small = checkIntegrity({ ...subject, citizens: subject.citizens.slice(0, 4) })
+    expect(small).toMatchObject({ ok: false, total: 4, truncated: false })
+    // Diagnóstico de origem compara com a oficial COMPLETA: item 60 continua "cidade oficial".
+    const tail = collectIntegrityIssues(subject).slice(60)
+    expect(diagnoseIntegrityOrigin(tail, { sandboxOrigin: "cloneOwnCity", official: subject }).every((d) => d.origin === "OFFICIAL_CITY")).toBe(true)
   })
 })
