@@ -1,0 +1,64 @@
+{
+  "id": "kd22-prompt21",
+  "authorizedBy": "Proprietário do PolyCity — prompt \"Correção definitiva do KD-22 e reconciliação do save oficial\" (Sprint 02.1, prompt 21)",
+  "scope": "Somente o save oficial do proprietário (uid informado na execução). Remove apenas estes cidadãos, e só se continuarem órfãos da residência indicada.",
+  "total": 36,
+  "groups": [
+    {
+      "homeBuildingId": "b_vkb4jw21",
+      "citizenIds": [
+        "c_jf11555y",
+        "c_28ivtg93",
+        "c_u5idz4iv",
+        "c_n5yf28tt",
+        "c_bgli8pcq",
+        "c_8fv2ruqo",
+        "c_erjvikaz",
+        "c_jqjqxov8",
+        "c_zne7xwq2",
+        "c_p5md1p1f",
+        "c_89en04p2",
+        "c_5wy31ldl",
+        "c_8ehpz90f",
+        "c_9z59fvot",
+        "c_5eajwd85",
+        "c_z7qb0syh",
+        "c_msbltkcq",
+        "c_6woa6s6h",
+        "c_gq7fg6lq",
+        "c_tw355cdv",
+        "c_cse7zsrz",
+        "c_s4nf0ezh",
+        "c_s795ukr3",
+        "c_1o91m6sg"
+      ]
+    },
+    {
+      "homeBuildingId": "b_bfdryauc",
+      "citizenIds": [
+        "c_mso12qz8",
+        "c_91kga865",
+        "c_g5bs0gka",
+        "c_r6x32knq"
+      ]
+    },
+    {
+      "homeBuildingId": "b_04jfnxw4",
+      "citizenIds": [
+        "c_zp7edki7",
+        "c_qu1ui8fo",
+        "c_94p5wynb",
+        "c_xcvh0mj5"
+      ]
+    },
+    {
+      "homeBuildingId": "b_hkljefzt",
+      "citizenIds": [
+        "c_0jqgm95a",
+        "c_k2uo9ky8",
+        "c_n7aj7asz",
+        "c_sf9vv12o"
+      ]
+    }
+  ]
+}

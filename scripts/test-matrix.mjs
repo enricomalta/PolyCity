@@ -77,7 +77,6 @@ const KD_TARGET = {
   "KD-06": "00.4 (antecipado da 07, D-13)",
   "KD-12": "03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8)",
   "KD-19": "03",
-  "KD-22": "03",
 }
 // Corrigidos e promovidos (evidência apagada; regra desejada virou teste
 // normal). O estado vem do resultado real dos testes promovidos.
@@ -86,6 +85,8 @@ const KD_PROMOTED = {
   "KD-13": { sprint: "01", ids: ["UI-30", "UI-31", "UI-32", "UI-33", "UI-34"] },
   "KD-14": { sprint: "01", ids: ["PER-06", "PER-07", "PER-08"] },
   "KD-01": { sprint: "02", ids: ["CLK-14", "CLK-15", "CLK-16"] },
+  // Antecipado da Sprint 03 para a 02.1 (prompt 21). Reconciliação do save: PER-R-01..10.
+  "KD-22": { sprint: "02.1 (antecipado da 03)", ids: ["CID-I-30", "CID-I-31", "CID-I-32", "CID-I-33", "CID-I-34", "CID-I-35", "CID-I-36", "CID-I-37", "CID-I-38", "CID-I-39", "CID-I-40"] },
 }
 lines.push(
   "## Distribuição dos defeitos remanescentes (consolidação da baseline)",

@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T17:26:37.261Z · Vitest: 646 aprovados, 0 falhos, 0 pulados, 646 no total.
+> Gerado em 2026-12-15T18:02:31.594Z · Vitest: 663 aprovados, 0 falhos, 0 pulados, 663 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -193,7 +193,7 @@
 | UTL-08 | UTL-08: [atual] conectividade ≠ capacidade — consumidor conectado conta mesmo com déficit | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
 | UTL-09 | UTL-09: fixture família conectada tem energia e saneamento na casa | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
 
-## Cidadãos e tráfego (59)
+## Cidadãos e tráfego (70)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -206,6 +206,17 @@
 | CID-I-07 | CID-I-07: virada para a noite (18:00) faz quem está no trabalho voltar para casa | `tests/integration/citizens.test.ts` | ✅ aprovado |
 | CID-I-08 | CID-I-08: [atual] VACATE remove os moradores imediatamente (sem viagem de saída) | `tests/integration/citizens.test.ts` | ✅ aprovado |
 | CID-I-09 | CID-I-09: fechar o local de trabalho desemprega; reabrir reemprega | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-I-30 | CID-I-30: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra) — regra desejada do KD-22 promovida | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-31 | CID-I-31: casa VAZIA — demolição igual a antes: reembolso de 25%, nenhum cidadão afetado | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-32 | CID-I-32: casa OCUPADA — os 4 moradores saem, reembolso de 25% preservado, população derivada 0, escrita única e atômica | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-33 | CID-I-33: apartamento com 24 moradores — todos saem; resultado idêntico ao caminho VACATE → DEMOLISH (mesma regra, sem duplicação) | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-34 | CID-I-34: vagas liberadas — moradores das outras residências passam a trabalhar, pagam imposto e geram viagens de trabalho | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-35 | CID-I-35: viagens canceladas — morador em trânsito some do estado; o veículo dele é cancelado pela reconciliação do tráfego e não renasce | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-36 | CID-I-36: outras residências e seus moradores são preservados (ids, casa, estado de ocupação); só os da residência demolida saem | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-37 | CID-I-37: removeResidentsOf é puro e restrito ao conjunto informado | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-38 | CID-I-38: falha de persistência — nenhuma remoção parcial (nem a construção, nem os moradores, nem o reembolso) | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-39 | CID-I-39: integridade referencial após ciclos sucessivos de BUILD → OCCUPY → DEMOLISH (e ao longo do tempo) | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
+| CID-I-40 | CID-I-40: demolir residência ocupada num cenário remove os moradores no cenário, sem inconsistência nova; o save oficial fica byte a byte igual | `tests/integration/kd22-demolish.test.ts` | ✅ aprovado |
 | CID-V-01 | CID-V-01: imigração → ocupação real → cidadãos e população no estado do cenário; sem nova mudança depois | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
 | CID-V-02 | CID-V-02: ciclo completo HOME → TO_WORK → WORK → TO_HOME → HOME → TO_WORK com pausa, avanço manual e retomada | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
 | CID-V-03 | CID-V-03: lotes consecutivos aceitos viram UMA entrada de histórico com contagens somadas | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
@@ -339,7 +350,7 @@
 | PERF-13 | PERF-13: anoitecer re-renderiza os prédios (mudança legítima), não as vias | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
 | PERF-14 | PERF-14: máscaras da ponte idênticas à lógica anterior (Set + buscas lineares) | `tests/unit/components/scene-memo.dom.test.tsx` | ✅ aprovado |
 
-## API/persistência (56)
+## API/persistência (66)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -368,6 +379,16 @@
 | API-M-02 | API-M-02: BUILD sem coordenadas é recusado sem debitar | `tests/integration/malformed.test.ts` | ✅ aprovado |
 | API-M-03 | API-M-03: DEMOLISH/MOVE em tile vazio são recusados sem alterar o documento | `tests/integration/malformed.test.ts` | ✅ aprovado |
 | API-M-04 | API-M-04: BUILD sem dinheiro suficiente é recusado | `tests/integration/malformed.test.ts` | ✅ aprovado |
+| PER-R-01 | PER-R-01: a autorização versionada tem EXATAMENTE os 36 cidadãos do prompt (24 + 4 + 4 + 4), sem repetição; validação recusa listas malformadas | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-02 | PER-R-02: dry-run identifica o save, conta 36 órfãos e 28 válidos — e NÃO grava nada | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-03 | PER-R-03: execução remove os 36 numa única transação com backup integral e auditoria; demais dados da cidade preservados; integridade íntegra | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-04 | PER-R-04: idempotência — rodar de novo não encontra órfãos autorizados e não grava nada | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-05 | PER-R-05: só remove quem CONTINUA órfão da residência autorizada; com casa válida é preservado e relatado; órfão fora da lista só é relatado | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-06 | PER-R-06: concorrência — se o save mudou desde o dry-run (jogo aberto), nada é gravado; execução sem confirmação é recusada | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-07 | PER-R-07: falha de persistência — nenhuma remoção parcial, nenhum backup/auditoria órfão | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-08 | PER-R-08: recuperação — restaura o save exatamente como no backup (guardando antes o estado atual); protegido por sha256 | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-09 | PER-R-09: escopo — um único save por uid; save inexistente e dono divergente são recusados; outros saves não são lidos nem alterados | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
+| PER-R-10 | PER-R-10: script do proprietário — exige --uid, nunca roda sem projeto, e carrega o módulo TypeScript em Node puro | `tests/integration/orphan-reconciliation.test.ts` | ✅ aprovado |
 | PER-01 | PER-01: buildings em formato de mapa são normalizados para lista e persistidos, preservando IDs e coordenadas | `tests/integration/persistence.test.ts` | ✅ aprovado |
 | PER-02 | PER-02: estradas legadas sem manutenção recebem o bloco padrão ao carregar | `tests/integration/persistence.test.ts` | ✅ aprovado |
 | PER-03 | PER-03: save legado aceita ações após a normalização | `tests/integration/persistence.test.ts` | ✅ aprovado |
@@ -560,6 +581,8 @@
 | DBG-I-49 | DBG-I-49 (02.1.2): patch A real é aplicado num cenário pelo comando balance.applyPatch | `tests/integration/debugtools-compat.test.ts` | ✅ aprovado |
 | DBG-I-50 | DBG-I-50: arquivo incompatível com a própria versão ou de versão desconhecida é recusado e nada é criado | `tests/integration/debugtools-compat.test.ts` | ✅ aprovado |
 | DBG-I-51 | DBG-I-51 (pendência do limite de 500): operação que sai do registro de replay é sinalizada; exportação infiel B/C é recusada; restaurar volta a permitir | `tests/integration/debugtools-compat.test.ts` | ✅ aprovado |
+| DBG-I-44 | DBG-I-44: com 60 inconsistências (> 50 guardadas) o relatório traz total real e a recusa usa a contagem REAL — demolir casa ocupada (+4) é recusado | `tests/integration/debugtools-integrity-guard.test.ts` | ✅ aprovado |
+| DBG-I-46 | DBG-I-46: compatibilidade — documento anterior (integrity só {ok, issues}) continua legível; a visão recalcula total; a recusa usa o estado, não o armazenado | `tests/integration/debugtools-integrity-guard.test.ts` | ✅ aprovado |
 | DBG-I-01 | DBG-I-01: sem DEBUGTOOLS_ENABLED tudo fica desativado e nada é gravado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-02 | DBG-I-02: NODE_ENV=development sozinho não habilita | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-03 | DBG-I-03: habilitado, mas uid fora da allowlist → 403 FORBIDDEN | `tests/integration/debugtools.test.ts` | ✅ aprovado |
@@ -603,9 +626,7 @@
 | DBG-I-41 | DBG-I-41: ações automáticas (OCCUPY, ARRIVE_*, SYNC_TIME_STAGE) e ações inválidas são recusadas sem mudar revisão | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-42 | DBG-I-42: desfazer reverte a ação; exportar/importar com replay reproduz a construção | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-43 | DBG-I-43: 5 cenários seguidos da MESMA cidade oficial com 4 inconsistências → cada um tem exatamente 4, sem acúmulo, sem cidadão duplicado e sem alterar o save oficial | `tests/integration/debugtools.test.ts` | ✅ aprovado |
-| DBG-I-44 | DBG-I-44: com 60 inconsistências (> 50 guardadas) o relatório traz total real e a recusa usa a contagem REAL — demolir casa ocupada (+4) é recusado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-45 | DBG-I-45: GET ?integrity=all pagina TODAS as inconsistências sob demanda, sem gravar nada; parâmetros validados; isolamento por usuário | `tests/integration/debugtools.test.ts` | ✅ aprovado |
-| DBG-I-46 | DBG-I-46: compatibilidade — documento anterior (integrity só {ok, issues}) continua legível; a visão recalcula total; a recusa usa o estado, não o armazenado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | ASU-01 | ASU-01: sem cenário, sourceNow é o próprio instante real (cidade oficial inalterada) | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | ASU-02 | ASU-02: pausado congela o instante virtual; em execução avança speed × tempo real | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | ASU-03 | ASU-03: reconciliação — aceita só o cenário ativo e revisão ≥ atual | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
@@ -712,7 +733,7 @@
 | UI-10 | UI-10 (KD-21): useGame é chamado em todo render, inclusive sem tile selecionado (regra dos hooks) | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 | UI-11 | UI-11 (KD-21): aberto → fechado → aberto no mesmo componente não quebra a ordem dos hooks | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 
-## Defeitos conhecidos (expected-failure) (14)
+## Defeitos conhecidos (expected-failure) (10)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -726,10 +747,6 @@
 | KD-12 | KD-12 regra desejada: MOVE aplica as mesmas restrições de terreno do BUILD | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
 | KD-19 | KD-19 evidência: a mensagem contém o caractere de substituição U+FFFD | `tests/regression/pending/server.test.ts` | ✅ aprovado |
 | KD-19 | KD-19 regra desejada: 'Nenhuma construção encontrada aqui.' em UTF-8 correto | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
-| KD-22 | KD-22 evidência: casa some, população derivada cai 4, os 4 moradores ficam (ainda empregados) e a integridade acusa 4 referentialIntegrity | `tests/regression/pending/server.test.ts` | ✅ aprovado |
-| KD-22 | KD-22 evidência (efeitos): órfãos retêm as vagas de emprego; moradores reais ficam desempregados, sem viagens de trabalho (veículos) e sem imposto de renda | `tests/regression/pending/server.test.ts` | ✅ aprovado |
-| KD-22 | KD-22 evidência (efeitos, atualizada no prompt 18): órfão empregado não fica mais preso em TO_WORK — sem casa não há rota, a viagem não começa; continua órfão (KD-22 aberto) e a lista de cidadãos não cresce sozinha | `tests/regression/pending/server.test.ts` | ✅ aprovado |
-| KD-22 | KD-22 regra desejada: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra) | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
 
 ## Distribuição dos defeitos remanescentes (consolidação da baseline)
 
@@ -740,7 +757,6 @@
 | KD-06 | 00.4 (antecipado da 07, D-13) | 🟠 falha esperada (defeito presente) |
 | KD-12 | 03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8) | 🟠 falha esperada (defeito presente) |
 | KD-19 | 03 | 🟠 falha esperada (defeito presente) |
-| KD-22 | 03 | 🟠 falha esperada (defeito presente) |
 
 ### Defeitos corrigidos e promovidos
 
@@ -750,6 +766,7 @@
 | KD-13 | 01 | UI-30, UI-31, UI-32, UI-33, UI-34 | ✅ aprovados |
 | KD-14 | 01 | PER-06, PER-07, PER-08 | ✅ aprovados |
 | KD-01 | 02 | CLK-14, CLK-15, CLK-16 | ✅ aprovados |
+| KD-22 | 02.1 (antecipado da 03) | CID-I-30, CID-I-31, CID-I-32, CID-I-33, CID-I-34, CID-I-35, CID-I-36, CID-I-37, CID-I-38, CID-I-39, CID-I-40 | ✅ aprovados |
 
 ## Fora do `pnpm test:matrix` — dependem de infraestrutura
 

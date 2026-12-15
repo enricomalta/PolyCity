@@ -21,6 +21,7 @@ import type { DocumentData, DocumentReference, Firestore, Transaction, UpdateDat
 import { adminDb } from "@/lib/firebase/admin"
 
 import { getBuilding } from "./buildings"
+import { assignCitizensToWorkplaces, removeResidentsOf } from "./residents"
 import { hasBuildingUtility } from "./utilityNetwork"
 import { clampTaxRate, type BudgetCoefficients, type BudgetFlow } from "./balance"
 
@@ -63,7 +64,6 @@ import {
 } from "@/lib/game/clock"
 
 import {
-  canCitizenWork,
   createCitizen,
   resolveCommuteStates,
   updateCitizenWorkStates,
@@ -479,124 +479,6 @@ function createHousehold(
   return citizens
 }
 
-function assignCitizensToWorkplaces(
-  citizens: Citizen[],
-  buildings: Building[],
-): Citizen[] {
-  const workplaces =
-    buildings.filter(
-      (building) => {
-        const def =
-          getBuilding(
-            building.type,
-          )
-
-        return (
-          !building.closed &&
-          def.category !==
-          "RESIDENTIAL" &&
-          def.jobs > 0
-        )
-      },
-    )
-
-  const employedByWorkplace =
-    new Map<
-      string,
-      number
-    >()
-
-  return citizens.map(
-    (citizen) => {
-      if (
-        !canCitizenWork(
-          citizen,
-        )
-      ) {
-        const {
-          workplaceBuildingId:
-          _oldWorkplaceBuildingId,
-          ...citizenWithoutWorkplace
-        } = citizen
-
-        return {
-          ...citizenWithoutWorkplace,
-          employed: false,
-          workState: "HOME",
-        }
-      }
-
-      let selectedWorkplace:
-        | Building
-        | undefined
-
-      for (
-        const workplace of workplaces
-      ) {
-        const current =
-          employedByWorkplace.get(
-            workplace.id,
-          ) ?? 0
-
-        const capacity =
-          getBuilding(
-            workplace.type,
-          ).jobs
-
-        if (
-          current <
-          capacity
-        ) {
-          selectedWorkplace =
-            workplace
-
-          break
-        }
-      }
-
-      if (
-        !selectedWorkplace
-      ) {
-        const {
-          workplaceBuildingId:
-          _oldWorkplaceBuildingId,
-          ...citizenWithoutWorkplace
-        } = citizen
-
-        return {
-          ...citizenWithoutWorkplace,
-          employed: false,
-          workState: "HOME",
-        }
-      }
-
-      const current =
-        employedByWorkplace.get(
-          selectedWorkplace.id,
-        ) ?? 0
-
-      employedByWorkplace.set(
-        selectedWorkplace.id,
-        current + 1,
-      )
-
-      const workplaceChanged =
-        citizen.workplaceBuildingId !==
-        selectedWorkplace.id
-
-      return {
-        ...citizen,
-        employed: true,
-        workplaceBuildingId:
-          selectedWorkplace.id,
-        workState:
-          workplaceChanged
-            ? "HOME"
-            : citizen.workState,
-      }
-    },
-  )
-}
 
 // Sprint 02.1 — montagem do documento de uma cidade NOVA, extraída sem mudança
 // de getOrCreateCityInTransaction para que o DebugTools crie cenários
@@ -1462,11 +1344,14 @@ async function applyActionRules(
       0,
     ))
 
-    doc.citizens =
-      assignCitizensToWorkplaces(
-        doc.citizens,
-        doc.buildings,
-      )
+    // KD-22 (antecipado da Sprint 03 para a 02.1): os moradores da construção
+    // demolida saem da cidade pela MESMA regra do VACATE, na mesma transação
+    // (nada de órfãos com homeBuildingId de construção inexistente). As vagas
+    // que eles ocupavam são redistribuídas; deslocamentos deles deixam de
+    // existir (o cliente cancela os veículos cujo cidadão sumiu do estado).
+    // Custos, reembolso (25%) e permissões da demolição: inalterados.
+    const removedIds = new Set([removed.id])
+    doc.citizens = removeResidentsOf(doc.citizens, doc.buildings, removedIds).citizens
 
     doc.updatedAt =
       new Date(
@@ -1958,18 +1843,8 @@ async function applyActionRules(
       occupied: false,
     }
 
-    doc.citizens =
-      doc.citizens.filter(
-        (citizen) =>
-          citizen.homeBuildingId !==
-          building.id,
-      )
-
-    doc.citizens =
-      assignCitizensToWorkplaces(
-        doc.citizens,
-        doc.buildings,
-      )
+    // Regra de desocupação residencial (lib/game/residents.ts), a mesma do DEMOLISH.
+    doc.citizens = removeResidentsOf(doc.citizens, doc.buildings, new Set([building.id])).citizens
 
     doc.updatedAt =
       new Date(

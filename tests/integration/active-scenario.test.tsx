@@ -588,20 +588,16 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
   })
 
   it("ASC-12 (integridade): 4 cidadãos órfãos da cidade oficial aparecem no cenário com origem 'já na cidade oficial'", async () => {
-    // Reproduz o defeito do motor real: DEMOLISH de residência ocupada não
-    // remove os moradores (lib/game/server.ts). Casa (5,11) com 4 moradores.
-    const buildings = familyTownBuildings({ occupied: true })
-    const house = buildings.find((b) => b.type === "HOUSE")!
+    // Save LEGADO: órfãos deixados pelo KD-22 antes da correção (a casa (5,11)
+    // já não existe, os 4 moradores continuam no documento). Desde a correção
+    // o DEMOLISH não cria mais órfãos (CID-I-30..40); saves antigos ainda podem
+    // tê-los até a reconciliação administrativa (lib/admin/orphanReconciliation.ts).
+    const town = familyTownBuildings({ occupied: true })
+    const house = town.find((b) => b.type === "HOUSE")!
+    const buildings = town.filter((b) => b.id !== house.id)
     const citizens = [1, 2, 3, 4].map((n) => citizen(`c${n}`, house.id))
     await boot({ buildings, citizens })
-    // Demolição pela ação OFICIAL do jogo (antes de qualquer cenário).
-    await doRoute(new URL("http://polycity.test/api/cities/me/actions"), "POST", { body: { type: "DEMOLISH", x: house.x, z: house.z } })
-    const officialCitizens = officialState().citizens
-    expect(officialCitizens.filter((c) => c.homeBuildingId === house.id)).toHaveLength(4)
-    // relê a oficial no jogo para a referência do diagnóstico
-    cleanup()
-    render(<GameTree />)
-    await settle()
+    expect(officialState().citizens.filter((c) => c.homeBuildingId === house.id)).toHaveLength(4)
     await createClone("Cópia com órfãos")
     expect(view().integrity.issues).toHaveLength(4)
     expect(view().integrity.issues.every((i) => i.code === "referentialIntegrity")).toBe(true)

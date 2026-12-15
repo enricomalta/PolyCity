@@ -769,31 +769,9 @@ describe("integridade: contagem real além do limite armazenado (prompt 14, exte
     return { house, seeded: seedCity(OWNER, { buildings, citizens: [...residents, ...orphans] }) }
   }
 
-  it("DBG-I-44: com 60 inconsistências (> 50 guardadas) o relatório traz total real e a recusa usa a contagem REAL — demolir casa ocupada (+4) é recusado", async () => {
-    enable()
-    freezeTime(T0)
-    const { house, seeded } = seedManyOrphans(60)
-    const officialBefore = readCity(OWNER)
-    const sb = await newSandbox(seeded.authorization, { name: "Muitos órfãos", origin: "cloneOwnCity" })
-    const integrity = sb.integrity as { ok: boolean; issues: unknown[]; total?: number; truncated?: boolean; storedLimit?: number }
-    expect(integrity.issues).toHaveLength(50) // lista guardada continua limitada (compatível)
-    expect(integrity).toMatchObject({ ok: false, total: 60, truncated: true, storedLimit: 50 })
-    // Com a contagem truncada, 50 → 50 passaria. Com a real, 60 → 64 é recusado.
-    const demolish = await run(seeded.authorization, sb, "buildings.demolish", { x: house.x, z: house.z })
-    expect(demolish.status).toBe(200)
-    expect(demolish.body.ok).toBe(false)
-    expect(demolish.body.error?.code).toBe("REJECTED")
-    expect(demolish.body.error?.message).toContain("60 → 64")
-    const after = (await getDebug(seeded.authorization, `?sandboxId=${sb.id}`)).body.sandbox as View
-    expect(after.state.buildings.some((b) => b.id === house.id)).toBe(true) // estado intacto
-    expect(after.state.citizens).toHaveLength(64)
-    expect((after.integrity as { total?: number }).total).toBe(60)
-    // Comando que não piora continua aceito; total segue real.
-    const ok = await run(seeded.authorization, after, "economy.adjustBalance", { mode: "set", amount: 1234 })
-    expect(ok.body.ok).toBe(true)
-    expect((ok.view.integrity as { total?: number }).total).toBe(60)
-    expect(readCity(OWNER)).toEqual(officialBefore) // oficial intacta, KD-22 não corrigido
-  })
+  // DBG-I-44 e DBG-I-46 (guarda "comando que piora a integridade é recusado,
+  // pela contagem REAL") foram para tests/integration/debugtools-integrity-guard.test.ts:
+  // o gatilho deles era o próprio KD-22 (DEMOLISH criava 4 órfãos), corrigido.
 
   it("DBG-I-45: GET ?integrity=all pagina TODAS as inconsistências sob demanda, sem gravar nada; parâmetros validados; isolamento por usuário", async () => {
     enable()
@@ -835,21 +813,5 @@ describe("integridade: contagem real além do limite armazenado (prompt 14, exte
     expect(fakeDb.writesTo(`debugSandboxes/${OWNER}__${sb.id}`).length).toBe(writesBefore)
   })
 
-  it("DBG-I-46: compatibilidade — documento anterior (integrity só {ok, issues}) continua legível; a visão recalcula total; a recusa usa o estado, não o armazenado", async () => {
-    enable()
-    freezeTime(T0)
-    const { house, seeded } = seedManyOrphans(55)
-    const sb = await newSandbox(seeded.authorization, { name: "Antigo", origin: "cloneOwnCity" })
-    const path = `debugSandboxes/${OWNER}__${sb.id}`
-    const doc = fakeDb.read<Record<string, unknown> & { integrity: { issues: unknown[] } }>(path)!
-    // Formato anterior ao prompt 14: sem total/truncated/storedLimit e lista truncada.
-    fakeDb.seed(path, { ...doc, integrity: { ok: false, issues: doc.integrity.issues.slice(0, 50) } })
-    const view = (await getDebug(seeded.authorization, `?sandboxId=${sb.id}`)).body.sandbox as View
-    expect(view.integrity.issues).toHaveLength(50)
-    expect((view.integrity as { total?: number }).total).toBe(55)
-    const demolish = await run(seeded.authorization, view, "buildings.demolish", { x: house.x, z: house.z })
-    expect(demolish.body.error?.code).toBe("REJECTED")
-    expect(demolish.body.error?.message).toContain("55 → 59")
-  })
 })
 

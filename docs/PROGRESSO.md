@@ -125,6 +125,21 @@
   - UI-51 e ASC-03/04/07 adaptados (mesmas verificações, sem digitar id e sem select de presets);
   - capturas de todas as categorias em `docs/screenshots/debugtools/redundancias/` (componente real com `/api/debug` simulado; `/game` exige login Firebase, indisponível no sandbox).
   - Vitest **640 + 6 falhas esperadas (646)**; `test:ci` APROVADO (build offline). PR para `newArena` aberto, **sem merge** (aguarda autorização).
+- **Merge do PR #19 (prompt 20):** `05fa203` na `newArena` (`gh pr merge 19 --merge`), CI pós-merge (run 49604958568) **9/9 aprovada**. **Não é homologação.** A interface reorganizada do DebugTools aguarda a validação do proprietário.
+- **Prompt 21: correção definitiva do KD-22 e reconciliação do save oficial** (KD-22 **antecipado da Sprint 03 para a 02.1**, tarefa isolada; PR aberto, **sem merge**):
+  - **Correção preventiva (motor real):** o `DEMOLISH` de residência remove os moradores pela **mesma regra do VACATE** (`lib/game/residents.ts` › `removeResidentsOf`, regra única também usada pelo VACATE). A remoção acontece na mesma escrita atômica da demolição, as vagas são redistribuídas e viagens e veículos do cidadão removido são cancelados pela reconciliação do tráfego. Custos, reembolso de 25% e permissões não mudaram. Vale para a cidade oficial e para os cenários (mesmo `applyActionToCityDoc`).
+  - **Reconciliação do save oficial (operação administrativa):**
+    - lógica em `lib/admin/orphanReconciliation.ts`, script do proprietário em `scripts/reconcile-orphans.mjs` e procedimento em `docs/RECONCILIACAO_KD22.md`;
+    - remove **só** os 36 cidadãos autorizados (`scripts/data/kd22-authorized-orphans.json`) que ainda estiverem órfãos;
+    - dry-run por padrão, backup integral local e no banco, transação com sha256 do diagnóstico, idempotente, com auditoria e restauração.
+    - **O agente não tem acesso ao Firestore de produção: nada foi executado no save oficial.** A execução fica com o proprietário, depois de conferir o dry-run.
+  - **Testes:**
+    - 21 novos: CID-I-30..40 (`integration/kd22-demolish`) e PER-R-01..10 (`integration/orphan-reconciliation`);
+    - KD-22 promovido: o `it.fails` virou CID-I-30 e as 3 evidências foram apagadas;
+    - ASC-12 usa um save legado com órfãos semeados;
+    - DBG-I-44 e DBG-I-46 foram para `integration/debugtools-integrity-guard`, onde o comando que piora a integridade é simulado, porque o gatilho deles era o próprio KD-22.
+  - Vitest **658 + 5 falhas esperadas (663)**: KD-03, KD-04, KD-06, KD-12 e KD-19 intactos.
+  - Regra permanente "Integridade referencial em operações sobre entidades" no `PROMPT_MESTRE.md`.
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
 
