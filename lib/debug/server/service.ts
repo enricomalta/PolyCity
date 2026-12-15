@@ -41,6 +41,8 @@ import {
   defaultFlowFreeze,
   defaultGodMode,
   integrityOf,
+  integrityCountOf,
+  allIntegrityIssuesOf,
   metricsOf,
   payloadToCity,
   sandboxSizeBytes,
@@ -286,6 +288,28 @@ export async function getSandbox(user: DecodedIdToken, sandboxId: string): Promi
   return { status: 200, body: { ok: true, sandbox: buildSandboxView(doc, Date.now()) } }
 }
 
+// Prompt 14 — TODAS as inconsistências do cenário, calculadas sob demanda a
+// partir do estado guardado e paginadas. Somente leitura (nada é gravado).
+export const INTEGRITY_PAGE_DEFAULT = 200
+export const INTEGRITY_PAGE_MAX = 500
+
+export async function getSandboxIntegrity(user: DecodedIdToken, sandboxId: string, rawOffset: string | null, rawLimit: string | null): Promise<DebugHttpResult> {
+  const access = resolveDebugAccess(user.uid)
+  const block = denied(access)
+  if (block) return block
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(sandboxId)) return fail(400, "INVALID", "sandboxId inválido.")
+  const offset = rawOffset === null ? 0 : Number(rawOffset)
+  const limit = rawLimit === null ? INTEGRITY_PAGE_DEFAULT : Number(rawLimit)
+  if (!Number.isInteger(offset) || offset < 0) return fail(400, "INVALID", "offset inválido (inteiro ≥ 0).")
+  if (!Number.isInteger(limit) || limit < 1 || limit > INTEGRITY_PAGE_MAX) return fail(400, "INVALID", `limit inválido (1–${INTEGRITY_PAGE_MAX}).`)
+  const doc = (await sandboxRef(adminDb(), user.uid, sandboxId).get()).data() as SandboxDoc | undefined
+  if (!doc) return fail(404, "NOT_FOUND", "Cenário não encontrado.")
+  const all = allIntegrityIssuesOf(doc)
+  const issues = all.slice(offset, offset + limit)
+  const nextOffset = offset + issues.length < all.length ? offset + issues.length : null
+  return { status: 200, body: { ok: true, sandboxId: doc.id, revision: doc.revision, total: all.length, offset, limit, nextOffset, issues } }
+}
+
 export async function exportScenario(user: DecodedIdToken, sandboxId: string): Promise<DebugHttpResult> {
   const access = resolveDebugAccess(user.uid)
   const block = denied(access)
@@ -420,7 +444,7 @@ async function executeGlobal(uid: string, envelope: DebugCommandEnvelope, def: C
       const subject = { money: sb.city.money, buildings: sb.city.buildings, citizens: sb.city.citizens }
       const invariants = profile.invariants.map((invId: InvariantId) => {
         const issues = checkInvariant(invId, subject)
-        return { id: invId, pass: issues.length === 0, issues: issues.slice(0, 5) }
+        return { id: invId, pass: issues.length === 0, issues: issues.slice(0, 5), total: issues.length }
       })
       sb.integrity = integrityOf(sb)
       const passed = replay.errors.length === 0 && results.every((r) => r.pass) && invariants.every((i) => i.pass)
@@ -500,7 +524,9 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
 
     const simulatedAt = virtualNowOf(sb, realNow)
     const next = structuredClone(sb)
-    const integrityBefore = integrityOf(sb).issues.length
+    // Contagem REAL recalculada do estado (nunca a lista armazenada, que é
+    // limitada a INTEGRITY_STORED_LIMIT itens) — prompt 14.
+    const integrityBefore = integrityCountOf(sb)
     const writes: { ref: DocumentReference; data: unknown }[] = []
     const deletes: DocumentReference[] = []
     let outcome: CommandOutcome
@@ -579,8 +605,9 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       }
 
       const integrity = integrityOf(next)
-      if (integrity.issues.length > integrityBefore) {
-        throw new DebugCommandError("REJECTED", `Comando recusado: violaria a integridade (${integrity.issues[0]?.message ?? "invariante"}).`)
+      const integrityAfter = integrityCountOf(next)
+      if (integrityAfter > integrityBefore) {
+        throw new DebugCommandError("REJECTED", `Comando recusado: violaria a integridade (${integrityBefore} → ${integrityAfter} inconsistência(s); ${integrity.issues[0]?.message ?? "invariante"}).`)
       }
       next.integrity = integrity
       if (def.mutates && !NON_REPLAYABLE_COMMANDS.has(def.id) && def.scope === "SANDBOX") {

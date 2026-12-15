@@ -194,7 +194,7 @@ Medido no Chromium com o HTML real do painel e o CSS do Tailwind compilado de `a
 - Com mais de 50 problemas, o indicador mostraria 50, e a recusa de comandos (que compara contagens) deixaria de perceber aumentos acima do teto.
 - Com 32 problemas o teto não se aplica.
 - O relatório JSON já calcula a contagem da oficial sem teto.
-- Guardar o total real no documento muda o contrato da `SandboxView` e depende de autorização.
+- Guardar o total real no documento muda o contrato da `SandboxView` e depende de autorização. → **Resolvido no prompt 14** (extensão aditiva autorizada; ver abaixo).
 
 ### Testes
 - **DBG-I-43** (servidor, `tests/integration/debugtools.test.ts`): 5 cenários da mesma oficial com 4 inconsistências. Cada um tem exatamente 4 e os mesmos 8 ids, sem duplicatas. O cenário anterior avança 1 dia e retoma entre as criações. Os documentos persistidos têm 4 cada. A oficial fica igual, com 0 escritas.
@@ -202,3 +202,49 @@ Medido no Chromium com o HTML real do painel e o CSS do Tailwind compilado de `a
 - **ASC-14:** 32 inconsistências, todas no DOM e dentro do contêiner rolável; barra limitada; roda não vaza; Copiar JSON leva as 32 com origem e contagem da oficial.
 - **ASU-08:** relatório JSON completo, com a contagem da oficial sem teto (60).
 - Vitest: **549 aprovados + 6 falhas esperadas (555)**; os 6 `it.fails` anteriores estão intactos.
+
+## Prompt 14 — merge do PR #15 e contagem real de integridade (extensão aditiva autorizada)
+
+- **Merge autorizado:** PR #15 → `newArena` com `--merge` (commit `94adc83`); CI pós-merge verde (run 49532543608, 9 jobs). **Não é homologação.**
+
+### Defeito latente confirmado: recusa por contagem truncada
+`checkIntegrity` guarda no máximo 50 itens, e a recusa de comandos comparava `issues.length` antes e depois. Com mais de 50 inconsistências, um comando que **piorava** a integridade passava: 50 → 50.
+- **Reproduzido:** DBG-I-44 e DBG-I-46 falham com a regra antiga. Num cenário com 60 órfãos, demolir uma casa ocupada (+4 órfãos) era **aceito**.
+- **Correção:** `integrityCountOf(sb)` recalcula a quantidade **real** do estado antes e depois; a recusa usa só esse número e informa "N → M" na mensagem.
+- **Diagnóstico de origem:** passou a comparar com a cidade oficial **completa** (`collectIntegrityIssues`). Antes, acima de 50, itens da oficial podiam aparecer como "surgiu no cenário".
+
+### Extensão aditiva do contrato (compatível)
+- **`IntegrityReport`:** novos campos opcionais `total`, `truncated` e `storedLimit`. `issues` continua limitada a 50, na mesma ordem.
+- **Documentos antigos:** a visão recalcula `total` do estado guardado.
+- **`GET /api/debug?sandboxId=ID&integrity=all&offset&limit`:** todas as inconsistências, calculadas sob demanda, paginadas (máximo de 500 por página) e somente leitura. Detalhes em `docs/DEBUGTOOLS_CONTRATOS.md` → Evolução.
+- **F4:**
+  - o indicador mostra o total **real**;
+  - com lista parcial, aparece "Mostrando 50 de N" + **Carregar todas (N)**;
+  - **Copiar JSON** busca todas as páginas antes de copiar (`complete`/`listed` no relatório).
+- **Fica igual:** formatos A, B e C, registro (02.1.1, 43 comandos), versão do schema, `firestore.rules` e dados oficiais.
+
+### Investigação pendente — 4 → 32 (decisão do proprietário)
+A ausência de reprodução automatizada (DBG-I-43, ASC-13) **não comprova** que o defeito não existe. O item continua **aberto**, como pendência 6 abaixo. Para retomar, é preciso:
+- o relatório **Copiar JSON** de cada cenário afetado (`byOrigin`, `official.issues`, `total`);
+- a sequência exata de ações entre as criações (demolições na oficial, abas, F5, importações).
+
+Nada foi corrigido nos dados oficiais, e o KD-22 segue para a Sprint 03.
+
+### Pendências (atualizadas)
+1. Compatibilidade retroativa de JSON em mudanças aditivas do registro.
+2. KD-22 (Sprint 03; saves existentes só com migração aprovada).
+3. Validação manual do cenário ativo (ROTEIRO §11, inclusive 11.17–11.20).
+4. E2E reais do DebugTools no navegador.
+5. Auditoria de redundâncias na interface.
+6. **Investigação 4 → 32 inconsistências: aberta, sem reprodução automatizada.**
+
+### Testes
+- **DBG-I-44:** 60 inconsistências. O relatório traz `total` 60, `truncated` e 50 itens guardados; demolir casa ocupada é **recusado** (60 → 64); comando neutro aceito; oficial intacta.
+- **DBG-I-45:** paginação com 130 inconsistências em 3 páginas de 50, sem itens repetidos.
+  - A primeira página é igual à lista guardada; o padrão traz tudo numa página.
+  - offset e limit inválidos dão 400; outro usuário recebe 404; com o DebugTools desativado, 403.
+  - Nada é gravado.
+- **DBG-I-46:** documento no formato anterior continua legível; `total` é recalculado; a recusa usa o estado.
+- **ASC-15:** 70 inconsistências. O indicador mostra 70 e a lista avisa "Mostrando 50 de 70"; Copiar JSON busca tudo (70, `complete`) e a lista passa a mostrar as 70.
+- **ASU-09:** `checkIntegrity` com total real, `integrityTotal` com relatórios antigos e diagnóstico de origem além de 50.
+- **Vitest: 554 aprovados + 6 falhas esperadas (560).**

@@ -119,9 +119,16 @@ ASC usa a árvore real do jogo (GameProvider, GameHUD, F4, indicador, Gabinete) 
 | ASC-12 | Integridade: 4 órfãos criados pela ação oficial DEMOLISH aparecem no cenário com origem "cidade oficial"; indicador recolhido por padrão, expande e mostra tipo, entidade e descrição de cada item real |
 | ASC-13 | (prompt 13) 5 cenários seguidos pela UI, inclusive com outro cenário ativo e rodando: exatamente as 4 inconsistências da oficial em cada um, mesmos ids sem duplicatas, indicador e lista = `debugSandboxes/*`.integrity, oficial intacta |
 | ASC-14 | (prompt 13) 32 inconsistências: todas no DOM dentro de contêiner rolável próprio (`dbg-state-details`, `overscroll-contain`), barra superior limitada (`max-h-[55%]`), roda não vaza do painel; Copiar JSON leva o relatório completo |
+| ASC-15 | (prompt 14) 70 inconsistências (> 50 guardadas): indicador com total real, aviso "Mostrando 50 de 70", Copiar JSON busca todas as páginas (`complete`), lista passa a 70 |
 | ASU-01..05 | `sourceNow` (sem cenário, pausado, velocidade), reconciliação por revisão, `sessionStorage` validado, relógio visual segue a fonte |
 | ASU-06..07 | `diagnoseIntegrityOrigin`: OFFICIAL_CITY / SCENARIO / UNKNOWN, sem alterar dados |
+| ASU-09 | (prompt 14) `checkIntegrity` com `total`/`truncated`/`storedLimit` reais; `integrityTotal` compatível com relatórios antigos; diagnóstico de origem com a oficial completa |
 | ASU-08 | `buildIntegrityReportJson`: todas as inconsistências, totais por código e origem, contagem da oficial sem o teto de 50 |
+
+DBG-I-44..46 (prompt 14):
+- **DBG-I-44:** a recusa usa a contagem real acima do limite de 50 guardados; com a regra antiga, demolir casa ocupada passava.
+- **DBG-I-45:** `GET ?integrity=all` paginado, validado, isolado e sem escrita.
+- **DBG-I-46:** documento no formato anterior continua legível, com `total` recalculado.
 
 DBG-I-43 (`tests/integration/debugtools.test.ts`, prompt 13): 5 cenários `cloneOwnCity` seguidos da mesma oficial com 4 inconsistências → 4 em cada um (resposta e documento persistido), 8 ids únicos iguais aos da oficial, cenário anterior avançado 1 dia entre as criações, `cities/{uid}` igual e sem escrita.
 
