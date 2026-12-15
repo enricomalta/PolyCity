@@ -28,6 +28,7 @@ normal, apague a evidência e atualize `docs/BASELINE_0.6.0.2.md` §9.4,
 | KD-03 | Spawn (`findVacantConnectedHouses`) ignora energia/água; o servidor recusa `OCCUPY` | `tests/regression/pending/pure-logic.test.ts` |
 | KD-12 | `MOVE` ignora a regra de terreno no servidor: leva construções para água/rocha por POST direto. O bloqueio só existe no cliente (`canPlace`). Análise completa em `docs/sprints/SPRINT_00.1.md` §7.3 | `tests/regression/pending/server.test.ts` |
 | KD-19 | Mensagem de "construção não encontrada" do `MOVE` com texto corrompido (U+FFFD) | `tests/regression/pending/server.test.ts` |
+| KD-22 | `DEMOLISH` de residência ocupada remove a casa e deixa os moradores com `homeBuildingId` inexistente (continuam empregados, ocupando vagas). Registrado na 02.1 a partir do cenário do proprietário; corresponde à regra já prevista acima ("Demolição residencial não deve deixar residentes órfãos"). Saves existentes com órfãos exigem reconciliação/migração **aprovada pelo proprietário** — nunca remoção silenciosa | `tests/regression/pending/server.test.ts` |
 
 **Escopo obrigatório do KD-12** (definido pelo proprietário):
 

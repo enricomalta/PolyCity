@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T00:06:59.608Z · Vitest: 549 aprovados, 0 falhos, 0 pulados, 549 no total.
+> Gerado em 2026-12-15T02:03:31.993Z · Vitest: 551 aprovados, 0 falhos, 0 pulados, 551 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -619,7 +619,7 @@
 | UI-10 | UI-10 (KD-21): useGame é chamado em todo render, inclusive sem tile selecionado (regra dos hooks) | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 | UI-11 | UI-11 (KD-21): aberto → fechado → aberto no mesmo componente não quebra a ordem dos hooks | `tests/unit/components/tile-inspector.dom.test.tsx` | ✅ aprovado |
 
-## Defeitos conhecidos (expected-failure) (10)
+## Defeitos conhecidos (expected-failure) (12)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -633,6 +633,8 @@
 | KD-12 | KD-12 regra desejada: MOVE aplica as mesmas restrições de terreno do BUILD | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
 | KD-19 | KD-19 evidência: a mensagem contém o caractere de substituição U+FFFD | `tests/regression/pending/server.test.ts` | ✅ aprovado |
 | KD-19 | KD-19 regra desejada: 'Nenhuma construção encontrada aqui.' em UTF-8 correto | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
+| KD-22 | KD-22 evidência: casa some, população derivada cai 4, os 4 moradores ficam (ainda empregados) e a integridade acusa 4 referentialIntegrity | `tests/regression/pending/server.test.ts` | ✅ aprovado |
+| KD-22 | KD-22 regra desejada: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra) | `tests/regression/pending/server.test.ts` | 🟠 falha esperada (defeito presente) |
 
 ## Distribuição dos defeitos remanescentes (consolidação da baseline)
 
@@ -643,6 +645,7 @@
 | KD-06 | 00.4 (antecipado da 07, D-13) | 🟠 falha esperada (defeito presente) |
 | KD-12 | 03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8) | 🟠 falha esperada (defeito presente) |
 | KD-19 | 03 | 🟠 falha esperada (defeito presente) |
+| KD-22 | 03 | 🟠 falha esperada (defeito presente) |
 
 ### Defeitos corrigidos e promovidos
 

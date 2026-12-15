@@ -32,6 +32,12 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Prompt 12
+- PR #13 integrado na `newArena` (`59e6d45`), CI pós-merge verde. Não é homologação.
+- Indicador de integridade do F4 clicável e recolhido por padrão; lista tipo, entidade e descrição de cada item de `sandbox.integrity.issues`.
+- Diagnóstico: os 4 `referentialIntegrity` do cenário do proprietário vêm da cidade oficial (DEMOLISH de residência ocupada). Registrado **KD-22** → Sprint 03 com `it.fails`. Nada corrigido.
+- Pendências registradas: compatibilidade retroativa de JSON aditivo, KD-22, validação manual do cenário ativo, E2E reais do DebugTools no navegador, auditoria de redundâncias da interface.
+
 ### Testes
 - Novos: DBG-01..25, DBG-I-01..39, CLK-29..31, UI-45..49. Matriz com a área "DebugTools (Sprint 02.1)".
 - Prompt 11: ASC-01..12 (árvore real do jogo + rotas reais), ASU-01..07, DBG-I-40..42. 544 aprovados + 5 falhas esperadas.

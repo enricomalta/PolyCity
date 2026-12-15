@@ -200,5 +200,5 @@ Pré-requisito: §9. Anotar antes o caixa, o nome e o horário da cidade oficial
 | 11.13 | Abrir `/game` em **outra aba** | A nova aba mostra a cidade oficial (o cenário é por aba) |
 | 11.14 | Na primeira aba: **Sair** no indicador | Volta à cidade oficial com caixa, nome, construções e via **iguais aos anotados**; o indicador some |
 | 11.15 | F5 na cidade oficial | Continua igual ao anotado (nada experimental foi gravado) |
-| 11.16 | F4 → selecionar o cenário de novo → resumo de integridade → detalhes | Cada problema mostra a invariante e a origem. Esperado pelo diagnóstico (reproduzido em ASC-12): os 4 relatados aparecem como "já na cidade oficial" (cidadão mora em construção inexistente). Se algum aparecer como "surgiu no cenário", anotar o texto. Nada é corrigido automaticamente |
+| 11.16 | F4 → selecionar o cenário de novo → abrir o resumo → clicar em "4 problema(s) de integridade" | A lista começa recolhida; ao clicar, cada problema mostra origem, tipo (`referentialIntegrity`), entidade (`c_…`) e descrição (`… mora em construção inexistente (b_bfdryauc)`). Esperado pelo diagnóstico (reproduzido em ASC-12): os 4 relatados aparecem como "já na cidade oficial" (cidadão mora em construção inexistente). Se algum aparecer como "surgiu no cenário", anotar o texto. Nada é corrigido automaticamente |
 

@@ -77,6 +77,7 @@ const KD_TARGET = {
   "KD-06": "00.4 (antecipado da 07, D-13)",
   "KD-12": "03 (todas as construções: terreno, ocupação e conectividade; sem relevo da 0.8)",
   "KD-19": "03",
+  "KD-22": "03",
 }
 // Corrigidos e promovidos (evidência apagada; regra desejada virou teste
 // normal). O estado vem do resultado real dos testes promovidos.

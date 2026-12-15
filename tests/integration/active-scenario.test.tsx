@@ -580,11 +580,27 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     expect(view().integrity.issues).toHaveLength(4)
     expect(view().integrity.issues.every((i) => i.code === "referentialIntegrity")).toBe(true)
     fireEvent.click(within(screen.getByTestId("dbg-state-summary")).getAllByRole("button")[0])
+    // Indicador clicável, recolhido por padrão (lista presente, mas oculta).
+    const toggle = screen.getByTestId("dbg-integrity-toggle")
+    expect(toggle.textContent).toContain("4 problema(s) de integridade")
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    expect(screen.getByTestId("dbg-integrity-details").hidden).toBe(true)
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute("aria-expanded")).toBe("true")
+    expect(screen.getByTestId("dbg-integrity-details").hidden).toBe(false)
     const rows = within(screen.getByTestId("dbg-integrity-details")).getAllByRole("listitem")
-    expect(rows).toHaveLength(4)
-    for (const row of rows) {
+    // As inconsistências REAIS de sandbox.integrity.issues, uma por linha.
+    expect(rows.map((r) => r.dataset.entity)).toEqual(view().integrity.issues.map((i) => i.entity))
+    for (const [n, row] of rows.entries()) {
+      const issue = view().integrity.issues[n]
       expect(row.dataset.origin).toBe("OFFICIAL_CITY")
-      expect(row.textContent).toContain("mora em construção inexistente")
+      expect(row.dataset.code).toBe("referentialIntegrity")
+      expect(row.textContent).toContain("referentialIntegrity") // tipo
+      expect(row.textContent).toContain(issue.entity!) // entidade afetada
+      expect(row.textContent).toContain(issue.message) // descrição
+      expect(issue.message).toContain(`mora em construção inexistente (${house.id})`)
     }
+    fireEvent.click(toggle)
+    expect(screen.getByTestId("dbg-integrity-details").hidden).toBe(true)
   })
 })

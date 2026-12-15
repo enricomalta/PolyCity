@@ -195,10 +195,11 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
             <span className={`truncate font-mono ${danger ? "text-red-300" : ""}`} title={v}>{v}</span>
           </div>
         ))}
-        <div className="col-span-2 text-[10px] text-muted-foreground">
-          {sb.integrity.ok ? "Integridade OK" : `${sb.integrity.issues.length} problema(s) de integridade`}
-        </div>
-        {sb.integrity.ok ? null : <IntegrityDetails issues={sb.integrity.issues} sandboxOrigin={sb.origin} />}
+        {sb.integrity.ok ? (
+          <div className="col-span-2 text-[10px] text-muted-foreground">Integridade OK</div>
+        ) : (
+          <IntegrityDetails issues={sb.integrity.issues} sandboxOrigin={sb.origin} />
+        )}
       </div>
     </div>
   )
@@ -212,17 +213,37 @@ const ORIGIN_LABEL = { OFFICIAL_CITY: "já na cidade oficial", SCENARIO: "surgiu
  * nada é corrigido nem escondido.
  */
 function IntegrityDetails({ issues, sandboxOrigin }: { issues: IntegrityIssue[]; sandboxOrigin: string }) {
+  // Recolhido por padrão: o resumo mostra só a contagem; um clique lista as
+  // inconsistências REAIS de `sandbox.integrity.issues` (nada filtrado).
+  const [open, setOpen] = useState(false)
   const official = useSyncExternalStore(subscribeOfficialIntegritySubject, getOfficialIntegritySubject, getServerOfficialIntegritySubject)
   const rows = useMemo(() => diagnoseIntegrityOrigin(issues, { sandboxOrigin, official }), [issues, sandboxOrigin, official])
   return (
-    <ul className="col-span-2 space-y-px" data-testid="dbg-integrity-details">
-      {rows.map((row, i) => (
-        <li key={`${row.issue.code}-${row.issue.entity ?? i}-${i}`} className="text-[9.5px] leading-snug" title={`${row.invariant}\n${row.explanation}`} data-origin={row.origin}>
-          <span className={`mr-1 rounded px-1 font-semibold ${row.origin === "OFFICIAL_CITY" ? "bg-sky-500/15 text-sky-300" : row.origin === "SCENARIO" ? "bg-red-500/15 text-red-300" : "bg-white/10 text-muted-foreground"}`}>{ORIGIN_LABEL[row.origin]}</span>
-          <span className="text-muted-foreground">{row.issue.message}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="col-span-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls="dbg-integrity-details"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1 rounded text-[10px] text-red-300 hover:bg-white/[0.04]"
+        data-testid="dbg-integrity-toggle"
+      >
+        <ChevronRight className={`size-3 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
+        {issues.length} problema(s) de integridade
+      </button>
+      <ul id="dbg-integrity-details" hidden={!open} className="mt-px space-y-0.5 pl-4" data-testid="dbg-integrity-details">
+        {rows.map((row, i) => (
+          <li key={`${row.issue.code}-${row.issue.entity ?? i}-${i}`} className="text-[9.5px] leading-snug" title={`${row.invariant}\n${row.explanation}`} data-origin={row.origin} data-code={row.issue.code} data-entity={row.issue.entity ?? ""}>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className={`rounded px-1 font-semibold ${row.origin === "OFFICIAL_CITY" ? "bg-sky-500/15 text-sky-300" : row.origin === "SCENARIO" ? "bg-red-500/15 text-red-300" : "bg-white/10 text-muted-foreground"}`}>{ORIGIN_LABEL[row.origin]}</span>
+              <span className="font-mono text-foreground/80">{row.issue.code}</span>
+              {row.issue.entity ? <span className="font-mono text-amber-300/90">{row.issue.entity}</span> : null}
+            </div>
+            <div className="text-muted-foreground">{row.issue.message}</div>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
