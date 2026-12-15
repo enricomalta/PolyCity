@@ -64,7 +64,7 @@
 - **Data:** 2026-12-14. **Base:** `newArena` @ `8e65c19` (merge do PR #10). **Autorização:** prompt 9 do proprietário (Sprint 02.1 entre a 02 e a 00.3; 53 sprints). A Sprint 00.3 **não** foi iniciada.
 - **Entregas (implementadas):**
   - painel **F4** (`components/debug/`), independente do F3; os dois podem ficar abertos; barra lateral por categoria, busca global sem acento, favoritos, histórico do cenário + console, inspetor de entidades, importação/exportação com prévia, snapshots, desfazer/refazer, minimizar/expandir/redimensionar;
-  - registros (`lib/debug/registry/`): **50 módulos** (10 implementados, 8 parciais, 32 bloqueados com sprint/versão/dependências/critério), 43 comandos (40 de servidor, 3 locais/visuais; `game.action` no prompt 11), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais, 8 bloqueados), 5 inspetores, 4 presets;
+  - registros (`lib/debug/registry/`): **50 módulos** (10 implementados, 8 parciais, 32 bloqueados com sprint/versão/dependências/critério), 44 comandos (41 de servidor, 3 locais/visuais; `game.action` no prompt 11, `traffic.completeTrips` no prompt 17), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais, 8 bloqueados), 5 inspetores, 4 presets;
   - rota `/api/debug` com autorização no servidor (`DEBUGTOOLS_ENABLED` exato + `DEBUGTOOLS_ALLOWED_UIDS`; `NODE_ENV` ignorado), allowlist de comandos e argumentos, limite de taxa, `commandId` idempotente, revisão esperada (409), histórico completo e limites de tamanho;
   - **cenários experimentais isolados** (`debugSandboxes/`, `debugSnapshots/`, `debugUsers/`): em branco, cópia somente leitura da própria cidade, importação de cenário; até 5 por usuário; cidades reais nunca recebem escrita;
   - motor de cenários (`lib/debug/server/engine.ts`) que reutiliza as regras do jogo (`reconcileCityDoc`, `applyActionToCityDoc`, `buildNewCityDoc`, `settleHousehold`, `cityDocToState`) — tempo (pausar, velocidade, ticks, avançar minutos→anos, ir para horário/dia com escolha das consequências), economia, balanceamento (7 coeficientes com efeito real), população sintética com integridade, felicidade com override explícito, construções, vias, God Mode, eventos e presets;
@@ -90,7 +90,7 @@
   - Contratos A, B e C e registro inalterados.
   - A investigação **4 → 32 continua aberta** (pendência 6).
   - Vitest **554 + 6 falhas esperadas (560)**.
-- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências: segue registrada. **Prompt 15:**
+- **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface; (6) investigação do aumento 4 → 32 inconsistências: **encerrada como KD-22 no prompt 16**. **Prompt 15:**
   - **Causa provável identificada pelo proprietário: KD-22 na cidade oficial.** Os órfãos estão em `b_bfdryauc` (4), `b_vkb4jw21` (24, era `LOW_INCOME_APARTMENT`) e `b_04jfnxw4` (4), e os números fecham: população 32 − 24 − 4 + 4 = 8, cidadãos 36 + 4 = 40.
   - **Efeitos dos órfãos verificados (nada corrigido):**
     - ficam com as vagas de emprego;
@@ -99,6 +99,15 @@
     - aparecem como trabalhadores no Gabinete e no Inspetor.
   - Encerramento formal a critério do proprietário.
   - Vitest **556 + 6 falhas esperadas (562)**.
+- **Merge do PR #17 (prompt 16):** `57c1085` na `newArena`, CI pós-merge verde. **Não é homologação.** **Pendência 6 (4 → 32) encerrada como KD-22** (Sprint 03; save oficial intocado). **Nova entrada separada: veículos infinitos** (ocorre também em cenário em branco, portanto não é KD-22).
+- **Prompt 17 (PR aberto, sem merge) — correções reais:**
+  - tráfego interno casa↔trabalho sem depender da borda; nada entre redes desconexas; imigração continua exigindo borda + energia + esgoto;
+  - veículos infinitos: novo ciclo de vida (`lib/game/trafficController.ts`) — um veículo por cidadão + finalidade, confirmação pelo estado do servidor, espera crescente após recusa, cancelamento quando a necessidade some, limite de 20 carros;
+  - ocupação, ida e volta no cenário: chegadas em **lote** pelo novo comando `traffic.completeTrips` (motor real, recusado com o cenário pausado, histórico acumulado; sem requisição por veículo). Extensão aditiva do registro (43 → 44); **versão 02.1.1 mantida — decisão pendente do proprietário**;
+  - pausa: nada nasce, carros param, nada é enviado; avanço manual respeita as opções e não retoma; velocidade dos carros acompanha a simulação;
+  - câmera: foco centraliza e enquadra a entidade (zoom adaptado à altura), descarta a inércia e preserva a navegação; recentralizar volta à pose inicial;
+  - 33 testes novos (CID-T-01..17, CID-V-01..06, UI-C-01..09, ASC-16); roteiro manual §12. Nenhum teste rodou em navegador real (cena 3D).
+  - Vitest **589 + 6 falhas esperadas (595)**.
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
 

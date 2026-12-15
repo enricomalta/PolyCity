@@ -135,9 +135,16 @@ function SceneProbe() {
   const visual = useDayNightVisual(g.city?.clockStartedAt ?? null)
   const sky = start === null ? null : getDayNightState(start, visualClockNow(start, frameNow))
   const road = g.state?.buildings.find((b) => b.id === ROAD_ID)
+  const [trips, setTrips] = useState("")
+  const sourceKey = g.source.kind === "scenario" ? g.source.id : "official"
+  const sendTrips = (key: string) => {
+    void g.completeTrips([{ key: "occupy:fx_house_5_11", purpose: "OCCUPY", x: 5, z: 11 }], key).then((d) => setTrips(d.delivered.join(",") || "none"))
+  }
   return (
     <div
       data-testid="scene-probe"
+      data-trips={trips}
+      data-population={String(g.state?.population ?? "")}
       data-source={g.source.kind}
       data-city={g.city?.name ?? ""}
       data-money={String(g.state?.money ?? "")}
@@ -154,6 +161,8 @@ function SceneProbe() {
       <button type="button" onClick={() => void g.occupyHouse(5, 11)}>sonda: carro chegou (OCCUPY)</button>
       <button type="button" onClick={() => void g.arriveWork("c1")}>sonda: chegou ao trabalho</button>
       <button type="button" onClick={() => void g.arriveHome("c1")}>sonda: chegou em casa</button>
+      <button type="button" onClick={() => sendTrips(sourceKey)}>sonda: lote de chegadas (TrafficSystem)</button>
+      <button type="button" onClick={() => sendTrips("outra-fonte")}>sonda: lote de outra fonte</button>
     </div>
   )
 }
@@ -735,5 +744,40 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     expect(screen.getByTestId("dbg-integrity-details").querySelectorAll("li")).toHaveLength(70)
     expect(screen.queryByTestId("dbg-integrity-partial")).toBeNull()
     expect(screen.getByText("Relatório copiado (70 problema(s)).")).toBeDefined()
+  })
+
+  it("ASC-16 (prompt 17): chegadas do tráfego no cenário saem em UM lote traffic.completeTrips; pausado recusa; fonte trocada não envia; oficial intacta", async () => {
+    await boot()
+    await createClone("Tráfego")
+    const writes = officialWrites()
+    const debugPosts = () => net.log.filter((e) => e.method === "POST" && e.path === "/api/debug").length
+    // Pausado (estado inicial): o servidor recusa e nada é registrado.
+    let posts = debugPosts()
+    fireEvent.click(screen.getByText("sonda: lote de chegadas (TrafficSystem)"))
+    await settle()
+    expect(probe().trips).toBe("none")
+    expect(debugPosts()).toBe(posts + 1)
+    expect(view().state.buildings.find((b) => b.id === "fx_house_5_11")?.occupied).toBeFalsy()
+
+    await runCommand("simulation.time", "time.resume")
+    const population = Number(probe().population)
+    posts = debugPosts()
+    fireEvent.click(screen.getByText("sonda: lote de chegadas (TrafficSystem)"))
+    await settle()
+    expect(debugPosts()).toBe(posts + 1) // um único comando para o lote
+    expect(probe().trips).toBe("occupy:fx_house_5_11")
+    expect(view().state.buildings.find((b) => b.id === "fx_house_5_11")?.occupied).toBe(true)
+    expect(Number(probe().population)).toBeGreaterThan(population) // HUD/estado do jogo = cenário
+    expect(view().history[0]).toMatchObject({ command: "traffic.completeTrips", result: "OK" })
+
+    // Lote de outra fonte (ex.: cidade oficial após a troca) nunca é enviado.
+    posts = debugPosts()
+    fireEvent.click(screen.getByText("sonda: lote de outra fonte"))
+    await settle()
+    expect(probe().trips).toBe("none")
+    expect(debugPosts()).toBe(posts)
+    expect(cityRequests().some((e) => e.method === "POST")).toBe(false)
+    expect(officialWrites()).toBe(writes)
+    expect(officialState().buildings.find((b) => b.id === "fx_house_5_11")?.occupied).toBeFalsy()
   })
 })

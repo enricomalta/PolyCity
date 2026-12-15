@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T12:17:03.831Z · Vitest: 562 aprovados, 0 falhos, 0 pulados, 562 no total.
+> Gerado em 2026-12-15T14:02:26.476Z · Vitest: 595 aprovados, 0 falhos, 0 pulados, 595 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -193,7 +193,7 @@
 | UTL-08 | UTL-08: [atual] conectividade ≠ capacidade — consumidor conectado conta mesmo com déficit | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
 | UTL-09 | UTL-09: fixture família conectada tem energia e saneamento na casa | `tests/unit/utilityNetwork.test.ts` | ✅ aprovado |
 
-## Cidadãos e tráfego (27)
+## Cidadãos e tráfego (50)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -206,6 +206,12 @@
 | CID-I-07 | CID-I-07: virada para a noite (18:00) faz quem está no trabalho voltar para casa | `tests/integration/citizens.test.ts` | ✅ aprovado |
 | CID-I-08 | CID-I-08: [atual] VACATE remove os moradores imediatamente (sem viagem de saída) | `tests/integration/citizens.test.ts` | ✅ aprovado |
 | CID-I-09 | CID-I-09: fechar o local de trabalho desemprega; reabrir reemprega | `tests/integration/citizens.test.ts` | ✅ aprovado |
+| CID-V-01 | CID-V-01: imigração → ocupação real → cidadãos e população no estado do cenário; sem nova mudança depois | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
+| CID-V-02 | CID-V-02: ciclo completo HOME → TO_WORK → WORK → TO_HOME → HOME → TO_WORK com pausa, avanço manual e retomada | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
+| CID-V-03 | CID-V-03: lotes consecutivos aceitos viram UMA entrada de histórico com contagens somadas | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
+| CID-V-06 | CID-V-06: exportar e reimportar com replay reproduz ocupação e chegadas (lotes entram no formato B) | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
+| CID-V-04 | CID-V-04: contrato — lote vazio, acima do limite, ações não permitidas e permissão de leitura são recusados | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
+| CID-V-05 | CID-V-05: ida e volta numa rede interna (sem ligação com a borda) via ações oficiais, sem tocar no cenário | `tests/integration/traffic-trips.test.ts` | ✅ aprovado |
 | CID-01 | CID-01: idade 0 → BABY | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
 | CID-01 | CID-01: idade 3 → BABY | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
 | CID-01 | CID-01: idade 4 → CHILD | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
@@ -224,6 +230,23 @@
 | CID-08 | CID-08: casa junto a estrada desconectada da borda não é destino | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
 | CID-09 | CID-09: rota casa→trabalho e trabalho→casa para cidadão empregado | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
 | CID-10 | CID-10: sem rota quando o trabalho está fechado ou o cidadão não está em trânsito | `tests/unit/citizens-traffic.test.ts` | ✅ aprovado |
+| CID-T-01 | CID-T-01: casa↔trabalho numa rede interna SEM ligação com a borda gera rota de ida e de volta | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-02 | CID-T-02: nenhuma viagem entre redes desconectadas | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-03 | CID-T-03: imigração exige borda E redes de energia/esgoto (não manda caminhão a casa sem infraestrutura) | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-04 | CID-T-04: um único veículo por cidadão+finalidade, mesmo com muitas tentativas | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-05 | CID-T-05: ida concluída → chave liberada; o cidadão em WORK não gera novo carro | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-06 | CID-T-06: chegada RECUSADA não vira respawn a cada 1–2 s — espera crescente até o teto | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-07 | CID-T-07: falha de ENTREGA (rede/limite) recoloca na fila até 3 vezes, depois vira espera | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-08 | CID-T-08: mudança de estado que elimina a necessidade cancela o carro (sem vazamento) | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-09 | CID-T-09: rua interrompida no meio do trajeto cancela o carro; destino demolido idem | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-10 | CID-T-10: mudança — casa ocupada após a chegada encerra o ciclo; casa ainda vaga entra em espera | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-17 | CID-T-17: quem ainda está TO_WORK após as 18:00 (ou TO_HOME após as 06:00) também recebe veículo | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-11 | CID-T-11: limite global de veículos e nenhuma entidade acumulada após 1000 ciclos | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-12 | CID-T-12: pausado — nada nasce, carros em movimento congelam, nada é enviado; retomar continua do mesmo ponto | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-13 | CID-T-13: chegadas na fila durante a pausa só saem após retomar | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-14 | CID-T-14: velocidade dos veículos acompanha a simulação (limitada a 0,5×–10×) | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-15 | CID-T-15: advanceAlongPath atravessa vários trechos num quadro e para no fim | `tests/unit/trafficController.test.ts` | ✅ aprovado |
+| CID-T-16 | CID-T-16: reset descarta carros, filas e esperas (troca oficial ↔ cenário) | `tests/unit/trafficController.test.ts` | ✅ aprovado |
 
 ## Política e serviços (8)
 
@@ -497,7 +520,7 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## DebugTools (Sprint 02.1) (95)
+## DebugTools (Sprint 02.1) (96)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -516,6 +539,7 @@
 | ASC-13 | ASC-13 (prompt 13): 5 cenários seguidos pela UI — inclusive com outro cenário ativo — mostram exatamente as 4 inconsistências da oficial; UI = backend; save oficial intacto | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | ASC-14 | ASC-14 (prompt 13): lista longa (32) fica inteira num contêiner rolável próprio; barra limitada; copiar JSON leva o relatório completo | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | ASC-15 | ASC-15 (prompt 14): 70 inconsistências (> 50 guardadas) — indicador mostra o total REAL; lista avisa que é parcial; Carregar todas e Copiar JSON trazem as 70 | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-16 | ASC-16 (prompt 17): chegadas do tráfego no cenário saem em UM lote traffic.completeTrips; pausado recusa; fonte trocada não envia; oficial intacta | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | DBG-I-01 | DBG-I-01: sem DEBUGTOOLS_ENABLED tudo fica desativado e nada é gravado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-02 | DBG-I-02: NODE_ENV=development sozinho não habilita | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-03 | DBG-I-03: habilitado, mas uid fora da allowlist → 403 FORBIDDEN | `tests/integration/debugtools.test.ts` | ✅ aprovado |
@@ -597,11 +621,20 @@
 | DBG-24 | DBG-24: limite de taxa por janela e por usuário | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-25 | DBG-25: matriz documenta todo módulo, comando, parâmetro e evento com o estado do registro | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 
-## UI e navegador (26)
+## UI e navegador (35)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
 | UI-40 | UI-40: o controlador dia/noite não usa clock.getDelta() e deriva o quadro do relógio compartilhado | `tests/unit/dayNight.test.ts` | ✅ aprovado |
+| UI-C-01 | UI-C-01: casa — alvo no centro da casa (com altura), câmera perto e casa centralizada | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-02 | UI-C-02: prédio grande/alto — distância maior que a da casa e o prédio inteiro enquadrado | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-03 | UI-C-03: estrada — a via tem prioridade sobre a rede elétrica do mesmo tile e o alvo fica no chão | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-04 | UI-C-04: entidades em regiões diferentes (cantos do mapa) — cada foco centraliza a sua entidade | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-05 | UI-C-05: a inércia de um arrasto anterior NÃO desloca a câmera depois do foco | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-06 | UI-C-06: navegação normal após o foco (arrastar gira em torno da entidade; rolar aproxima) | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-07 | UI-C-07: interação do usuário durante a transição cancela o foco (não briga com o jogador) | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-08 | UI-C-08: recentralizar volta à pose inicial (posição, alvo e distância) | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
+| UI-C-09 | UI-C-09: ângulo polar fora dos limites é corrigido; direção (azimute) atual preservada | `tests/unit/components/cameraFocus.dom.test.ts` | ✅ aprovado |
 | UI-41 | UI-41: anoitece sem resposta do servidor e re-renderiza só nos degraus (17:59 → 20:00) | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-42 | UI-42: após F5 (montagem nova) o estado é igual ao da cena que ficou aberta | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-43 | UI-43: sem cidade (clockStartedAt ausente ou inválido) fica no dia, como na baseline | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |

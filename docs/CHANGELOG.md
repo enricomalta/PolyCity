@@ -32,6 +32,15 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Prompt 17 — tráfego, ocupação no cenário, deslocamentos, pausa e câmera (correções reais)
+- **Corrigido — tráfego interno:** ida e volta do trabalho funcionam numa rede de ruas sem ligação com a borda (`lib/game/traffic.ts`); nenhuma viagem entre redes desconexas. Imigração continua exigindo borda, energia e esgoto (`findImmigrationTargets`).
+- **Corrigido — veículos infinitos** (também em cenário em branco; não é KD-22): novo `lib/game/trafficController.ts` com ciclo de vida único — um veículo por cidadão + finalidade (ou por casa na mudança), confirmação pelo estado do servidor, espera crescente após recusa (10 s → 10 min), cancelamento quando a necessidade some ou a rua é interrompida, atendimento de quem continua em trânsito após a virada do dia. `TrafficSystem.tsx` só desenha e agenda.
+- **Corrigido — ocupação, ida e volta no cenário ativo:** chegadas em lote pelo novo comando `traffic.completeTrips` (extensão aditiva; registro 43 → 44; `DEBUGTOOLS_REGISTRY_VERSION` mantido em 02.1.1 — **decisão pendente do proprietário**). Motor real, recusado com o cenário pausado, lotes consecutivos numa entrada de histórico, reexecutável no replay. Sem requisição por veículo; cidade oficial inalterada.
+- **Corrigido — pausa:** pausado, nada nasce, os carros param e nada é enviado; "Ir para horário"/"Avançar tempo" respeitam as opções e não retomam; velocidade dos carros acompanha a simulação (0,5×–10×).
+- **Corrigido — câmera:** "Focar câmera" centraliza e enquadra a entidade (alvo na altura do centro, zoom adaptado, azimute preservado, inércia descartada, transição de 450 ms cancelável); "Recentralizar" volta à pose inicial (`lib/game/cameraFocus.ts`).
+- **Registrado:** pendência 6 (4 → 32) encerrada como KD-22 (prompt 16); motivo de cenários começarem pausados; limitações do motor não alteradas (ver `docs/sprints/SPRINT_02.1.md`).
+- **Testes:** 33 novos (CID-T-01..17, CID-V-01..06, UI-C-01..09, ASC-16); PERF-05/07 passam a aceitar rotas internas extras mantendo as antigas idênticas. Vitest 589 + 6 falhas esperadas (595).
+
 ### Prompt 15 — evidências do 4 → 32 e efeitos dos órfãos (só documentação e evidência)
 - **Registrado:** evidências do proprietário. As 32 inconsistências vêm de três residências demolidas na cidade oficial: `b_bfdryauc` (4), `b_vkb4jw21` (24, `LOW_INCOME_APARTMENT`) e `b_04jfnxw4` (4). Isso é o KD-22, não duplicação de cenários.
 - **Verificado:** efeitos dos órfãos sobre empregos (retêm vagas), deslocamentos e veículos (não geram carros; travam em `TO_WORK`), orçamento (impostos de renda e consumo zerados) e interface (Gabinete e Inspetor os contam como trabalhadores). São 2 evidências novas em `tests/regression/pending/server.test.ts`.

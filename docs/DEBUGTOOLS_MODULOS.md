@@ -7,7 +7,7 @@
 
 | Categoria | Id | Módulo | Estado | Sprint | Versão | Dependências | Comandos | Critério de desbloqueio / controles bloqueados |
 |---|---|---|---|---|---|---|---|---|
-| DebugTools | `debug.sandboxes` | Cenários experimentais | ✅ implementado | 02.1 | 0.7.0 | 01, 02 | `sandbox.create`, `sandbox.rename`, `sandbox.recalculate`, `sandbox.delete`, `game.action` | — |
+| DebugTools | `debug.sandboxes` | Cenários experimentais | ✅ implementado | 02.1 | 0.7.0 | 01, 02 | `sandbox.create`, `sandbox.rename`, `sandbox.recalculate`, `sandbox.delete`, `game.action`, `traffic.completeTrips` | — |
 | DebugTools | `debug.godmode` | God Mode | ✅ implementado | 02.1 | 0.7.0 | debug.sandboxes | `godMode.set` | — |
 | DebugTools | `debug.events` | Eventos experimentais | 🟡 parcial | 02.1 | 0.7.0 | debug.sandboxes | `event.trigger` | Cada sprint desbloqueia os eventos da sua mecânica. |
 | DebugTools | `debug.snapshots` | Snapshots, desfazer e refazer | 🟡 parcial | 02.1 | 0.7.0 | debug.sandboxes | `snapshot.create`, `snapshot.restore`, `snapshot.delete`, `history.undo`, `history.redo` | Rebobinar por replay exige o log de eventos e os contratos temporais da 00.4.<br>🔒 Rebobinar para instante simulado arbitrário (replay) (00.4) |
@@ -71,6 +71,7 @@ Executor `server` = rota `/api/debug`, só em cenário experimental. Executor `c
 | `sandbox.delete` | `debug.sandboxes` | server | SANDBOX | `debug:sandbox` | sim | não | — |
 | `sandbox.recalculate` | `debug.sandboxes` | server | SANDBOX | `debug:read` | não | não | — |
 | `game.action` | `debug.sandboxes` | server | SANDBOX | `debug:sandbox` | sim | sim | action: json (GameAction validada por `lib/game/validation.ts`; OCCUPY/ARRIVE_*/SYNC_TIME_STAGE recusadas) — usado pelo próprio jogo com cenário ativo, sem formulário no F4 |
+| `traffic.completeTrips` | `debug.sandboxes` | server | SANDBOX | `debug:sandbox` | sim | não | batch: json `{ "trips": [...] }` (1–40 ações OCCUPY / ARRIVE_WORK / ARRIVE_HOME validadas por `lib/game/validation.ts`, aplicadas pelo motor real) — lote de chegadas do tráfego do jogo com cenário ativo (prompt 17); recusado com o relógio pausado; lotes consecutivos viram uma entrada no histórico; sem formulário no F4 |
 | `time.pause` | `simulation.time` | server | SANDBOX | `debug:sandbox` | sim | não | — |
 | `time.resume` | `simulation.time` | server | SANDBOX | `debug:sandbox` | sim | não | — |
 | `time.setSpeed` | `simulation.time` | server | SANDBOX | `debug:sandbox` | sim | não | speed: select |

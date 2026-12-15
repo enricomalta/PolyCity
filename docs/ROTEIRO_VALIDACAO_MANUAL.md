@@ -187,7 +187,7 @@ Pré-requisito: §9. Anotar antes o caixa, o nome e o horário da cidade oficial
 |---|---|---|
 | 11.1 | F4 → Cenários → criar **cópia da minha cidade** | Mapa, nome (barra superior), caixa, população e relógio passam a ser os do cenário; indicador "Cenário · nome · Dia N hh:mm · pausado · Sair" aparece no canto inferior direito |
 | 11.2 | Fechar o F4 (F4 ou ×) | O jogo continua no cenário; o indicador permanece |
-| 11.3 | Com o cenário **pausado**, esperar 1 min | Relógio do HUD e do indicador e o céu não mudam; carros e câmera continuam animando |
+| 11.3 | Com o cenário **pausado**, esperar 1 min | Relógio do HUD e do indicador e o céu não mudam; **carros parados no lugar** (prompt 17) e nenhum carro novo; câmera, menus e Inspetor continuam funcionando |
 | 11.4 | Tempo → **Retomar**; depois velocidade **10×** | 1×: 1 min de jogo por segundo real. 10×: 10 min de jogo por segundo; o indicador mostra "10×" |
 | 11.5 | Pausar; preset **Entardecer (18:00)** | HUD 18:00, céu de entardecer e janelas acendendo conforme a Sprint 02 |
 | 11.6 | Economia → ajustar caixa +1000 | HUD mostra o novo caixa na hora |
@@ -205,4 +205,29 @@ Pré-requisito: §9. Anotar antes o caixa, o nome e o horário da cidade oficial
 | 11.18 | (prompt 13) Clicar em **Copiar JSON** e colar num editor | O JSON tem `total` igual ao indicador, uma entrada por problema, `byOrigin` e `official.issues`. Se `byOrigin.SCENARIO` for maior que 0, enviar o JSON ao desenvolvimento |
 | 11.19 | (prompt 13) Criar 2 ou 3 cenários "Cópia da minha cidade" seguidos **sem mexer na cidade oficial** entre eles | Todos mostram o mesmo número de problemas da oficial (não aumenta a cada criação). Se aumentar sem demolição na oficial, enviar o JSON de cada um |
 | 11.20 | (prompt 14) Num cenário com mais de 50 problemas (se houver), abrir a lista | O indicador mostra o número **real**; a lista avisa "Mostrando 50 de N" e **Carregar todas** traz as N; **Copiar JSON** traz `total` = `listed` = N e `complete: true` |
+
+## 12. Prompt 17 — tráfego interno, veículos infinitos, ocupação no cenário, deslocamentos, pausa e câmera (AGUARDANDO VALIDAÇÃO)
+
+Pré-requisito: DebugTools habilitado para a conta (como no §11). Anotar antes o caixa, a população e o número de cidadãos da **cidade oficial** (F3) para conferir no fim. Nada aqui altera a cidade oficial.
+
+| # | Passo | Esperado |
+|---|---|---|
+| 12.1 | F4 → Cenários → criar cenário **em branco** | O cenário abre **pausado** (ver §12.15) com 2 casas, 2 ruas e 1 loja, sem borda nem redes. Nenhum caminhão de mudança aparece (falta borda e infraestrutura) |
+| 12.2 | Construir uma rua da casa até a **borda** do mapa, uma usina e uma caixa d'água ao lado da rua, e rede elétrica e esgoto ligando as fontes à rua da casa | Com o cenário pausado, **nenhum** caminhão nasce |
+| 12.3 | Tempo → **Retomar** | Um caminhão entra pela borda e vai até a casa; ao chegar, a casa fica ocupada, o HUD mostra a população maior e o histórico do F4 registra "Deslocamentos concluídos: 1 mudança(s)…". **Não** chegam novos caminhões para a mesma casa |
+| 12.4 | Esperar até o dia (ou Pausar → "Ir para horário" 06:00 → Retomar) | O adulto empregado sai de carro de casa para a loja (só com rua até a loja: construir uma rua ao lado dela se faltar) e, ao chegar, passa a WORK (Inspetor/F3). O histórico acumula os lotes numa só linha ("— N lotes acumulados") |
+| 12.5 | Pausar com carros andando | Os carros **param no lugar**; nenhum carro novo; o relógio para |
+| 12.6 | Ainda pausado: "Ir para horário" **18:00** | O relógio vai a 18:00, o cenário **continua pausado**, os moradores passam a TO_HOME, mas **nenhum** carro sai até retomar |
+| 12.7 | Ainda pausado: "Ir para horário" 06:00 com **Processar cidadãos** desmarcado | Relógio avança; os moradores **não** mudam de estado (opção respeitada) |
+| 12.8 | Retomar; depois velocidade **5×** | Os carros voltam a andar do ponto em que pararam; em 5× andam mais rápido (limite visual de 10×); as chegadas completam o ciclo HOME → TO_WORK → WORK → TO_HOME → HOME |
+| 12.9 | Num cenário (cópia ou em branco), montar uma rede de ruas **sem ligação com a borda** contendo uma casa ocupada e um local de trabalho | Os moradores vão e voltam do trabalho por essa rede. Uma casa vaga nessa rede **não** recebe caminhão (imigração exige borda) |
+| 12.10 | Colocar o trabalho numa rede de ruas **separada** da casa | Nenhum carro tenta ir de uma rede à outra |
+| 12.11 | Interromper (fechar/demolir) uma rua no meio do caminho de um carro | O carro some; nenhum carro novo tenta a rota interrompida; após reabrir, as viagens voltam |
+| 12.12 | Deixar o cenário rodando 10 min em 10× | O número de carros não cresce sem parar (máx. 20) e não há caminhões repetidos para a mesma casa |
+| 12.13 | Inspetor do F4 → **Focar câmera** numa casa, num prédio alto (ex.: usina ou prédio de alta renda), numa rua e numa construção no canto oposto do mapa | Cada foco centraliza a entidade, aproxima para casas e afasta para prédios altos (prédio inteiro visível); depois do foco, arrastar, girar, zoom e WASD funcionam normalmente; arrastar durante a transição cancela o foco. **Recentralizar** volta à vista inicial |
+| 12.14 | Repetir 12.13 na **cidade oficial** (sair do cenário) e repetir 12.9 com a cidade oficial se ela tiver uma rede interna | Mesmo comportamento |
+| 12.15 | — | **Por que o cenário começa pausado:** `freshState` cria todo cenário com `sim.paused: true`, e restaurar snapshot ou importar também pausam. Assim o início é determinístico (o estado não muda enquanto o jogador se orienta, e o replay parte do mesmo instante). Basta **Retomar** |
+| 12.16 | Sair do cenário; F5 | Caixa, população e cidadãos da cidade oficial **iguais aos anotados** |
+
+Se algum passo falhar: anotar o passo, o horário do jogo e o texto do histórico do F4, e enviar o **Copiar JSON** do cenário.
 

@@ -114,16 +114,22 @@ ASC usa a árvore real do jogo (GameProvider, GameHUD, F4, indicador, Gabinete) 
 | ASC-07 | (11, 12) Sair volta à cidade oficial intacta (relida do servidor); nada experimental gravado; fechar o F4 não descarrega |
 | ASC-08 | (13) Requisição pendente antiga é descartada; resposta após sair não reativa o cenário |
 | ASC-09 | (13) Outra aba altera o cenário → esta sincroniza; revisão velha → 409 sem aplicar duas vezes; escopo por aba |
-| ASC-10 | (13) OCCUPY/ARRIVE_* e SYNC_TIME_STAGE não saem com cenário ativo; voltam a funcionar na oficial |
+| ASC-10 | (13) OCCUPY/ARRIVE_* e SYNC_TIME_STAGE **avulsas** não saem com cenário ativo; voltam a funcionar na oficial (no cenário, as chegadas do tráfego saem em lote — ASC-16) |
 | ASC-11 | F5 na mesma aba reabre o cenário; cenário excluído → volta à oficial |
 | ASC-12 | Integridade: 4 órfãos criados pela ação oficial DEMOLISH aparecem no cenário com origem "cidade oficial"; indicador recolhido por padrão, expande e mostra tipo, entidade e descrição de cada item real |
 | ASC-13 | (prompt 13) 5 cenários seguidos pela UI, inclusive com outro cenário ativo e rodando: exatamente as 4 inconsistências da oficial em cada um, mesmos ids sem duplicatas, indicador e lista = `debugSandboxes/*`.integrity, oficial intacta |
 | ASC-14 | (prompt 13) 32 inconsistências: todas no DOM dentro de contêiner rolável próprio (`dbg-state-details`, `overscroll-contain`), barra superior limitada (`max-h-[55%]`), roda não vaza do painel; Copiar JSON leva o relatório completo |
 | ASC-15 | (prompt 14) 70 inconsistências (> 50 guardadas): indicador com total real, aviso "Mostrando 50 de 70", Copiar JSON busca todas as páginas (`complete`), lista passa a 70 |
+| ASC-16 | (prompt 17) Chegadas do tráfego com cenário ativo saem em **um** comando `traffic.completeTrips`; pausado → recusado sem gravar; retomado → casa ocupada e população maior no estado do jogo; lote de outra fonte não é enviado; oficial intacta |
 | ASU-01..05 | `sourceNow` (sem cenário, pausado, velocidade), reconciliação por revisão, `sessionStorage` validado, relógio visual segue a fonte |
 | ASU-06..07 | `diagnoseIntegrityOrigin`: OFFICIAL_CITY / SCENARIO / UNKNOWN, sem alterar dados |
 | ASU-09 | (prompt 14) `checkIntegrity` com `total`/`truncated`/`storedLimit` reais; `integrityTotal` compatível com relatórios antigos; diagnóstico de origem com a oficial completa |
 | ASU-08 | `buildIntegrityReportJson`: todas as inconsistências, totais por código e origem, contagem da oficial sem o teto de 50 |
+
+Prompt 17 — tráfego e câmera (fora do prefixo DBG, agrupados nas áreas da matriz):
+- **CID-T-01..17** (`tests/unit/trafficController.test.ts`): rotas internas sem borda, redes desconexas, imigração só com borda + redes, um veículo por chave, confirmação pelo estado, espera crescente, falha de entrega, cancelamentos, limite de 20, sem acúmulo em 1000 ciclos, pausa, velocidade, quem continua em trânsito após a virada.
+- **CID-V-01..06** (`tests/integration/traffic-trips.test.ts`): controlador real × `/api/debug` e `/api/cities` reais — cenário em branco com infraestrutura construída pelas ações reais (ocupação, cidadãos, população), ciclo completo de ida e volta com pausa, avanço manual e retomada, histórico acumulado, validação do lote, cidade oficial com rede interna, exportar/replay.
+- **UI-C-01..09** (`tests/unit/components/cameraFocus.dom.test.ts`): foco/enquadramento com câmera e OrbitControls reais (inércia real).
 
 DBG-I-44..46 (prompt 14):
 - **DBG-I-44:** a recusa usa a contagem real acima do limite de 50 guardados; com a regra antiga, demolir casa ocupada passava.

@@ -310,6 +310,40 @@ function setPolicy(sb: SandboxState, mutate: (policy: CityPolicy) => void, realN
   return runAction(sb, { type: "SET_POLICY", policy }, realNow)
 }
 
+
+// ---------------------------------------------------------------------------
+// Prompt 17 — lote de chegadas do tráfego (traffic.completeTrips)
+// ---------------------------------------------------------------------------
+export const MAX_TRIPS_PER_BATCH = 40
+export const TRAFFIC_TRIP_ACTIONS: ReadonlySet<GameAction["type"]> = new Set(["OCCUPY", "ARRIVE_WORK", "ARRIVE_HOME"])
+type TripAction = Extract<GameAction, { type: "OCCUPY" | "ARRIVE_WORK" | "ARRIVE_HOME" }>
+
+/** `batch` = `{ trips: [...] }` (argumentos `json` do registro são objetos). */
+export function parseTripBatch(batch: unknown): TripAction[] {
+  const raw = batch && typeof batch === "object" && !Array.isArray(batch) ? (batch as { trips?: unknown }).trips : undefined
+  if (!Array.isArray(raw) || raw.length === 0) throw new DebugCommandError("INVALID", "batch.trips: lista não vazia de ações OCCUPY / ARRIVE_WORK / ARRIVE_HOME.")
+  if (raw.length > MAX_TRIPS_PER_BATCH) throw new DebugCommandError("INVALID", `batch.trips: no máximo ${MAX_TRIPS_PER_BATCH} chegadas por lote.`)
+  return raw.map((item, index) => {
+    const validation = validateGameAction(item)
+    if (validation.kind !== "valid" || !TRAFFIC_TRIP_ACTIONS.has(validation.action.type)) {
+      throw new DebugCommandError("INVALID", `batch.trips[${index}]: somente OCCUPY, ARRIVE_WORK ou ARRIVE_HOME válidos.`)
+    }
+    return validation.action as TripAction
+  })
+}
+
+export interface TripCounts {
+  occupy: number
+  work: number
+  home: number
+  rejected: number
+  batches: number
+}
+
+export function tripSummary(c: TripCounts): string {
+  return `Deslocamentos concluídos: ${c.occupy} mudança(s), ${c.work} chegada(s) ao trabalho, ${c.home} chegada(s) em casa${c.rejected ? `; ${c.rejected} recusada(s)` : ""}${c.batches > 1 ? ` — ${c.batches} lotes acumulados` : ""}.`
+}
+
 export interface ApplyContext {
   realNow: number
   commit: string
@@ -579,6 +613,38 @@ async function applyCommandInner(
       if (action.type === "RENAME_CITY") sb.name = sb.city.name
       const at = "x" in action && "z" in action ? `${String(action.x)}:${String(action.z)}` : null
       return { message: `${action.type}: ${result.message ?? "ok"}`, entity: at, parameter: "money", oldValue: before, newValue: sb.city.money }
+    }
+    case "traffic.completeTrips": {
+      const trips = parseTripBatch(args.batch)
+      const v = syncClock(sb, realNow)
+      const counts = { occupy: 0, work: 0, home: 0, rejected: 0, batches: 1 }
+      const refusals: string[] = []
+      for (const action of trips) {
+        const label = action.type === "OCCUPY" ? `OCCUPY ${action.x}:${action.z}` : `${action.type} ${action.citizenId}`
+        if (action.type === "OCCUPY") {
+          const target = sb.city.buildings.find((b) => b.x === action.x && b.z === action.z)
+          if (target && sb.city.citizens.length + getBuilding(target.type).population > SANDBOX_MAX_CITIZENS) {
+            counts.rejected++
+            refusals.push(`${label}: limite de ${SANDBOX_MAX_CITIZENS} cidadãos do cenário`)
+            continue
+          }
+        }
+        // Ação REAL do motor (mesma validação da cidade oficial).
+        const result = await applyActionToCityDoc(sb.city, action, v, writesInto(sb.city), engineOptionsFor(sb))
+        if (!result.success) {
+          counts.rejected++
+          refusals.push(`${label}: ${result.message ?? "recusada"}`)
+          continue
+        }
+        if (action.type === "OCCUPY") counts.occupy++
+        else if (action.type === "ARRIVE_WORK") counts.work++
+        else counts.home++
+      }
+      pinUnlimitedMoney(sb)
+      if (counts.occupy + counts.work + counts.home === 0) {
+        throw new DebugCommandError("REJECTED", `Nenhuma chegada registrada (${counts.rejected} recusada(s)): ${refusals.slice(0, 3).join("; ")}.`)
+      }
+      return { message: tripSummary(counts), parameter: "trips", oldValue: null, newValue: counts }
     }
     case "roads.setWear": {
       syncClock(sb, realNow)

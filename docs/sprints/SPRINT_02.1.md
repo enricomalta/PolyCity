@@ -236,7 +236,7 @@ Nada foi corrigido nos dados oficiais, e o KD-22 segue para a Sprint 03.
 3. Validação manual do cenário ativo (ROTEIRO §11, inclusive 11.17–11.20).
 4. E2E reais do DebugTools no navegador.
 5. Auditoria de redundâncias na interface.
-6. **Investigação 4 → 32 inconsistências: aberta, sem reprodução automatizada.**
+6. **Investigação 4 → 32 inconsistências: aberta, sem reprodução automatizada.** _(Encerrada como KD-22 no prompt 16 — ver abaixo.)_
 
 ### Testes
 - **DBG-I-44:** 60 inconsistências. O relatório traz `total` 60, `truncated` e 50 itens guardados; demolir casa ocupada é **recusado** (60 → 64); comando neutro aceito; oficial intacta.
@@ -294,3 +294,73 @@ Evidência executável em `tests/regression/pending/server.test.ts` ("KD-22 evid
 - 2 novas evidências do KD-22, que **passam** e documentam o comportamento atual. Elas mudam junto com a correção na Sprint 03.
 - Nenhum novo `it.fails`: as **6 falhas esperadas** seguem as mesmas.
 - Vitest: **556 aprovados + 6 falhas esperadas (562)**.
+
+## Prompt 16 — merge do PR #17 e encerramento da pendência 6
+
+- PR #17 integrado à `newArena` (`57c1085`), com CI verde, por autorização do proprietário.
+- **Pendência 6 (4 → 32): ENCERRADA como KD-22.** As evidências do prompt 15 fecham aritmeticamente com demolições de residências ocupadas na cidade oficial; não há duplicação na criação de cenários. A correção da regra segue planejada para a Sprint 03 (KD-22). O save oficial não foi alterado e nenhum cidadão foi removido ou realojado.
+- **Nova entrada, separada do KD-22: veículos infinitos.** Relato do proprietário: caminhões de mudança e carros reaparecem sem parar, **inclusive em cenários em branco** (sem órfãos), portanto a causa não é o KD-22. Investigado e corrigido no prompt 17 (abaixo).
+
+## Prompt 17 — correções reais: tráfego, ocupação, deslocamentos, pausa e câmera
+
+### Causa raiz por defeito (identificada no código; os testes abaixo exercitam cada caminho corrigido)
+| # | Defeito | Causa raiz |
+|---|---|---|
+| 1 | Tráfego interno dependia da borda | `findWorkTripRoutes`/`findReturnTripRoutes` exigiam que a rua da casa estivesse no conjunto `reachable`, calculado por BFS **a partir da borda**. Uma rede interna nunca gerava ida/volta, e o cidadão ficava em `TO_WORK` para sempre. A mesma exigência é correta só para a **imigração** (OCCUPY no servidor: borda + redes) |
+| 2 | Veículos infinitos (também em cenário em branco) | (a) A chave do caminhão de mudança era apagada na chegada e a recusa do servidor era "dispare e esqueça": se a ocupação não era registrada, um caminhão novo saía a cada 1–2 s, para sempre. (b) Caminhões iam a casas **sem energia/esgoto**, que o servidor sempre recusa. (c) Viagens de trabalho eram identificadas por **casa**, não por cidadão; as de volta nem entravam na lista de chaves válidas. (d) Sem espera após recusa. (e) O agendador só atendia a finalidade do estágio do dia; quem ainda estava `TO_WORK` após as 18:00 (ou `TO_HOME` após as 06:00), estado que o motor mantém de propósito, nunca recebia carro |
+| 3 | Ocupação não registrada no cenário | Bloqueio duplo do PR #13: no cliente, `occupyHouse`/`arriveWork`/`arriveHome` retornavam cedo com cenário ativo; no servidor, `game.action` recusa ações automáticas. O caminhão chegava, nada era gravado, e o defeito 2 gerava outro caminhão |
+| 4 | Ida/volta não concluíam | Mesmo bloqueio do item 3 para ARRIVE_WORK/ARRIVE_HOME, somado ao item 2(e) |
+| 5 | Carros com o cenário pausado | O agendador de geração e o movimento dos carros ignoravam pausa e velocidade. "Ir para horário" com o cenário pausado roda o motor (`reconcileCityDoc` → `updateCitizenWorkStates`), os estados viravam `TO_WORK` e o cliente gerava carros, mesmo pausado |
+| 6 | Foco da câmera | O foco só deslocava câmera e alvo no plano XZ: a distância (zoom) ficava a anterior, o alvo ficava no chão (prédios altos cortados) e a inércia do OrbitControls (amortecimento) continuava movendo a vista após o salto. "Recentralizar" transladava para (0,0) sem restaurar a distância e o ângulo iniciais |
+
+### Correções
+- **`lib/game/traffic.ts`:** ida/volta só exigem que casa e trabalho estejam na **mesma rede de ruas abertas** (qualquer par de ruas vizinhas conectadas; o par antigo é tentado primeiro, então as rotas que já existiam são idênticas — PERF-05/07). Novo `findImmigrationTargets`: casas vagas alcançáveis pela borda **e** com energia e esgoto (mesma regra do OCCUPY do servidor). Viagens entre redes desconexas não existem.
+- **`lib/game/trafficController.ts` (novo, isomórfico):** ciclo de vida único de cada deslocamento — necessidade → origem/destino válidos → rota → **um** veículo por chave (`occupy:<casa>`, `work:<cidadão>`, `home:<cidadão>`) → movimento → chegada em fila → envio em lote → confirmação **pelo estado devolvido pelo servidor**. Necessidade atendida libera a chave; recusa gera espera crescente (10 s, dobrando, até 10 min); falha de entrega reenvia até 3 vezes. Mudança de estado que elimina a necessidade, rua interrompida ou destino demolido cancelam o veículo. Pausado: nada nasce, nada anda, nada é enviado. Velocidade dos carros = velocidade da simulação (0,5×–10×). Limite global de 20 carros.
+- **`components/game/TrafficSystem.tsx`:** só desenha e agenda; remontado ao trocar de fonte (veículo de uma fonte nunca chega na outra).
+- **Conclusão no estado ativo, em lote:** com cenário ativo, as chegadas saem num **único** comando `traffic.completeTrips` a cada 2,5 s (até 20 por lote; o servidor aceita até 40) — nunca uma requisição por veículo. O servidor aplica cada ação com o **motor real** (mesma validação da cidade oficial), recusa tudo com o cenário pausado e acumula lotes consecutivos numa entrada de histórico. A cidade oficial mantém as ações individuais de sempre (`performAction`), sem mudança de contrato. `game.action` continua recusando ações automáticas avulsas.
+- **Pausa:** controlada pela fonte ativa (`source.paused`/`source.speed`); "Ir para horário"/"Avançar tempo" continuam respeitando as opções de processamento e **não** retomam o relógio.
+- **Câmera (`lib/game/cameraFocus.ts`, novo):** o foco identifica a entidade do tile (construção > via > rede > tile), mira o **centro** (inclusive a altura), calcula a distância que enquadra a entidade (esfera envolvente × margem de contexto, dentro dos limites), preserva o azimute atual com o ângulo polar dentro dos limites, descarta a inércia antes da transição (450 ms) e restaura o amortecimento no fim. Interação do usuário cancela a transição. "Recentralizar" volta à pose inicial.
+
+### Decisões de arquitetura
+- Mesma mecânica do jogo oficial no cenário; dados isolados; nenhuma mecânica desligada por segurança.
+- Autoridade no servidor: o cliente só **informa** chegadas; o motor valida e decide. A confirmação no cliente é pelo estado devolvido.
+- Revisões e idempotência: o lote é um comando comum do `/api/debug` (envelope, `commandId`, transação, limite de taxa, revisão).
+- Sem requisição por veículo; nenhuma dependência nova do Firestore (compatível com PostgreSQL) nem da Sprint 00.4.
+- **Contrato:** extensão aditiva `traffic.completeTrips` (registro 43 → 44). **Versão do registro mantida em 02.1.1 — decisão pendente do proprietário** (ver `docs/DEBUGTOOLS_CONTRATOS.md`, "Evolução").
+
+### Por que cenários novos começam pausados
+`freshState` cria todo cenário com `sim.paused: true`, e restaurar snapshot ou importar também pausam. O objetivo é um início determinístico: nada muda enquanto o jogador se orienta, e o replay parte do mesmo instante. Basta **Retomar**.
+
+### Testes (33 novos; nenhum `it.fails` alterado)
+| Requisito | Testes |
+|---|---|
+| 1. Tráfego interno sem borda | CID-T-01, CID-V-05 (cidade oficial), PERF-05 (rotas internas extras) |
+| 2. Redes desconexas | CID-T-02 |
+| 3. Ocupação no cenário em branco | CID-V-01 (cenário em branco + infraestrutura construída pelas ações reais), ASC-16 |
+| 4. Conclusão da ida | CID-T-05, CID-V-02, CID-V-05 |
+| 5. Conclusão da volta | CID-V-02, CID-T-17 |
+| 6. Prevenção de veículos infinitos | CID-T-04, -06, -07, -08, -09, -10, -11 |
+| 7. Pausa com carros em movimento | CID-T-12, -13, CID-V-02 |
+| 8. Avanço manual pausado | CID-V-02 (06:00 e 18:00, com e sem processar cidadãos) |
+| 9. Retomar | CID-T-12, CID-V-02 |
+| 10. Velocidades | CID-T-14, CID-V-02 (2× e 5×) |
+| 11. Foco e enquadramento | UI-C-01..09 (câmera e OrbitControls reais do three.js, com inércia real) |
+| 12. Cidade oficial preservada | CID-V-01, -02, -05, ASC-16 |
+| 13. Sem regressões | suíte completa |
+| Contrato do lote | CID-V-03 (histórico), CID-V-04 (validação), CID-V-06 (exportar/replay) |
+
+**Execução:** os testes de integração usam o controlador real contra as rotas reais (`/api/debug`, `/api/cities`) e o motor real, com Firestore em memória; ASC-16 usa a árvore real do jogo (GameProvider, HUD, F4) em DOM simulado; UI-C usa câmera e OrbitControls reais em jsdom (UI-C-05 falha se o descarte da inércia for removido). **Nada disso rodou num navegador real**: a cena 3D com cenário ativo exige o fluxo E2E com Firebase Emulator (Java), indisponível no ambiente. No navegador real (Chromium headless, build de produção) rodou só o smoke E2E-01..04: **4/4 aprovados**, inclusive E2E-04, que entra em `/game` como convidado e monta a cena com o novo `TrafficSystem`/`CameraController` sem erro de página — isso prova que não quebra, não que o comportamento esteja correto. Validação visual manual: `docs/ROTEIRO_VALIDACAO_MANUAL.md` §12.
+
+Vitest: **589 aprovados + 6 falhas esperadas (595)**.
+
+### Pendências e limitações
+1. Compatibilidade retroativa de JSON em mudanças aditivas do registro — agora com a decisão da versão do `traffic.completeTrips`.
+2. KD-22 (Sprint 03; saves existentes só com migração aprovada).
+3. Validação manual: ROTEIRO §11 e §12.
+4. E2E reais no navegador (cena 3D).
+5. Auditoria de redundâncias do DebugTools (ex.: Inspetor de entidade duplicado) — **etapa separada e obrigatória** para a homologação da 02.1; não misturada a esta correção.
+6. ~~4 → 32~~ — encerrada como KD-22 (prompt 16).
+7. **Limitação do motor (não alterada):** cidadão empregado cujo trabalho não tem rua ligada à casa (ou fica numa rede separada) fica em `TO_WORK` sem carro — não gera tráfego nem requisições, mas não conclui. Mudar isso é regra de jogo (proposta ao proprietário).
+8. **Limitação do motor (não alterada):** avançar o tempo com "Processar cidadãos" desmarcado através da virada de estágio (06:00/18:00) não aplica a virada aos moradores até a próxima virada processada (a opção é respeitada literalmente).
+9. A cidade oficial continua enviando uma ação por chegada (comportamento anterior, inalterado); lote também na oficial exigiria mudar o contrato da API de cidades — candidato à Sprint 00.4, se o proprietário quiser.
+10. Lotes de tráfego entram no `commandLog` (limite de 500 por cenário) e podem antecipar o corte do log em sessões longas; o replay continua determinístico enquanto o log está completo.

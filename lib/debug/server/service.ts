@@ -48,8 +48,10 @@ import {
   sandboxSizeBytes,
   sandboxStateOf,
   syncClock,
+  tripSummary,
   virtualNowOf,
   type CommandOutcome,
+  type TripCounts,
   type SandboxDoc,
   type SandboxOrigin,
   type SandboxState,
@@ -150,6 +152,35 @@ function historyEntry(
     origin: envelope.origin,
     scope: `sandbox:${sb.id}`,
   }
+}
+
+// Prompt 17 — comandos automáticos e frequentes (lotes de chegadas do
+// tráfego) não podem expulsar do histórico os comandos do proprietário: lotes
+// consecutivos com o mesmo resultado viram UMA entrada, com contagens somadas.
+const COALESCED_HISTORY_COMMANDS: ReadonlySet<string> = new Set(["traffic.completeTrips"])
+
+function isTripCounts(value: unknown): value is TripCounts {
+  if (!value || typeof value !== "object") return false
+  const v = value as Record<string, unknown>
+  return ["occupy", "work", "home", "rejected", "batches"].every((k) => typeof v[k] === "number")
+}
+
+function pushHistory(list: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
+  const last = list[list.length - 1]
+  if (last && COALESCED_HISTORY_COMMANDS.has(entry.command) && last.command === entry.command && last.result === entry.result) {
+    if (entry.result === "OK" && isTripCounts(last.newValue) && isTripCounts(entry.newValue)) {
+      const merged: TripCounts = {
+        occupy: last.newValue.occupy + entry.newValue.occupy,
+        work: last.newValue.work + entry.newValue.work,
+        home: last.newValue.home + entry.newValue.home,
+        rejected: last.newValue.rejected + entry.newValue.rejected,
+        batches: last.newValue.batches + entry.newValue.batches,
+      }
+      return [...list.slice(0, -1), { ...entry, newValue: merged, message: tripSummary(merged) }]
+    }
+    return [...list.slice(0, -1), entry]
+  }
+  return pushCapped(list, entry, MAX_HISTORY)
 }
 
 /** Firestore recusa `undefined`; o histórico guarda só valores JSON. */
@@ -509,6 +540,13 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       throw new DebugCommandError("CONFLICT", `O cenário mudou (revisão ${sb.revision}, esperada ${envelope.expectedRevision}). Recarregue antes de repetir.`)
     }
 
+    // Prompt 17: a pausa controla TODOS os sistemas dependentes do tempo —
+    // chegadas automáticas do tráfego não são registradas com o relógio
+    // pausado (nada é gravado; o jogo reenvia depois da retomada).
+    if (def.id === "traffic.completeTrips" && sb.sim.paused) {
+      throw new DebugCommandError("REJECTED", "Cenário pausado: chegadas automáticas só são registradas com o relógio em execução.")
+    }
+
     // ---- leituras adicionais (antes de qualquer escrita) ----
     let snapshotToRead: string | null = null
     if (def.id === "snapshot.restore") snapshotToRead = String(envelope.args.snapshotId)
@@ -616,7 +654,7 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       next.revision = sb.revision + 1
       next.updatedAt = new Date(realNow).toISOString()
       next.recentCommandIds = pushCapped(next.recentCommandIds, envelope.commandId, MAX_RECENT_COMMAND_IDS)
-      next.history = pushCapped(next.history, historyEntry(next, envelope, def, realNow, simulatedAt, "OK", outcome, []), MAX_HISTORY)
+      next.history = pushHistory(next.history, historyEntry(next, envelope, def, realNow, simulatedAt, "OK", outcome, []))
       if (sandboxSizeBytes(next) > MAX_SANDBOX_BYTES) throw new DebugCommandError("LIMIT", "O cenário excederia o limite do documento (≈900 KB). Reduza a população ou o histórico.")
       tx.set(ref, jsonSafe(next))
       for (const w of writes) tx.set(w.ref, jsonSafe(w.data as Record<string, unknown>))
@@ -628,7 +666,7 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       // registrados (repetir o mesmo commandId devolve "duplicado").
       const logged = structuredClone(sb)
       logged.recentCommandIds = pushCapped(logged.recentCommandIds, envelope.commandId, MAX_RECENT_COMMAND_IDS)
-      logged.history = pushCapped(logged.history, historyEntry(logged, envelope, def, realNow, simulatedAt, "REJECTED", null, [err.message]), MAX_HISTORY)
+      logged.history = pushHistory(logged.history, historyEntry(logged, envelope, def, realNow, simulatedAt, "REJECTED", null, [err.message]))
       tx.set(ref, jsonSafe(logged))
       return { status: 200, body: { ok: false, error: { code: err.code, message: err.message }, sandbox: jsonSafe(buildSandboxView(logged, realNow)) } }
     }
