@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronRight, Play, Star } from "lucide-react"
 
 import { GOD_MODE_RULES } from "@/lib/debug/registry"
@@ -54,7 +54,7 @@ export function Switch({ id, checked, onChange, disabled, label }: { id?: string
   )
 }
 
-function ArgInput({ arg, value, onChange, idPrefix }: { arg: ArgDef; value: unknown; onChange: (v: unknown) => void; idPrefix: string }) {
+function ArgInput({ arg, value, onChange, idPrefix, allowed }: { arg: ArgDef; value: unknown; onChange: (v: unknown) => void; idPrefix: string; allowed?: readonly string[] }) {
   const id = `${idPrefix}-${arg.name}`
   const label = (
     <label htmlFor={id} className="truncate text-[10px] text-muted-foreground" title={argTooltip(arg)}>
@@ -72,7 +72,7 @@ function ArgInput({ arg, value, onChange, idPrefix }: { arg: ArgDef; value: unkn
   } else if (arg.type === "select") {
     control = (
       <select id={id} value={String(value ?? "")} onChange={(e) => onChange(e.target.value)} className={`${fieldCls} w-full min-w-0`}>
-        {(arg.options ?? []).map((o) => (
+        {(arg.options ?? []).filter((o) => !allowed || allowed.includes(o.value)).map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
@@ -138,8 +138,11 @@ export function CommandForm({
   onRun,
   preset,
   compact = false,
-  hint,
   defaultOpen,
+  bound,
+  boundArgNames,
+  allowedOptions,
+  highlight = false,
 }: {
   def: CommandDef
   disabled?: boolean
@@ -150,31 +153,46 @@ export function CommandForm({
   preset?: Record<string, unknown>
   /** Sem argumentos visíveis: renderiza como botão de ação rápida. */
   compact?: boolean
-  /** Valor atual relacionado ao comando (ex.: caixa, velocidade). */
-  hint?: string | null
   defaultOpen?: boolean
+  /**
+   * Argumentos preenchidos AUTOMATICAMENTE pela entidade selecionada no
+   * inspetor do módulo (auditoria de redundâncias): não viram campos e não
+   * exigem digitar identificador. `label` descreve o alvo.
+   */
+  bound?: { args: Record<string, unknown>; label: string } | null
+  /** Nomes dos argumentos ligados à entidade (ocultos mesmo sem seleção). */
+  boundArgNames?: readonly string[]
+  /** Restringe as opções exibidas de um argumento `select` (ex.: eventos sem equivalente). */
+  allowedOptions?: Readonly<Record<string, readonly string[]>>
+  /** Destino de busca/favoritos: o próprio formulário é destacado (nunca uma cópia). */
+  highlight?: boolean
 }) {
   const [args, setArgs] = useState<Record<string, unknown>>(() => initialArgs(def, preset))
   const [result, setResult] = useState<CommandResult | null>(null)
   const [running, setRunning] = useState(false)
-  const visibleArgs = def.args.filter((a) => a.type !== "json")
-  const [open, setOpen] = useState(Boolean(defaultOpen ?? preset))
+  const visibleArgs = def.args.filter((a) => a.type !== "json" && !boundArgNames?.includes(a.name) && !(bound && a.name in bound.args))
+  const [open, setOpen] = useState(Boolean(defaultOpen ?? highlight))
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (highlight) rootRef.current?.scrollIntoView?.({ block: "nearest" })
+  }, [highlight])
   const godOption = def.id === "godMode.set" ? GOD_MODE_RULES[String(args.option)] : null
   const tooltip = `${def.description}\n${commandTechLine(def)}`
 
   const run = async () => {
     setRunning(true)
-    const clean = Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined && v !== ""))
+    const clean = Object.fromEntries(Object.entries({ ...args, ...(bound?.args ?? {}) }).filter(([, v]) => v !== undefined && v !== ""))
     const r = await onRun(clean)
     setResult(r)
     setRunning(false)
   }
 
-  const runTitle = disabled ? disabledReason : running ? "Executando…" : `Executar: ${def.label}`
+  const runTitle = disabled ? disabledReason : running ? "Executando…" : `Executar: ${def.label}${bound ? ` — ${bound.label}` : ""}`
+  const ring = highlight ? " ring-1 ring-amber-500/40" : ""
 
   if (compact || visibleArgs.length === 0) {
     return (
-      <div className="group inline-flex items-center" data-testid={`dbg-command-${def.id}`}>
+      <div ref={rootRef} className={`group inline-flex items-center rounded${ring}`} data-testid={`dbg-command-${def.id}`} data-highlight={highlight || undefined}>
         <button
           type="button"
           disabled={disabled || running}
@@ -195,12 +213,11 @@ export function CommandForm({
   }
 
   return (
-    <div className={`group rounded-md ${open ? "bg-white/[0.04]" : "hover:bg-white/[0.03]"}`} data-testid={`dbg-command-${def.id}`}>
+    <div ref={rootRef} className={`group rounded-md ${open ? "bg-white/[0.04]" : "hover:bg-white/[0.03]"}${ring}`} data-testid={`dbg-command-${def.id}`} data-highlight={highlight || undefined}>
       <div className="flex items-center gap-1 px-1 py-0.5">
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} title={tooltip} className="flex min-w-0 flex-1 items-center gap-1 text-left">
           <ChevronRight className={`size-3 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
           <span className="truncate text-[11px] font-medium text-foreground">{def.label}</span>
-          {hint ? <span className="ml-auto shrink-0 truncate pl-2 font-mono text-[10px] text-sky-300/90">{hint}</span> : null}
         </button>
         <button type="button" onClick={onToggleFavorite} title={favorite ? "Remover dos favoritos" : "Adicionar aos favoritos"} aria-pressed={favorite} className={`rounded p-0.5 ${favorite ? "text-amber-400" : "text-muted-foreground/0 group-hover:text-muted-foreground"} hover:text-amber-400`}>
           <Star className={`size-3 ${favorite ? "fill-amber-400" : ""}`} />
@@ -217,8 +234,13 @@ export function CommandForm({
         </button>
       </div>
       <div hidden={!open} className="px-1.5 pb-1.5 pl-5">
+        {bound ? (
+          <div className="truncate py-0.5 text-[10px] text-muted-foreground" data-testid="dbg-bound-target" title="Preenchido pela seleção do inspetor deste módulo">
+            Alvo: <span className="text-foreground/90">{bound.label}</span>
+          </div>
+        ) : null}
         {visibleArgs.map((a) => (
-          <ArgInput key={a.name} idPrefix={def.id} arg={a} value={args[a.name]} onChange={(v) => setArgs((cur) => ({ ...cur, [a.name]: v }))} />
+          <ArgInput key={a.name} idPrefix={def.id} arg={a} value={args[a.name]} allowed={allowedOptions?.[a.name]} onChange={(v) => setArgs((cur) => ({ ...cur, [a.name]: v }))} />
         ))}
         {godOption ? (
           <div className="mt-1 rounded border border-amber-500/30 bg-amber-500/5 px-1.5 py-1 text-[10px] leading-snug text-amber-200/90">

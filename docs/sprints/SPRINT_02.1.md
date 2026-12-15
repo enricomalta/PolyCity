@@ -411,3 +411,23 @@ Vitest: **623 aprovados + 6 falhas esperadas (629)**.
 - **Mantido** o tratamento de cidadãos sem rota **também para os órfãos do KD-22**, sem exceção que os deixe indefinidamente em `TO_WORK`.
 - **HOME não é prova de residência válida:** `workState` é só o estado de deslocamento. A integridade (`referentialIntegrity`, `lib/debug/invariants.ts`) confere `homeBuildingId` contra as construções e não lê `workState` — os órfãos em HOME continuam acusados ("mora em construção inexistente"). O Inspetor de cidadãos do F4 passou a conferir a moradia e mostra "(inexistente — inconsistência de integridade)", "(não residencial…)" ou "(marcada como vazia…)" ao lado do id. Testes: CID-R-07 (órfão em HOME/TO_WORK/WORK/TO_HOME sempre acusado; sem casa nunca volta a TO_WORK), evidência KD-22 (os 24 órfãos em HOME todos acusados pela integridade, rota oficial real), UI-51 (Inspetor).
 - Seis falhas esperadas preservadas. Merge autorizado com `--merge`; hash e CI pós-merge em `docs/PROGRESSO.md`.
+
+### Prompt 20 — correção definitiva das redundâncias do DebugTools
+- **Problema confirmado:** o mesmo Inspetor (abas Cidadãos/Construções/Vias/Bairros/Chunks, com comandos de construções) aparecia em Cidade › Bairros, População, Construções e Trânsito › Vias e manutenção. A auditoria completa encontrou mais 16 redundâncias. Lista R-01..R-17 e matriz do local único em `docs/DEBUGTOOLS_MODULOS.md` §0.
+- **Correção:** `components/debug/organization.ts` define o local de cada comando:
+  - formulário no módulo dono;
+  - controle de painel;
+  - rodapé;
+  - equivalente;
+  - interno do jogo.
+
+  Também define os parâmetros (tabela do módulo dono), os eventos (equivalentes → comando de domínio) e o seletor de entidade de cada módulo, além das ligações entidade → argumentos (`ENTITY_BINDINGS`). O inspetor é por tipo e sem abas. Comandos ligados à entidade usam a seleção sem digitar id, e uma seleção inválida desabilita o comando com o motivo. Busca e favoritos navegam até o original e o destacam (`data-highlight`).
+- **Sem mudanças em:** motor, contratos JSON, persistência, segurança, save oficial e testes móveis/WebKit. A versão do registro continua 02.1.2: a regra de versionamento cobre comandos, parâmetros, opções e formatos de argumento, nenhum deles mudou, e o servidor continua aceitando `time.step`, os 4 eventos, `game.action` e `traffic.completeTrips`. Só mudaram metadados de interface (`ModuleDef.commands`, `lockedControls`, comandos do inspetor de construções, descrição de `services.operations`).
+- **Testes:**
+  - DBG-30..37 (`tests/unit/debugtools-organization.test.ts`);
+  - UI-52..58 (`tests/unit/components/debugtools-organization.dom.test.tsx`), que renderiza todas as categorias com cenário carregado;
+  - UI-51 e ASC-03/04/07 adaptados.
+
+  Vitest 640 + 6 falhas esperadas (646). Typecheck, lint e build aprovados.
+- **Regra permanente:** "Funcionalidade com local único no DebugTools" no `PROMPT_MESTRE.md`.
+- **Status:** AGUARDANDO VALIDAÇÃO.

@@ -32,7 +32,31 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
-### Diretriz de responsividade (proprietário, 2026-12-04) — só documentação
+### Correção definitiva das redundâncias do DebugTools (prompt 20)
+- **Local único por funcionalidade** (`components/debug/organization.ts`, fonte única). O inspetor genérico com abas Cidadãos/Construções/Vias/Bairros/Chunks, que aparecia em quatro módulos, virou um inspetor de **um** tipo por módulo, sem abas e sem comandos de outro domínio. Chunks ficam sem seletor até a 17.1.
+- **Entidade selecionada usada automaticamente:**
+  - Demolir e Fechar/abrir usam x, z da construção;
+  - Definir desgaste usa a via, com o desgaste atual pré-preenchido;
+  - Desocupar residência usa a residência do cidadão, recusada se inexistente ou não residencial (KD-22).
+- **Busca e favoritos** só navegam até o controle original e o destacam. Antes, renderizavam cópias dos formulários.
+- **Removidas 17 redundâncias** (lista R-01..R-17 em `docs/DEBUGTOOLS_MODULOS.md` §0):
+  - construir/demolir/fechar repetidos em Recursos;
+  - desfazer/refazer no módulo Snapshots;
+  - presets como lista e como select;
+  - botão extra do relógio visual;
+  - `time.step` ≡ `time.advance`;
+  - eventos equivalentes a comandos;
+  - controles bloqueados repetidos;
+  - todos os parâmetros só no Balanceamento;
+  - horário e caixa repetidos no resumo;
+  - descrição repetida;
+  - indicador de replay em B e C;
+  - exportar, histórico e console repetidos no rodapé;
+  - `game.action`/`traffic.completeTrips` como internos.
+- **Inalterados:** visual da janela (dimensões, cores, posição, redimensionar, minimizar, maximizar, rolagem, histórico, console), motor, contratos JSON, persistência, permissões, segurança e versão do registro (02.1.2). Só mudaram os metadados de interface dos módulos.
+- Regra permanente "Funcionalidade com local único no DebugTools" no `PROMPT_MESTRE.md`. Testes DBG-30..37 e UI-52..58. UI-51 e ASC-03/04/07 foram adaptados ao fluxo de local único com as mesmas verificações. Capturas em `docs/screenshots/debugtools/redundancias/`.
+
+### Diretriz de responsividade (proprietário, 2026-12-15) — só documentação
 - `PROMPT_MESTRE.md`: nova regra permanente "Responsividade e compatibilidade de navegadores". O iPhone 12 Pro não é requisito; nada de interface por modelo de aparelho; matriz genérica de viewports (smartphones, tablets, notebooks, desktops; retrato e paisagem); testes de motor separados dos de responsividade.
 - `sprints/SPRINT_05.md`: diretriz e migração planejada dos projetos Playwright, scripts e job de CI que hoje usam o preset do iPhone 12 Pro. Código, testes e CI **inalterados** nesta entrega.
 

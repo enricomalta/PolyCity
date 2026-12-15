@@ -186,7 +186,22 @@ Os arquivos A, B e C exportados por uma versão do registro **continuam importá
 5. Importar arquivo de versão anterior gera **aviso** visível na prévia (não erro); a versão do arquivo e as regras aplicadas aparecem na mensagem.
 6. Replay infiel nunca é exportado em silêncio: se operações saírem do registro de replay (limite `MAX_COMMAND_LOG`), o cenário avisa no histórico e a exportação B/C é recusada.
 
-## Responsividade e compatibilidade de navegadores (regra permanente, diretriz do proprietário de 2026-12-04)
+### Funcionalidade com local único no DebugTools (regra permanente, correção definitiva das redundâncias da Sprint 02.1)
+
+Cada funcionalidade do DebugTools tem **um único local principal** na interface. A fonte única desse posicionamento é `components/debug/organization.ts`, e a matriz completa está em `docs/DEBUGTOOLS_MODULOS.md` (§0). Regras obrigatórias para toda sprint que mexer no F4:
+1. **Comando**: aparece só no módulo dono (`CommandDef.moduleId`), uma única vez, como formulário, controle de painel (presets, snapshots, importar) ou ação do rodapé (desfazer/refazer). Nunca é listado por outro módulo (`ModuleDef.commands`) nem replicado em favoritos, busca ou inspetor.
+2. **Equivalentes**: dois controles com o mesmo efeito no motor (ex.: `time.step` ≡ `time.advance`; os eventos "Choque orçamentário", "Onda migratória" e "Êxodo" ≡ ajustar saldo, população sintética e remover famílias) mantêm **um** controle. O comando oculto continua no registro, aceito pelo servidor para replay e presets, e a busca leva ao equivalente. Remover do registro exigiria nova versão (regra de compatibilidade acima).
+3. **Parâmetro**: exibido só na tabela do módulo dono. Só o balanceamento é editável (Substituir parâmetro e patch A).
+4. **Entidade**: cada módulo mostra no máximo o seletor da **própria** entidade (População → cidadãos; Construções → construções; Vias e manutenção → vias; Bairros → bairros; Chunks → só quando implementados). Não pode haver inspetor genérico com abas de outras entidades nem comandos de outro domínio no inspetor.
+5. **Entidade selecionada**: comandos ligados a ela (`ENTITY_BINDINGS`) a usam automaticamente, sem digitar identificador. Seleção inválida para o comando (ex.: cidadão com residência inexistente) desabilita o comando com o motivo.
+6. **Atalhos**: busca e favoritos **navegam** até o controle original e o destacam. Nunca renderizam cópia do formulário.
+7. **Indicadores e ações**: valores (horário simulado, caixa, registro de replay) e ações de janela (desfazer, refazer, exportar, histórico, console) aparecem uma única vez.
+8. **Bloqueados**: controles futuros ficam no módulo bloqueado da sprint responsável. `lockedControls` de módulo ativo não repete módulo bloqueado nem outro módulo, e nenhuma funcionalidade inexistente tem controle ativo.
+9. **Testes**: DBG-30..37 (`tests/unit/debugtools-organization.test.ts`) e UI-52..58 (`tests/unit/components/debugtools-organization.dom.test.tsx`) devem continuar passando. Funcionalidade nova entra em `organization.ts` e na matriz §0 na mesma entrega.
+
+Reutilizar um componente internamente (ex.: `CommandForm`, `ParametersTable`) **não** é redundância de interface. Redundância é o mesmo controle ou informação visível em dois lugares.
+
+## Responsividade e compatibilidade de navegadores (regra permanente, diretriz do proprietário de 2026-12-15)
 
 O iPhone 12 Pro **nunca foi requisito** do PolyCity: foi usado só como referência de dimensões no modo responsivo do navegador durante uma validação manual. Regras obrigatórias:
 1. **Nenhuma interface direcionada a modelo específico de dispositivo.** Layout, HUD, controles e breakpoints se baseiam em faixas genéricas de viewport, orientação, densidade de pixels e capacidade de entrada (toque, mouse, teclado), nunca em nome ou preset de aparelho. Proibido detectar modelo por user agent para alterar a interface.

@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T16:10:56.808Z · Vitest: 631 aprovados, 0 falhos, 0 pulados, 631 no total.
+> Gerado em 2026-12-15T17:26:37.261Z · Vitest: 646 aprovados, 0 falhos, 0 pulados, 646 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -529,7 +529,7 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## DebugTools (Sprint 02.1) (120)
+## DebugTools (Sprint 02.1) (128)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -628,6 +628,14 @@
 | DBG-29 | DBG-29 (2.11): versão desconhecida, futura ou malformada é recusada (nunca aceita por padrão) | `tests/unit/debugtools-compat.test.ts` | ✅ aprovado |
 | DBG-29 | DBG-29 (null): versão desconhecida, futura ou malformada é recusada (nunca aceita por padrão) | `tests/unit/debugtools-compat.test.ts` | ✅ aprovado |
 | DBG-29 | DBG-29 (undefined): versão desconhecida, futura ou malformada é recusada (nunca aceita por padrão) | `tests/unit/debugtools-compat.test.ts` | ✅ aprovado |
+| DBG-30 | DBG-30: cada comando é listado por um único módulo, e esse módulo é o dono do comando | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-31 | DBG-31: cada comando tem exatamente um local (formulário, painel, rodapé, equivalente ou interno); formulários só no módulo dono | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-32 | DBG-32: comandos equivalentes não têm controle próprio e levam ao equivalente (mesmo handler do motor) | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-33 | DBG-33: cada parâmetro é exibido só no módulo dono | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-34 | DBG-34: seletores de entidade fora de contexto não existem — um tipo por módulo, chunks bloqueados sem seletor ativo | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-35 | DBG-35: eventos com o mesmo efeito de um comando de domínio só aparecem no domínio; nenhum evento bloqueado é disparável | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-36 | DBG-36: controles bloqueados não se repetem entre módulos nem repetem um módulo bloqueado | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
+| DBG-37 | DBG-37: a matriz de localização cobre cada comando, parâmetro, evento e entidade exatamente uma vez | `tests/unit/debugtools-organization.test.ts` | ✅ aprovado |
 | DBG-01 | DBG-01: ids únicos e referências cruzadas válidas (módulo ↔ comando ↔ parâmetro ↔ evento) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-02 | DBG-02: todo módulo tem nome, descrição, sprint, versão, dependências e critério | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-03 | DBG-03: módulos bloqueados não têm comandos nem parâmetros (nenhum controle falso) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
@@ -654,7 +662,7 @@
 | DBG-24 | DBG-24: limite de taxa por janela e por usuário | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-25 | DBG-25: matriz documenta todo módulo, comando, parâmetro e evento com o estado do registro | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 
-## UI e navegador (38)
+## UI e navegador (45)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -672,6 +680,13 @@
 | UI-42 | UI-42: após F5 (montagem nova) o estado é igual ao da cena que ficou aberta | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-43 | UI-43: sem cidade (clockStartedAt ausente ou inválido) fica no dia, como na baseline | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
 | UI-44 | UI-44: brilho das janelas segue o degrau de intensidade; noite plena igual à baseline (0,9) | `tests/unit/components/day-night.dom.test.tsx` | ✅ aprovado |
+| UI-52 | UI-52: em todas as categorias renderizadas, cada comando aparece uma única vez e só no módulo dono; nada interno/equivalente vira controle | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
+| UI-53 | UI-53: cada módulo tem no máximo o seletor da própria entidade — sem abas Cidadãos/Construções/Vias/Bairros/Chunks | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
+| UI-54 | UI-54: a entidade selecionada é usada automaticamente pelos comandos do módulo, sem digitar identificador | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
+| UI-55 | UI-55: cada parâmetro aparece numa única tabela, no módulo dono; o balanceamento mostra só os seus | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
+| UI-56 | UI-56: busca e favoritos levam ao controle original (destacado), sem cópia; equivalentes levam ao equivalente; internos não aparecem | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
+| UI-57 | UI-57: ações e indicadores com local único — desfazer/refazer, exportar, histórico/console, presets, eventos, relógio visual e resumo | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
+| UI-58 | UI-58: nenhuma funcionalidade inexistente tem controle ativo | `tests/unit/components/debugtools-organization.dom.test.tsx` | ✅ aprovado |
 | UI-45 | UI-45: F4 abre o DebugTools, F3 abre o DevTools e os dois convivem abertos | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
 | UI-46 | UI-46: servidor desativado → aviso, registro navegável e nenhum comando habilitado | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |
 | UI-47 | UI-47: todas as categorias visíveis; módulo bloqueado mostra sprint e nenhum controle | `tests/unit/components/debugtools.dom.test.tsx` | ✅ aprovado |

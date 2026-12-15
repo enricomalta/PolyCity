@@ -1,12 +1,13 @@
 "use client"
 
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ChevronRight, Copy, Download, Info, Lock, Pause, RotateCcw, Trash2, Undo2, Redo2, Upload } from "lucide-react"
+import { ChevronRight, Copy, Download, Info, Lock, Pause, Play, RotateCcw, Trash2, Upload } from "lucide-react"
 
 import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
 import { validateConfigPatch, validateRegressionProfile, validateScenario, type ContractIssue, type ScenarioFile } from "@/lib/debug/contracts"
-import { COMMAND_BY_ID, ENTITY_INSPECTORS, PARAMETERS, type SearchHit } from "@/lib/debug/registry"
-import type { IntegrityIssue, ModuleDef } from "@/lib/debug/types"
+import { COMMAND_BY_ID, ENTITY_INSPECTORS, SCENARIO_PRESETS, parametersOf, type SearchHit } from "@/lib/debug/registry"
+import { isRoadType, type EntityKind } from "./organization"
+import type { IntegrityIssue, ModuleDef, ParameterDef } from "@/lib/debug/types"
 import { buildIntegrityReportJson, diagnoseIntegrityOrigin, integrityTotal, type IntegrityReportJson } from "@/lib/debug/invariants"
 import { getOfficialIntegritySubject, getServerOfficialIntegritySubject, subscribeOfficialIntegritySubject } from "@/lib/debug/activeScenario"
 import { getPerformanceSnapshot, getServerPerformanceSnapshot, subscribePerformance, formatCount, formatMs, formatBytes } from "@/lib/game/performance/performance"
@@ -87,8 +88,7 @@ export function ModuleTechDetails({ mod }: { mod: ModuleDef }) {
   return (
     <TechDetails>
       <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[10px] leading-snug">
-        <dt className="text-muted-foreground">Descrição</dt>
-        <dd>{mod.description}</dd>
+        {/* A descrição fica só no cabeçalho do módulo (ModuleHeader). */}
         <dt className="text-muted-foreground">Sprint</dt>
         <dd>
           {mod.responsibleSprint} <span className="text-muted-foreground">(origem {mod.originSprint})</span>
@@ -156,9 +156,8 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
       </div>
     )
   const s = sb.state
+  // Horário simulado, velocidade e caixa ficam só na linha do resumo (acima).
   const items: [string, string, boolean?][] = [
-    ["Simulado", `${sb.sim.label} · ${sb.sim.paused ? "pausado" : `${sb.sim.speed}×`}`],
-    ["Caixa", `$${s.money.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}`, s.money < 0],
     ["Saldo/dia", `$${s.budget.net.toFixed(2)}`, s.budget.net < 0],
     ["População", String(s.population)],
     ["Cidadãos", String(s.citizens.length)],
@@ -377,17 +376,7 @@ export function SnapshotsPanel({ api }: { api: DebugToolsApi }) {
     <Section
       testId="dbg-snapshots"
       title={`Snapshots (${sb.snapshots.length})`}
-      info="Voltar no tempo só por snapshot versionado (nunca subtraindo timestamps). Rebobinar para instante arbitrário: Sprint 00.4."
-      actions={
-        <>
-          <button type="button" className={btn} disabled={!sb.undoDepth || api.busy} onClick={() => void api.execute("history.undo", {})} title="Desfazer (snapshot automático)">
-            <Undo2 className="size-3" /> {sb.undoDepth}
-          </button>
-          <button type="button" className={btn} disabled={!sb.redoDepth || api.busy} onClick={() => void api.execute("history.redo", {})} title="Refazer">
-            <Redo2 className="size-3" /> {sb.redoDepth}
-          </button>
-        </>
-      }
+      info="Voltar no tempo só por snapshot versionado (nunca subtraindo timestamps). Desfazer e refazer ficam no rodapé do painel. Rebobinar para instante arbitrário: Sprint 00.4."
     >
       <div className="space-y-px">
         {sb.snapshots.map((s) => (
@@ -501,13 +490,14 @@ function ImportBox<T>({
   )
 }
 
-export function BalancingPanel({ api }: { api: DebugToolsApi }) {
-  const sb = api.sandbox
-  const commit = api.status?.commit ?? "local"
-  const [reason, setReason] = useState("Ajuste de balanceamento")
+/**
+ * Tabela de parâmetros de UM módulo (auditoria de redundâncias: cada
+ * parâmetro aparece só no módulo dono do registro). Somente leitura; a
+ * edição é feita pelos comandos do registro (balance.setParameter…).
+ */
+function ParametersTable({ params, overrides }: { params: readonly ParameterDef[]; overrides: Record<string, number> | undefined }) {
   return (
-    <Section testId="dbg-parameters" title="Parâmetros" info="Original = valor do código · Atual = override deste cenário · Efetivo = valor usado. Passe o mouse sobre um parâmetro para ver a origem no código.">
-      <div className="max-h-48 overflow-auto rounded border border-white/[0.05]">
+    <div className="max-h-48 overflow-auto rounded border border-white/[0.05]">
         <table className="w-full table-fixed text-[10px]">
           <thead className="bg-[#141c2b] text-[9px] uppercase tracking-wide text-muted-foreground">
             <tr>
@@ -518,8 +508,8 @@ export function BalancingPanel({ api }: { api: DebugToolsApi }) {
             </tr>
           </thead>
           <tbody>
-            {PARAMETERS.map((p) => {
-              const override = sb?.balanceOverrides[p.id]
+            {params.map((p) => {
+              const override = overrides?.[p.id]
               const changed = override !== undefined && override !== p.defaultValue
               return (
                 <tr key={p.id} className={`border-t border-white/[0.04] ${changed ? "bg-amber-500/10" : ""}`} title={`${p.description} · ${p.kind === "BALANCING" ? "balanceamento" : p.kind === "SIMULATION_STATE" ? "estado" : "limite"} · ${p.sourceFile} → ${p.sourceSymbol}${p.requiresRestart ? " · exige reinício (só patch)" : ""}`}>
@@ -535,7 +525,28 @@ export function BalancingPanel({ api }: { api: DebugToolsApi }) {
             })}
           </tbody>
         </table>
-      </div>
+    </div>
+  )
+}
+
+/** Parâmetros (somente leitura) de um módulo que não é o de balanceamento. */
+export function ModuleParameters({ moduleId, api }: { moduleId: string; api: DebugToolsApi }) {
+  const params = parametersOf(moduleId)
+  if (!params.length) return null
+  return (
+    <Section testId={`dbg-parameters-${moduleId}`} title={`Parâmetros (${params.length})`} info="Valores do código usados por este módulo. Passe o mouse sobre um parâmetro para ver a origem no código.">
+      <ParametersTable params={params} overrides={api.sandbox?.balanceOverrides} />
+    </Section>
+  )
+}
+
+export function BalancingPanel({ api }: { api: DebugToolsApi }) {
+  const sb = api.sandbox
+  const commit = api.status?.commit ?? "local"
+  const [reason, setReason] = useState("Ajuste de balanceamento")
+  return (
+    <Section testId="dbg-parameters" title="Parâmetros de balanceamento" info="Original = valor do código · Atual = override deste cenário · Efetivo = valor usado. Passe o mouse sobre um parâmetro para ver a origem no código. Parâmetros de outros módulos ficam no próprio módulo.">
+      <ParametersTable params={parametersOf("economy.balancing")} overrides={sb?.balanceOverrides} />
       <div className="mt-1 flex flex-wrap items-center gap-1">
         <input aria-label="Motivo do patch" title="Motivo do patch" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} className={`${input} min-w-0 flex-1 text-[10px]`} />
         <button
@@ -603,10 +614,13 @@ export function ScenarioPanel({ api }: { api: DebugToolsApi }) {
  * operações). Quando operações saíram do registro, a exportação B/C é
  * recusada pelo servidor; aqui o motivo fica visível antes do clique.
  */
-function ReplayLogNotice({ api }: { api: DebugToolsApi }) {
+function ReplayLogNotice({ api, alertOnly = false }: { api: DebugToolsApi; alertOnly?: boolean }) {
   const sb = api.sandbox
   if (!sb || typeof sb.commandLogCapacity !== "number") return null
   const dropped = sb.commandLogDropped ?? 0
+  // Auditoria: a ocupação do registro aparece só no painel B; o painel C
+  // mostra apenas o motivo de a exportação C estar indisponível.
+  if (alertOnly && dropped <= 0) return null
   if (dropped > 0) {
     return (
       <div role="alert" className="mt-1 text-[10px] text-red-300">
@@ -654,7 +668,7 @@ export function RegressionPanel({ api }: { api: DebugToolsApi }) {
           }}
         />
       </div>
-      <ReplayLogNotice api={api} />
+      <ReplayLogNotice api={api} alertOnly />
       {report ? <ReportView report={report} /> : null}
     </Section>
   )
@@ -691,24 +705,38 @@ function ReportView({ report }: { report: Record<string, unknown> }) {
   )
 }
 
-export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (prefill: { command: string; args: Record<string, unknown> }) => void }) {
-  const [tab, setTab] = useState<"building" | "citizen" | "region" | "road" | "chunk">("building")
+/**
+ * Inspetor de entidades de UM módulo (auditoria de redundâncias): População
+ * só inspeciona cidadãos, Construções só construções, Vias e manutenção só
+ * vias e Bairros só bairros. Não há abas de outras entidades nem botões de
+ * comando: a seleção alimenta automaticamente os formulários do próprio
+ * módulo (sem digitar identificadores). Nenhum campo bruto é editável.
+ */
+export function EntityInspector({ api, kind, selected, onSelect }: { api: DebugToolsApi; kind: EntityKind; selected: string | null; onSelect: (id: string | null) => void }) {
   const [query, setQuery] = useState("")
-  const [selected, setSelected] = useState<string | null>(null)
   const sb = api.sandbox
-  const inspector = ENTITY_INSPECTORS.find((e) => e.id === tab)
+  const inspector = ENTITY_INSPECTORS.find((e) => e.id === kind)
   const list = useMemo(() => {
     if (!sb) return [] as { id: string; label: string; detail: Record<string, unknown> }[]
     const q = query.trim().toLowerCase()
     const match = (t: string) => !q || t.toLowerCase().includes(q)
-    if (tab === "building" || tab === "road") {
-      return sb.state.buildings
-        .filter((b) => (tab === "road" ? b.type === "ROAD" || b.type === "BRIDGE" : b.type !== "ROAD"))
-        .filter((b) => match(`${b.id} ${b.type} ${b.x},${b.z}`))
+    if (kind === "building" || kind === "road") {
+      // Construções lista TODAS as construções (vias incluídas, para
+      // demolir/fechar), com as demais primeiro; Vias lista só vias e pontes.
+      const pool = kind === "road" ? sb.state.buildings.filter((b) => isRoadType(b.type)) : [...sb.state.buildings].sort((a, b) => Number(isRoadType(a.type)) - Number(isRoadType(b.type)))
+      return pool
+        .filter((b) => match(`${b.id} ${b.type} ${getBuilding(b.type).name} ${b.x},${b.z}`))
         .slice(0, 200)
-        .map((b) => ({ id: b.id, label: `${getBuilding(b.type).name} (${b.x},${b.z})`, detail: { id: b.id, tipo: b.type, x: b.x, z: b.z, nível: b.level, ocupada: b.occupied ?? false, fechada: b.closed ?? false, manutenção: b.maintenance ? `${b.maintenance.status} · desgaste ${b.maintenance.wear}` : "—" } }))
+        .map((b) => ({
+          id: b.id,
+          label: `${getBuilding(b.type).name} (${b.x},${b.z})`,
+          detail:
+            kind === "road"
+              ? { id: b.id, tipo: b.type, x: b.x, z: b.z, desgaste: b.maintenance?.wear ?? 0, estado: b.maintenance?.status ?? "—", fechada: b.closed ?? false }
+              : { id: b.id, tipo: b.type, x: b.x, z: b.z, nível: b.level, ocupada: b.occupied ?? false, fechada: b.closed ?? false },
+        }))
     }
-    if (tab === "citizen") {
+    if (kind === "citizen") {
       // Prompt 18: `estado` (HOME…) é só o estado de deslocamento — não prova
       // que a moradia existe. A moradia é conferida contra as construções.
       const homes = new Map(sb.state.buildings.map((b) => [b.id, b]))
@@ -723,35 +751,29 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
         .slice(0, 200)
         .map((c) => ({ id: c.id, label: `${c.name} · ${c.age} anos`, detail: { id: c.id, idade: c.age, fase: c.lifeStage, classe: c.citizenClass, moradia: homeLabel(c.homeBuildingId), trabalho: c.workplaceBuildingId ?? "—", empregado: c.employed, estado: c.workState, opinião: c.opinion?.score ?? "—" } }))
     }
-    if (tab === "region") {
+    if (kind === "region") {
       return (sb.state.regions ?? []).filter((r) => match(`${r.id} ${r.name}`)).map((r) => ({ id: r.id, label: r.name, detail: { id: r.id, nome: r.name, zona: r.zone, classe: r.citizenClass ?? "—", tiles: r.tiles.length } }))
     }
     return []
-  }, [sb, tab, query])
+  }, [sb, kind, query])
   const current = list.find((e) => e.id === selected) ?? null
-  const building = current && (tab === "building" || tab === "road") ? sb?.state.buildings.find((b) => b.id === current.id) : null
+  const actionable = (inspector?.commands.length ?? 0) > 0
 
   return (
-    <Section testId="dbg-inspector" title="Inspetor de entidades" info="Somente comandos de domínio; nenhum campo bruto é editável. As ações com reticências pré-preenchem o formulário do comando, que precisa ser executado.">
-      <div className="mb-1 flex flex-wrap gap-0.5 rounded bg-black/20 p-0.5">
-        {ENTITY_INSPECTORS.map((e) => (
-          <button key={e.id} type="button" title={e.status === "LOCKED" ? `${e.description} — Sprint ${e.plannedSprint}` : e.description} onClick={() => { setTab(e.id); setSelected(null) }} className={`rounded px-1.5 py-0.5 text-[10px] ${tab === e.id ? "bg-white/10 text-foreground" : "text-muted-foreground hover:bg-white/[0.06]"}`}>
-            {e.status === "LOCKED" ? <Lock className="mr-0.5 inline size-2.5" /> : null}
-            {e.name}
-          </button>
-        ))}
-      </div>
-      {inspector?.status === "LOCKED" ? (
-        <div className="text-[10px] text-muted-foreground">{inspector.description} — bloqueado até a Sprint {inspector.plannedSprint}.</div>
-      ) : !sb ? (
+    <Section
+      testId="dbg-inspector"
+      title={`Inspetor — ${inspector?.name ?? kind}`}
+      info={`${inspector?.description ?? ""} Somente leitura.${actionable ? " A entidade selecionada é usada automaticamente pelos comandos deste módulo." : ""}`}
+    >
+      {!sb ? (
         <div className="text-[10px] text-muted-foreground">Selecione um cenário para inspecionar entidades.</div>
       ) : (
         <>
           <input aria-label="Filtrar entidades" placeholder="Filtrar por id, nome, tipo…" value={query} onChange={(e) => setQuery(e.target.value)} className={`${input} mb-1 w-full text-[10px]`} />
           <div className="grid grid-cols-2 gap-1">
-            <div className="max-h-36 overflow-auto rounded border border-white/[0.05]">
+            <div className="max-h-36 overflow-auto rounded border border-white/[0.05]" data-testid="dbg-inspector-list">
               {list.map((e) => (
-                <button key={e.id} type="button" onClick={() => setSelected(e.id)} className={`block w-full truncate px-1 py-px text-left text-[10px] hover:bg-white/[0.06] ${selected === e.id ? "bg-amber-500/10 text-foreground" : ""}`}>
+                <button key={e.id} type="button" aria-pressed={selected === e.id} onClick={() => onSelect(selected === e.id ? null : e.id)} className={`block w-full truncate px-1 py-px text-left text-[10px] hover:bg-white/[0.06] ${selected === e.id ? "bg-amber-500/10 text-foreground" : ""}`}>
                   {e.label}
                 </button>
               ))}
@@ -759,25 +781,14 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
             </div>
             <div className="text-[10px]">
               {current ? (
-                <>
-                  <dl className="grid grid-cols-[auto_1fr] gap-x-1">
-                    {Object.entries(current.detail).map(([k, v]) => (
-                      <div key={k} className="contents">
-                        <dt className="text-muted-foreground">{k}</dt>
-                        <dd className="truncate font-mono">{String(v)}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  {building ? (
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <button type="button" className={btn} onClick={() => onPick({ command: "buildings.demolish", args: { x: building.x, z: building.z } })}>Demolir…</button>
-                      <button type="button" className={btn} onClick={() => onPick({ command: "buildings.setClosed", args: { x: building.x, z: building.z, closed: !building.closed } })}>{building.closed ? "Abrir…" : "Fechar…"}</button>
-                      {building.occupied ? <button type="button" className={btn} onClick={() => onPick({ command: "population.evictBuilding", args: { buildingId: building.id } })}>Despejar…</button> : null}
-                      {building.type === "ROAD" || building.type === "BRIDGE" ? <button type="button" className={btn} onClick={() => onPick({ command: "roads.setWear", args: { buildingId: building.id, wear: building.maintenance?.wear ?? 0 } })}>Desgaste…</button> : null}
-                      <button type="button" className={btn} onClick={() => onPick({ command: "camera.focus", args: { x: building.x, z: building.z } })}>Focar câmera…</button>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-1">
+                  {Object.entries(current.detail).map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt className="text-muted-foreground">{k}</dt>
+                      <dd className="truncate font-mono">{String(v)}</dd>
                     </div>
-                  ) : null}
-                </>
+                  ))}
+                </dl>
               ) : (
                 <span className="text-muted-foreground">Selecione uma entidade.</span>
               )}
@@ -785,6 +796,36 @@ export function EntityInspector({ api, onPick }: { api: DebugToolsApi; onPick: (
           </div>
         </>
       )}
+    </Section>
+  )
+}
+
+/**
+ * Presets do registro: a lista É o controle (antes havia a lista e um
+ * formulário "Aplicar preset" com as mesmas opções).
+ */
+export function PresetsPanel({ api, disabledReason }: { api: DebugToolsApi; disabledReason?: string }) {
+  return (
+    <Section testId="dbg-presets" title="Presets" info="Cada preset executa comandos reais do registro, em sequência, no cenário selecionado. Passe o mouse sobre um preset para ver os passos.">
+      <div className="space-y-px">
+        {SCENARIO_PRESETS.map((p) => (
+          <div key={p.id} className="group flex items-center gap-1 rounded px-1 text-[10.5px] hover:bg-white/[0.04]" title={`${p.description}\n${p.steps.map((st) => st.command).join(" → ")}`}>
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-medium">{p.name}</span> <span className="text-[10px] text-muted-foreground">— {p.description}</span>
+            </span>
+            <button
+              type="button"
+              className={iconBtn}
+              disabled={api.busy || Boolean(disabledReason)}
+              title={disabledReason ?? `Aplicar preset: ${p.name}`}
+              aria-label={`Aplicar preset ${p.name}`}
+              onClick={() => void api.execute("scenario.applyPreset", { presetId: p.id })}
+            >
+              <Play className="size-3" />
+            </button>
+          </div>
+        ))}
+      </div>
     </Section>
   )
 }

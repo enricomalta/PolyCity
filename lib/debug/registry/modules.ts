@@ -120,11 +120,8 @@ export const MODULES: readonly ModuleDef[] = [
     parameters: ["time.tickMs", "time.ticksPerGameDay", "time.realMinutesPerGameDay"],
     commands: ["time.pause", "time.resume", "time.setSpeed", "time.advance", "time.step", "time.setTimeOfDay", "time.advanceToDay"],
     events: [], entities: [], securityRequirements: [...SANDBOX_SECURITY, "Nunca subtrai timestamps; retroceder = restaurar snapshot"],
-    lockedControls: [
-      { name: "Retroceder o relógio por replay", reason: "Sem log de eventos versionado", sprint: "00.4" },
-      { name: "Testes do KD-06 sob salto de tempo", reason: "Contrato do KD-06 só muda na 00.4 (D-13)", sprint: "00.4" },
-      { name: "Limite offline de 24 h (D-03/D-10)", reason: "Implementação prevista", sprint: "00.4" },
-    ],
+    // Retroceder por replay: só em Snapshots. Testes do KD-06: só em Vias e manutenção.
+    lockedControls: [{ name: "Limite offline de 24 h (D-03/D-10)", reason: "Implementação prevista", sprint: "00.4" }],
   }),
   locked("simulation.engine", "Simulação", "Motor de simulação e persistência inteligente", "LOD de simulação, checkpoints temporais, AR-01, KD-06.", "00.4", "técnica", ["00.3"], "Motor da 00.4 aprovado com contratos de tempo autoritativo."),
   locked("platform.persistence", "Plataforma", "Persistência PostgreSQL (Supabase)", "PERSISTENCE_BACKEND = firebase | postgresql (D-16).", "00.3", "técnica", ["01", "02"], "Paridade total Firebase ↔ PostgreSQL aprovada."),
@@ -163,10 +160,8 @@ export const MODULES: readonly ModuleDef[] = [
     unlockCriteria: "10 mil–100 mil cidadãos exigem a 00.3 (PostgreSQL) e chunks; imigração/emigração reais na 03.",
     parameters: ["population.maxSandboxCitizens"], commands: ["population.fill", "population.evictHouseholds", "population.evictBuilding"],
     events: ["migrationWave", "exodus"], entities: ["citizen"], securityRequirements: SANDBOX_SECURITY,
-    lockedControls: [
-      { name: "População sintética de 10 mil a 100 mil", reason: "Documento único do Firestore (1 MiB)", sprint: "00.3" },
-      { name: "Imigração/emigração animadas", reason: "Mecânica da Sprint 03 (KD-03/12/19)", sprint: "03" },
-    ],
+    // Imigração/emigração: só no módulo bloqueado "Imigração e emigração" (Sprint 03).
+    lockedControls: [{ name: "População sintética de 10 mil a 100 mil", reason: "Documento único do Firestore (1 MiB)", sprint: "00.3" }],
   }),
   active({
     id: "population.happiness", category: "População", name: "Felicidade",
@@ -188,10 +183,12 @@ export const MODULES: readonly ModuleDef[] = [
     id: "utilities.resources", category: "Recursos", name: "Energia, água e esgoto",
     description: "Balanço real das redes do cenário; cenários por construção/demolição de produtores e redes.",
     originSprint: "baseline", plannedVersion: "0.7.0", responsibleSprint: "02.1", dependencies: ["01"],
-    status: "PARTIAL", implementationState: "Inspeção do balanço real (produção, consumo, exportação) e cenários via construir/demolir/fechar pelo motor.",
-    unlockCriteria: "Falhas de rede e operação de serviços: Sprint 07.", parameters: [], commands: ["buildings.build", "buildings.demolish", "buildings.setClosed"],
-    events: [], entities: ["building"], securityRequirements: SANDBOX_SECURITY,
-    lockedControls: [{ name: "Falhas aleatórias e capacidade operacional das redes", reason: "Fundação operacional dos serviços", sprint: "07" }],
+    // Auditoria de redundâncias (02.1): construir/demolir/fechar pertencem
+    // só a Construções; energia e água atuais ficam só no resumo do cenário;
+    // falhas e capacidade das redes ficam só no módulo bloqueado da Sprint 07.
+    status: "PARTIAL", implementationState: "Balanço real de energia e água no resumo do cenário; produtores e redes são construídos, demolidos ou fechados em Construções.",
+    unlockCriteria: "Falhas de rede e operação de serviços: Sprint 07.", parameters: [], commands: [],
+    events: [], entities: [], securityRequirements: SANDBOX_SECURITY,
   }),
   active({
     id: "buildings.core", category: "Cidade", name: "Construções",
@@ -208,10 +205,8 @@ export const MODULES: readonly ModuleDef[] = [
     status: "PARTIAL", implementationState: "Definir desgaste por via; congelar desgaste (God Mode).",
     unlockCriteria: "Reparo e testes do KD-06: Sprints 00.4 (KD-06) e 07 (reparo).", parameters: [], commands: ["roads.setWear"],
     events: ["roadDamage"], entities: ["road"], securityRequirements: SANDBOX_SECURITY,
-    lockedControls: [
-      { name: "Reparo de vias", reason: "Mecânica da Sprint 07", sprint: "07" },
-      { name: "Testes do KD-06", reason: "Contrato só muda na 00.4 (D-13)", sprint: "00.4" },
-    ],
+    // Reparo de vias: só no módulo bloqueado "Operação de serviços" (Sprint 07).
+    lockedControls: [{ name: "Testes do KD-06", reason: "Contrato só muda na 00.4 (D-13)", sprint: "00.4" }],
   }),
   active({
     id: "regions.neighborhoods", category: "Cidade", name: "Bairros (regiões)",
@@ -223,7 +218,7 @@ export const MODULES: readonly ModuleDef[] = [
   }),
   locked("traffic.core", "Cidade", "Tráfego e transporte", "Tráfego é visual no cliente (métricas no F3); linhas de ônibus na 12.", "12", "0.7.0", ["11", "00.4"], "Sprint 12 aprovada; densidade nunca reduzida para mascarar FPS."),
   locked("bridges", "Cidade", "Pontes contínuas", "Altura dos veículos sobre pontes.", "06", "0.7.0", ["05"], "Sprint 06 aprovada."),
-  locked("services.operations", "Serviços", "Operação de serviços e verbas", "Fundação operacional; reparo de vias.", "07", "0.7.0", ["06", "00.4"], "Sprint 07 aprovada."),
+  locked("services.operations", "Serviços", "Operação de serviços e verbas", "Fundação operacional: capacidade e falhas das redes, verbas e reparo de vias.", "07", "0.7.0", ["06", "00.4"], "Sprint 07 aprovada."),
   locked("services.waste", "Serviços", "Resíduos", "Aterro, incineração e reciclagem.", "08", "0.7.0", ["07"], "Sprint 08 aprovada."),
   locked("services.health", "Serviços", "Saúde", "Doenças, poluição e cemitérios.", "09", "0.7.0", ["08"], "Sprint 09 aprovada."),
   locked("services.education", "Serviços", "Educação, segurança e prevenção", "Serviços comunitários.", "10", "0.7.0", ["09"], "Sprint 10 aprovada."),
@@ -292,7 +287,7 @@ export const EVENTS: readonly EventDef[] = [
 
 export const ENTITY_INSPECTORS: readonly EntityInspectorDef[] = [
   { id: "citizen", name: "Cidadãos", description: "Idade, classe, emprego, moradia, custo de vida e opinião.", status: "IMPLEMENTED", commands: ["population.evictBuilding"], fields: ["id", "name", "age", "citizenClass", "employed", "workState", "homeBuildingId", "workplaceBuildingId", "salary", "monthlyExpenses", "opinion.score"] },
-  { id: "building", name: "Construções", description: "Tipo, posição, ocupação, estado.", status: "IMPLEMENTED", commands: ["buildings.demolish", "buildings.setClosed", "population.evictBuilding", "camera.focus"], fields: ["id", "type", "x", "z", "rotation", "occupied", "closed"] },
+  { id: "building", name: "Construções", description: "Tipo, posição, ocupação, estado.", status: "IMPLEMENTED", commands: ["buildings.demolish", "buildings.setClosed"], fields: ["id", "type", "x", "z", "rotation", "occupied", "closed"] },
   { id: "road", name: "Vias", description: "Desgaste e estado de manutenção.", status: "IMPLEMENTED", commands: ["roads.setWear"], fields: ["id", "type", "x", "z", "maintenance.wear", "maintenance.status"] },
   { id: "region", name: "Bairros", description: "Regiões demarcadas (somente leitura).", status: "PARTIAL", plannedSprint: "04", commands: [], fields: ["id", "name", "zone", "citizenClass", "tiles"] },
   { id: "chunk", name: "Chunks", description: "Território em chunks.", status: "LOCKED", plannedSprint: "17.1", commands: [], fields: [] },

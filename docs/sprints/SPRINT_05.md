@@ -11,7 +11,7 @@ Permitir deslocar, girar e aproximar câmera e reduzir ocupação visual em celu
 ## Implementação solicitada
 `CameraController.tsx` trata teclado; `CityScene` usa OrbitControls. Defina gestos de pan/zoom/rotação distinguíveis de toque para selecionar, com joystick ou controle compacto de deslocamento como proposta, sem bloquear Canvas nem disparar BUILD durante gesto. Tratar pointer capture, touch-action, cancelamento, blur e múltiplos dedos. Preservar WASD, mouse e desktop. Redesenhar `ResourceBar`, `GameHUD`, `TopBar`, `ToolBar`, menus e inspetor responsivos: dinheiro, população, felicidade, energia e água em indicadores compactos, detalhes expansíveis, safe areas, `dvh/svh`, orientação e rolagem confinada. Relógio acessível também em mobile sem ocupar tela excessiva. Não ocultar funções essenciais.
 
-### Diretriz de responsividade (proprietário, 2026-12-04; `PROMPT_MESTRE.md`, "Responsividade e compatibilidade de navegadores")
+### Diretriz de responsividade (proprietário, 2026-12-15; `PROMPT_MESTRE.md`, "Responsividade e compatibilidade de navegadores")
 - O iPhone 12 Pro **não é requisito**: foi só referência de dimensões em uma validação manual. **Não desenvolver interface direcionada a modelo específico de dispositivo** (nem detecção de aparelho por user agent). Breakpoints e adaptações por faixa de viewport, orientação e tipo de entrada.
 - **Responsividade com viewports genéricas** (matriz mínima do `PROMPT_MESTRE.md`): smartphones pequenos/médios/grandes, tablets, notebooks e desktops, em retrato e paisagem.
 - **Compatibilidade entre motores separada da responsividade**: projetos, scripts, jobs de CI e relatórios distintos.
