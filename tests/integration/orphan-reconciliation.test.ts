@@ -245,5 +245,7 @@ describe("KD-22 — reconciliação de órfãos do save (operação administrati
     )
     expect(probe.stderr).toBe("")
     expect(JSON.parse(probe.stdout.trim())).toEqual({ remove: 1, notFound: 35 })
-  })
+    // 5 processos Node reais (carregador TS + firebase-admin): na CI com cobertura
+    // passa dos 5 s padrão do Vitest. Limite explícito, sem afrouxar asserções.
+  }, 60_000)
 })
