@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { getCity, postAction } from "../../support/api"
-import { REAL_DAY, freezeTime, T0 } from "../../support/clock"
+import { REAL_DAY, REAL_HOUR, freezeTime, T0 } from "../../support/clock"
 import { seedMathRandom } from "../../support/rng"
 import { readCity, seedCity } from "../../support/seed"
 import { building, citizen, familyTownBuildings, road, terrainOverrides } from "../../fixtures/cities"
 import { checkIntegrity } from "@/lib/debug/invariants"
+import { findReturnTripRoutes, findWorkTripRoutes } from "@/lib/game/traffic"
+import type { Building, Citizen } from "@/types/city"
 
 // Defeitos conhecidos no servidor/rotas. Ver tests/regression/pending/README.md.
 // Sprint 00.1: KD-05, KD-07..KD-11, KD-17, KD-18 e KD-20 foram corrigidos e
@@ -105,6 +107,83 @@ describe("KD-22 — DEMOLISH de residência ocupada deixa moradores órfãos · 
     const issues = checkIntegrity({ money: doc.money, buildings: doc.buildings, citizens: doc.citizens }).issues
     expect(issues.map((i) => i.code)).toEqual(["referentialIntegrity", "referentialIntegrity", "referentialIntegrity", "referentialIntegrity"])
     expect(issues.every((i) => i.message.includes(`mora em construção inexistente (${houseId})`))).toBe(true)
+  })
+
+  // Prompt 15 — efeitos dos órfãos (evidência do estado ATUAL, sem corrigir).
+  // Reproduz o caminho do save do proprietário: LOW_INCOME_APARTMENT ocupado
+  // (24 moradores, b_vkb4jw21 no JSON) demolido pela ação oficial. Referência
+  // correta de hoje: VACATE antes do DEMOLISH (moradores saem da cidade).
+  async function demolishOccupiedApartment(uid: string, vacateFirst: boolean) {
+    const clock = freezeTime(T0)
+    const buildings: Building[] = [...familyTownBuildings({ occupied: true }), building("LOW_INCOME_APARTMENT", 4, 11, { occupied: true })]
+    const house = buildings.find((b) => b.type === "HOUSE")!
+    const apartment = buildings.find((b) => b.type === "LOW_INCOME_APARTMENT")!
+    const citizens = [...Array.from({ length: 24 }, (_, n) => citizen(`a${n}`, apartment.id)), ...[1, 2, 3, 4].map((n) => citizen(`h${n}`, house.id))]
+    const { authorization } = seedCity(uid, { buildings, citizens })
+    if (vacateFirst) expect((await postAction(authorization, { type: "VACATE", x: apartment.x, z: apartment.z })).body.success).toBe(true)
+    const res = await postAction(authorization, { type: "DEMOLISH", x: apartment.x, z: apartment.z })
+    expect(res.body.success).toBe(true)
+    const doc = readCity<{ citizens: Citizen[]; buildings: Building[] }>(uid)!
+    const state = res.body.state
+    const goingToWork = doc.citizens.map((c) => (c.employed ? { ...c, workState: "TO_WORK" as const } : c))
+    const goingHome = doc.citizens.map((c) => (c.employed ? { ...c, workState: "TO_HOME" as const } : c))
+    return {
+      clock,
+      authorization,
+      state,
+      orphans: doc.citizens.filter((c) => c.homeBuildingId === apartment.id),
+      housed: doc.citizens.filter((c) => c.homeBuildingId === house.id),
+      workTrips: findWorkTripRoutes(doc.buildings, goingToWork),
+      returnTrips: findReturnTripRoutes(doc.buildings, goingHome),
+      apartmentId: apartment.id,
+    }
+  }
+
+  it("KD-22 evidência (efeitos): órfãos retêm as vagas de emprego; moradores reais ficam desempregados, sem viagens de trabalho (veículos) e sem imposto de renda", async () => {
+    const orphaned = await demolishOccupiedApartment("u-kd22-a", false)
+    const reference = await demolishOccupiedApartment("u-kd22-b", true)
+    // Mesma população derivada (só a casa de 4) nos dois caminhos…
+    expect(orphaned.state.population).toBe(4)
+    expect(reference.state.population).toBe(4)
+    // …mas 24 órfãos continuam na lista e ficam com TODAS as 16 vagas (SHOP 6 + usina 8 + caixa d'água 2).
+    expect(orphaned.orphans).toHaveLength(24)
+    expect(orphaned.orphans.filter((c) => c.employed)).toHaveLength(16)
+    expect(orphaned.housed.filter((c) => c.employed)).toHaveLength(0)
+    expect(reference.housed.filter((c) => c.employed)).toHaveLength(4)
+    // Trânsito: órfão não gera carro (sem casa → sem rota); morador sem vaga também não.
+    expect(orphaned.workTrips).toHaveLength(0)
+    expect(orphaned.returnTrips).toHaveLength(0)
+    expect(reference.workTrips).toHaveLength(4)
+    expect(reference.returnTrips).toHaveLength(4)
+    expect(orphaned.workTrips.some((t) => orphaned.orphans.some((o) => o.id === t.citizenId))).toBe(false)
+    // Orçamento: órfão não é contribuinte (computeBudget ignora quem não tem casa) e ocupa a vaga de quem seria.
+    expect(orphaned.state.budget.bases.workers).toBe(0)
+    expect(orphaned.state.budget.revenue.incomeTax).toBe(0)
+    expect(orphaned.state.budget.revenue.consumptionTax).toBe(0)
+    expect(reference.state.budget.revenue.incomeTax).toBeGreaterThan(0)
+    expect(reference.state.budget.revenue.consumptionTax).toBeGreaterThan(0)
+    expect(orphaned.state.budget.net).toBeLessThan(reference.state.budget.net)
+  })
+
+  it("KD-22 evidência (efeitos): órfão empregado entra em TO_WORK de dia e nunca sai (não há viagem para concluir); a lista de cidadãos não cresce sozinha", async () => {
+    const { clock, authorization, apartmentId } = await demolishOccupiedApartment("u-kd22-c", false)
+    const stages = new Set<string>()
+    let maxCitizens = 0
+    for (let i = 0; i < 30; i++) {
+      clock.advance(REAL_HOUR)
+      const state = (await getCity(authorization)).body.state
+      maxCitizens = Math.max(maxCitizens, state.citizens.length)
+      const employedOrphans = state.citizens.filter((c) => c.homeBuildingId === apartmentId && c.employed)
+      if (employedOrphans.length === 0) continue
+      const states = [...new Set(employedOrphans.map((c) => c.workState))].join("/")
+      stages.add(`${state.timeStage}:${states}`)
+    }
+    // Depois do primeiro dia: TO_WORK também à noite (só WORK → TO_HOME existe).
+    expect(stages.has("DAY:TO_WORK")).toBe(true)
+    expect(stages.has("NIGHT:TO_WORK")).toBe(true)
+    expect([...stages].some((s) => s.endsWith(":WORK") || s.includes("TO_HOME"))).toBe(false)
+    // Reconciliação não duplica nem cria cidadãos (28 = 24 órfãos + 4 moradores).
+    expect(maxCitizens).toBe(28)
   })
 
   it.fails("KD-22 regra desejada: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra)", async () => {
