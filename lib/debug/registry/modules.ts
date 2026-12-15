@@ -62,8 +62,8 @@ export const MODULES: readonly ModuleDef[] = [
     id: "debug.sandboxes", category: "DebugTools", name: "Cenários experimentais",
     description: "Cidades isoladas para testes: em branco ou cópia (somente leitura) da sua cidade.",
     originSprint: "02.1", plannedVersion: "0.7.0", responsibleSprint: "02.1", dependencies: ["01", "02"],
-    status: "IMPLEMENTED", implementationState: "Criar, renomear, recalcular, excluir; até 5 cenários por usuário.",
-    unlockCriteria: "—", parameters: [], commands: ["sandbox.create", "sandbox.rename", "sandbox.recalculate", "sandbox.delete"],
+    status: "IMPLEMENTED", implementationState: "Criar, renomear, recalcular, excluir; até 5 cenários por usuário. O cenário selecionado é a fonte ativa do jogo (ações normais via game.action).",
+    unlockCriteria: "—", parameters: [], commands: ["sandbox.create", "sandbox.rename", "sandbox.recalculate", "sandbox.delete", "game.action"],
     events: [], entities: [], securityRequirements: SANDBOX_SECURITY,
   }),
   active({

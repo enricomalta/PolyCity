@@ -116,7 +116,7 @@ function VisualClockIndicator() {
   )
 }
 
-const SPECIAL_COMMANDS = new Set(["snapshot.create", "snapshot.restore", "snapshot.delete", "history.undo", "history.redo", "scenario.import", "regression.run", "balance.applyPatch", "sandbox.create"])
+const SPECIAL_COMMANDS = new Set(["game.action", "snapshot.create", "snapshot.restore", "snapshot.delete", "history.undo", "history.redo", "scenario.import", "regression.run", "balance.applyPatch", "sandbox.create"])
 
 function ModuleSpecial({ mod, api, onPick }: { mod: ModuleDef; api: DebugToolsApi; onPick: (p: { command: string; args: Record<string, unknown> }) => void }) {
   switch (mod.id) {

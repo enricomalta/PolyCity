@@ -25,8 +25,16 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - `CityScene`/`useDayNightVisual`: instante do céu via `visualClockNow` (no modo real, igual ao `Date.now()`). `CameraController`: evento de foco.
 - `lib/api/client.ts`: `apiRequestRaw`. `tests/support/fakeFirestore.ts`: `Transaction.delete`.
 
+### Corrigido — integração do cenário ativo com o jogo (prompt 11)
+- O cenário selecionado no F4 agora é a fonte ativa do jogo: mapa, construções, vias, população, caixa, felicidade, energia, água, impostos, orçamento, relógio, iluminação, Inspetor e Gabinete mostram o cenário (`lib/debug/activeScenario.ts`, `hooks/useGame.tsx`). Antes, o jogo continuava na cidade oficial.
+- Pausa e velocidade do cenário controlam o relógio do HUD e o céu; o preset Entardecer muda a luz; desgaste 100 interdita a via na cena; restaurar snapshot muda o estado renderizado.
+- Ações normais (construir, demolir, mover, girar, terreno, regiões, Gabinete, fechar/abrir/desocupar) vão para o cenário pelo novo comando `game.action` (extensão aditiva autorizada; registro 42 → 43, `DEBUGTOOLS_REGISTRY_VERSION` 02.1.0 → 02.1.1 — arquivos exportados antes devem ser reexportados). Ações automáticas e SYNC_TIME_STAGE não saem com cenário ativo. A cidade oficial nunca é escrita.
+- Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
+- Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
+
 ### Testes
 - Novos: DBG-01..25, DBG-I-01..39, CLK-29..31, UI-45..49. Matriz com a área "DebugTools (Sprint 02.1)".
+- Prompt 11: ASC-01..12 (árvore real do jogo + rotas reais), ASU-01..07, DBG-I-40..42. 544 aprovados + 5 falhas esperadas.
 - 5 falhas esperadas intactas (KD-03, 04, 06, 12, 19).
 
 ## [Não lançado] — Sprint 02: dia/noite, céu, iluminação e sincronização (KD-01)

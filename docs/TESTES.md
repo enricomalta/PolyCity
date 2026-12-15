@@ -171,7 +171,9 @@ Testes automatizados não substituem o teste humano. Roteiro mínimo:
 | Arquivo | IDs | O que cobre |
 |---|---|---|
 | `tests/unit/debugtools.test.ts` | DBG-01..24, CLK-29..31 | registros (unicidade, referências, bloqueios com sprint/versão), validação do envelope e argumentos, contratos A/B/C, chaves proibidas, tolerâncias, relógio virtual e relógio visual (sem tocar o relógio do servidor) |
-| `tests/integration/debugtools.test.ts` | DBG-I-01..39 | autorização no servidor (desativado, allowlist, somente leitura, `NODE_ENV`), isolamento entre usuários, cidades reais intactas, idempotência, revisão (409), limite de taxa, 413, cada grupo de comandos com efeito real, God Mode, snapshots/desfazer/refazer, exportação sem dados pessoais, importação com prévia, replay determinístico, regressão (JSON C) e desempenho (DBG-I-39: 2000 cidadãos, 365 dias, < 20 s, < 900 KB) |
+| `tests/integration/debugtools.test.ts` | DBG-I-01..42 | autorização no servidor (desativado, allowlist, somente leitura, `NODE_ENV`), isolamento entre usuários, cidades reais intactas, idempotência, revisão (409), limite de taxa, 413, cada grupo de comandos com efeito real, God Mode, snapshots/desfazer/refazer, exportação sem dados pessoais, importação com prévia, replay determinístico, regressão (JSON C) e desempenho (DBG-I-39: 2000 cidadãos, 365 dias, < 20 s, < 900 KB) |
+| `tests/integration/active-scenario.test.tsx` | ASC-01..12 | cenário ativo integrado ao jogo: árvore real (GameProvider, HUD, F4, indicador, Gabinete) + route handlers reais; HUD/céu/vias seguem o cenário, pausa/velocidade, ações normais no cenário, cidade oficial intacta, múltiplas abas, requisições pendentes e ações automáticas |
+| `tests/unit/activeScenario.test.ts` | ASU-01..07 | store da fonte ativa (`sourceNow`, reconciliação por revisão, escopo da aba) e diagnóstico de origem da integridade |
 | `tests/unit/components/debugtools.dom.test.tsx` | UI-45..49 | F4 abre/fecha, módulos bloqueados, acesso negado, formulário gerado pelo registro e recusa local de argumento fora do intervalo |
 
 Detalhes e roteiro de casos: `docs/DEBUGTOOLS_TESTES.md`.

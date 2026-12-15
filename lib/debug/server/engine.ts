@@ -21,6 +21,7 @@ import { coefficientKeyFor, PARAMETER_BY_ID, PRESET_BY_ID, UNLIMITED_MONEY_VALUE
 import { SANDBOX_MAX_ADVANCE_STEPS, SANDBOX_MAX_CITIZENS } from "../registry/parameters"
 import { checkIntegrity } from "../invariants"
 import { validateArgs } from "../validation"
+import { validateGameAction } from "@/lib/game/validation"
 import { COMMAND_BY_ID } from "../registry/commands"
 import { validateConfigPatch, type ScenarioCityPayload, type ScenarioConfigs, type MetricMap } from "../contracts"
 import {
@@ -85,6 +86,13 @@ export interface SandboxDoc extends SandboxState {
   snapshotSeq: number
   integrity: IntegrityReport
 }
+
+/**
+ * Ações que o jogo dispara sozinho (chegada de carro, troca de estágio). No
+ * cenário elas NÃO são executadas: o estado evolui pelo relógio virtual
+ * (reconciliação determinística) e por comandos explícitos (population.fill…).
+ */
+export const SCENARIO_AUTOMATIC_ACTIONS: ReadonlySet<GameAction["type"]> = new Set(["OCCUPY", "ARRIVE_WORK", "ARRIVE_HOME", "SYNC_TIME_STAGE"])
 
 export const MAX_HISTORY = 150
 export const MAX_COMMAND_LOG = 500
@@ -552,6 +560,25 @@ async function applyCommandInner(
       const result = await runAction(sb, { type: closed ? "CLOSE" : "OPEN", x: Number(args.x), z: Number(args.z) }, realNow)
       if (!result.success) throw new DebugCommandError("REJECTED", result.message ?? "Ação recusada pelo motor.")
       return { message: result.message ?? (closed ? "Fechada." : "Aberta."), entity: `${String(args.x)}:${String(args.z)}`, parameter: "closed", oldValue: !closed, newValue: closed }
+    }
+    case "game.action": {
+      const validation = validateGameAction(args.action)
+      if (validation.kind !== "valid") throw new DebugCommandError("INVALID", validation.kind === "invalid" ? validation.message : "Ação do jogo desconhecida.")
+      const action = validation.action
+      if (SCENARIO_AUTOMATIC_ACTIONS.has(action.type)) {
+        throw new DebugCommandError("REJECTED", `Ação automática ${action.type} não é aceita no cenário: ele evolui pelo relógio virtual e pelos comandos explícitos.`)
+      }
+      // BUILD segue exatamente o comando buildings.build (inclui o God Mode
+      // "construção gratuita", cujo escopo declarado é esse comando).
+      if (action.type === "BUILD") {
+        return applyCommandInner(sb, "buildings.build", { buildingType: action.buildingType, x: action.x, z: action.z, rotation: action.rotation ?? 0 }, ctx)
+      }
+      const before = sb.city.money
+      const result = await runAction(sb, action, realNow)
+      if (!result.success) throw new DebugCommandError("REJECTED", result.message ?? "Ação recusada pelo motor.")
+      if (action.type === "RENAME_CITY") sb.name = sb.city.name
+      const at = "x" in action && "z" in action ? `${String(action.x)}:${String(action.z)}` : null
+      return { message: `${action.type}: ${result.message ?? "ok"}`, entity: at, parameter: "money", oldValue: before, newValue: sb.city.money }
     }
     case "roads.setWear": {
       syncClock(sb, realNow)

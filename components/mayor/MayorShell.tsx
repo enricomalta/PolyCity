@@ -1,6 +1,7 @@
 "use client"
 
 import { GameProvider } from "@/hooks/useGame"
+import { ActiveScenarioIndicator } from "@/components/hud/ActiveScenarioIndicator"
 import { MayorPanel } from "./MayorPanel"
 
 /**
@@ -12,6 +13,7 @@ export function MayorShell() {
   return (
     <GameProvider>
       <MayorPanel />
+      <ActiveScenarioIndicator />
     </GameProvider>
   )
 }

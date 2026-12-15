@@ -11,6 +11,7 @@ import {
   DEFAULT_GAME_CLOCK_CONFIG,
   type GameClock,
 } from "@/lib/game/clock"
+import { sourceNow } from "@/lib/debug/activeScenario"
 
 export function useGameClock(
   clockStartedAt: number | null,
@@ -38,7 +39,7 @@ export function useGameClock(
       clockStartedAt
         ? createGameClock(
             clockStartedAt,
-            now,
+            sourceNow(now), // fonte ativa (02.1): cenário usa o instante virtual
             DEFAULT_GAME_CLOCK_CONFIG,
           )
         : null,

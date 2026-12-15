@@ -36,7 +36,7 @@ Criar a ferramenta oficial de manipulação, depuração e validação das mecâ
 ### Entregas
 | Área | Arquivos | Observação |
 |---|---|---|
-| Registros | `lib/debug/registry/{modules,commands,parameters,index}.ts`, `lib/debug/types.ts`, `lib/debug/version.ts` | 50 módulos (10 ✅, 8 🟡, 32 🔒), 42 comandos (39 de servidor, 3 locais), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais), 5 inspetores, 4 presets. Matriz: `docs/DEBUGTOOLS_MODULOS.md` |
+| Registros | `lib/debug/registry/{modules,commands,parameters,index}.ts`, `lib/debug/types.ts`, `lib/debug/version.ts` | 50 módulos (10 ✅, 8 🟡, 32 🔒), 43 comandos (40 de servidor, 3 locais; `game.action` adicionado no prompt 11), 16 parâmetros (7 substituíveis no cenário), 12 eventos (4 reais), 5 inspetores, 4 presets. Matriz: `docs/DEBUGTOOLS_MODULOS.md` |
 | Rota | `app/api/debug/route.ts` | GET status/cenário/exportação; POST envelope de comando; 413 acima de 900 KB |
 | Segurança | `lib/debug/server/access.ts`, `rateLimit.ts`, `lib/debug/validation.ts` | `docs/DEBUGTOOLS_SEGURANCA.md` |
 | Motor de cenários | `lib/debug/server/engine.ts` | Reutiliza as regras do jogo; integridade depois de cada comando; gerador com semente por comando |
@@ -63,6 +63,7 @@ Criar a ferramenta oficial de manipulação, depuração e validação das mecâ
 ### Testes automatizados (resultados reais, sandbox)
 - `pnpm lint` e `pnpm typecheck`: 0 problemas.
 - Vitest: **522 aprovados + 5 falhas esperadas (527)** em 42 arquivos. Novos: DBG-01..25, DBG-I-01..39, CLK-29..31, UI-45..49.
+- Após o prompt 11 (integração do cenário ativo): **544 aprovados + 5 falhas esperadas (549)** em 44 arquivos. Novos: ASC-01..12, ASU-01..07, DBG-I-40..42.
 - DBG-I-39 (2.000 cidadãos + 365 dias em passos diários): ~6 s, documento < 900 KB.
 - `pnpm test:matrix`: 527 casos (área "DebugTools (Sprint 02.1)" com 64). `CI_GATE_BUILD=offline pnpm test:ci`: **APROVADO** (typecheck, lint, cobertura, pendentes, build com a rota `/api/debug`).
 - E2E, WebKit e emuladores: CI. No sandbox, **não executados**.
@@ -76,3 +77,40 @@ Criar a ferramenta oficial de manipulação, depuração e validação das mecâ
 - O limite de taxa é por instância do servidor (memória). Em vários servidores, o limite efetivo é multiplicado; aceitável para uma ferramenta interna com allowlist. Revisar na 00.5 (observabilidade).
 - Desempenho do relógio visual acelerado em GPU real: validação manual.
 - A 00.3 deve portar `service.ts` para PostgreSQL (tabelas `debug_*` com RLS deny-by-default).
+
+## Correção funcional (prompt 11): integração do cenário ativo com o jogo
+
+Status: **AGUARDANDO VALIDAÇÃO**. Autorização do proprietário: opção A (um único comando novo, `game.action`, extensão aditiva do registro 42 → 43; envelope e formatos A/B/C inalterados).
+
+### Diagnóstico (causa)
+1. **Duas fontes de estado sem ligação.** O `GameProvider` (`hooks/useGame.tsx`) só carregava a cidade oficial (`/api/cities/me`). O cenário existia apenas no hook do F4 (`useDebugTools`), em estado local: HUD, CityScene, TrafficSystem, Inspetor e Gabinete nunca o viam. Fechar o F4 descartava o cenário.
+2. **Relógio do jogo = relógio real.** HUD, `useGameClock` e o céu (`visualClockNow` em modo real) usavam `Date.now()`; pausa, velocidade e "ir para 18:00" do cenário mudavam só o documento do servidor. Por isso o preset Entardecer aparecia no histórico sem mudar a luz.
+3. **Comandos com efeito invisível.** `roads.setWear 100` gravava no cenário (HTTP 200), mas a cena desenhava a via da cidade oficial.
+4. **Ações automáticas na cidade errada.** OCCUPY/ARRIVE_* (tráfego) e SYNC_TIME_STAGE (timer de 1 Hz) continuavam indo para a cidade oficial com o cenário "aberto", e as ações do menu (construir, demolir, Gabinete) também.
+
+### Arquitetura da integração
+- `lib/debug/activeScenario.ts` — **fonte ativa única** (store externo): `activateScenario` (seleção explícita no F4), `receiveScenarioView` (só o cenário ativo e revisão ≥ atual; respostas atrasadas ou de cenário já descarregado são descartadas), `deactivateScenario`, `sourceNow(realNow)` (oficial = instante real; cenário = instante virtual: pausado congela, velocidade multiplica). Escopo por aba (id em `sessionStorage`, sobrevive ao F5).
+- `hooks/useGame.tsx` — `city`/`state` expostos a todos os componentes vêm da fonte ativa; o estado oficial fica guardado à parte e **nunca** recebe dados do cenário. Todas as ações passam por `performAction`, que decide a rota no instante da chamada: cenário → `game.action`; oficial → `/api/cities/me/actions`. `updatePolicy`/`renameCity` → `SET_POLICY`/`RENAME_CITY` no cenário. Com cenário ativo, OCCUPY/ARRIVE_* e SYNC_TIME_STAGE não saem do navegador. Sincronização do cenário a cada 5 s em execução (15 s pausado) e ao focar a aba; 404/403 → volta à oficial. Ao sair, a cidade oficial é relida do servidor.
+- `services/game/scenarioGameService.ts` — transporte do cenário (`/api/debug`): `game.action` com `commandId` e `expectedRevision`; 409 → recarrega a visão (o comando não é aplicado duas vezes).
+- `lib/debug/server/engine.ts` — `game.action`: valida com `lib/game/validation.ts` e executa a ação pelo mesmo motor de `lib/game/server.ts` (`BUILD` = `buildings.build`, inclusive God Mode). Recusa ações automáticas. Revisão, histórico, desfazer/refazer e replay como os demais comandos.
+- Relógios: `sourceNow` em `visualClock` (céu, luz e janelas do CityScene), `GameHUD`, `useGameClock` e indicador. O override visual do F4 (fixo/acelerado) continua prevalecendo.
+- `roadStatus` passou de `CityScene.tsx` para `lib/game/roadRender.ts` (mesma lógica), para que os testes conferam o mesmo valor que a cena desenha.
+- `components/hud/ActiveScenarioIndicator.tsx` — pílula discreta "Cenário" (nome, relógio do cenário, pausado/velocidade, **Sair**) no jogo e no Gabinete; única mudança de layout.
+- F4: `useDebugTools` passou a ler/escrever a fonte ativa (sem estado próprio do cenário). Fechar o F4 não descarrega o cenário.
+
+### Diagnóstico de integridade (os 4 problemas) — somente diagnóstico, nada corrigido
+- **Invariante violada:** `referentialIntegrity` — 4 cidadãos com `homeBuildingId` de uma construção inexistente ("Cidadão c_… mora em construção inexistente (b_…)").
+- **Causa reproduzida:** a ação `DEMOLISH` do jogo (`lib/game/server.ts`) remove uma residência **ocupada** sem remover/realojar os moradores (a ação `VACATE` faz isso). Reproduzido em ASC-12 com a rota oficial.
+- **Origem:** a **cidade oficial**. `cloneOwnCity` copia os dados como estão (não cria nem corrige problemas). O painel agora mostra, por problema, a invariante e a origem calculada (`diagnoseIntegrityOrigin`: `OFFICIAL_CITY` se o mesmo problema existe na cidade oficial carregada; `SCENARIO` se não existe ou se o cenário não é cópia; `UNKNOWN` sem referência), em `dbg-integrity-details`.
+- **Não corrigido de propósito:** limpeza dos dados e mudança no `DEMOLISH` alteram regra do jogo e dados do jogador → decisão separada do proprietário.
+
+### Testes (resultados reais, sandbox)
+- `tests/integration/active-scenario.test.tsx` (ASC-01..12): árvore real do jogo (GameProvider + GameHUD + F4 + indicador + Gabinete) em DOM, com `lib/api/client` ligado aos **route handlers reais** e ao motor real sobre o Firestore em memória — nenhuma resposta simulada. Uma sonda calcula o que o Canvas desenha com as mesmas funções (`getDayNightState(start, visualClockNow(start, agora))`, `useDayNightVisual`, `roadStatus`). Cobre os 13 comportamentos exigidos.
+- `tests/unit/activeScenario.test.ts` (ASU-01..07): `sourceNow` sem cenário/pausado/velocidade, reconciliação por revisão, escopo da aba, relógio visual e `diagnoseIntegrityOrigin`.
+- `tests/integration/debugtools.test.ts` (DBG-I-40..42): `game.action` para todas as ações cobertas, recusa de automáticas/inválidas, desfazer/refazer e replay.
+- Teste de mutação manual: quebrar a fonte ativa no `useGame`, o roteamento de ações ou o relógio do HUD faz ASC falhar (6, 2 e 2 casos).
+- **Não executado:** E2E em navegador real (Playwright) do fluxo do cenário. O F4 exige uid previamente na allowlist e o login do navegador cria contas anônimas com uid aleatório; automatizar isso exige mudar autenticação/segurança, fora do escopo autorizado. Coberto pelo roteiro manual §11.
+
+### Roteiro manual
+`docs/ROTEIRO_VALIDACAO_MANUAL.md` §11. **Não executado.**
+

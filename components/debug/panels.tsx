@@ -6,7 +6,9 @@ import { ChevronRight, Download, Info, Lock, Pause, RotateCcw, Trash2, Undo2, Re
 import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
 import { validateConfigPatch, validateRegressionProfile, validateScenario, type ContractIssue, type ScenarioFile } from "@/lib/debug/contracts"
 import { COMMAND_BY_ID, ENTITY_INSPECTORS, PARAMETERS, type SearchHit } from "@/lib/debug/registry"
-import type { ModuleDef } from "@/lib/debug/types"
+import type { IntegrityIssue, ModuleDef } from "@/lib/debug/types"
+import { diagnoseIntegrityOrigin } from "@/lib/debug/invariants"
+import { getOfficialIntegritySubject, getServerOfficialIntegritySubject, subscribeOfficialIntegritySubject } from "@/lib/debug/activeScenario"
 import { getPerformanceSnapshot, getServerPerformanceSnapshot, subscribePerformance, formatCount, formatMs, formatBytes } from "@/lib/game/performance/performance"
 import { getBuilding } from "@/lib/game/buildings"
 import type { DebugToolsApi } from "./useDebugTools"
@@ -196,8 +198,31 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
         <div className="col-span-2 text-[10px] text-muted-foreground">
           {sb.integrity.ok ? "Integridade OK" : `${sb.integrity.issues.length} problema(s) de integridade`}
         </div>
+        {sb.integrity.ok ? null : <IntegrityDetails issues={sb.integrity.issues} sandboxOrigin={sb.origin} />}
       </div>
     </div>
+  )
+}
+
+const ORIGIN_LABEL = { OFFICIAL_CITY: "já na cidade oficial", SCENARIO: "surgiu no cenário", UNKNOWN: "origem indeterminada" } as const
+
+/**
+ * Lista CADA problema de integridade com o invariante violado e a origem
+ * (comparação com a cidade oficial carregada nesta aba). Só diagnóstico:
+ * nada é corrigido nem escondido.
+ */
+function IntegrityDetails({ issues, sandboxOrigin }: { issues: IntegrityIssue[]; sandboxOrigin: string }) {
+  const official = useSyncExternalStore(subscribeOfficialIntegritySubject, getOfficialIntegritySubject, getServerOfficialIntegritySubject)
+  const rows = useMemo(() => diagnoseIntegrityOrigin(issues, { sandboxOrigin, official }), [issues, sandboxOrigin, official])
+  return (
+    <ul className="col-span-2 space-y-px" data-testid="dbg-integrity-details">
+      {rows.map((row, i) => (
+        <li key={`${row.issue.code}-${row.issue.entity ?? i}-${i}`} className="text-[9.5px] leading-snug" title={`${row.invariant}\n${row.explanation}`} data-origin={row.origin}>
+          <span className={`mr-1 rounded px-1 font-semibold ${row.origin === "OFFICIAL_CITY" ? "bg-sky-500/15 text-sky-300" : row.origin === "SCENARIO" ? "bg-red-500/15 text-red-300" : "bg-white/10 text-muted-foreground"}`}>{ORIGIN_LABEL[row.origin]}</span>
+          <span className="text-muted-foreground">{row.issue.message}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

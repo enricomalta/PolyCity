@@ -92,3 +92,43 @@ export function checkIntegrity(subject: InvariantSubject, ids: readonly Invarian
   const issues = ids.flatMap((id) => checkInvariant(id, subject))
   return { ok: issues.length === 0, issues: issues.slice(0, 50) }
 }
+
+// ---------------------------------------------------------------------------
+// Diagnóstico de ORIGEM dos problemas de integridade (02.1 — integração).
+// Não corrige nem oculta nada: só diz se o problema do cenário já existe na
+// cidade oficial (copiado como está) ou se surgiu no cenário. O serviço já
+// recusa qualquer comando que AUMENTE o número de problemas.
+// ---------------------------------------------------------------------------
+export type IntegrityOrigin = "OFFICIAL_CITY" | "SCENARIO" | "UNKNOWN"
+
+export interface IntegrityDiagnosis {
+  issue: IntegrityIssue
+  invariant: string
+  origin: IntegrityOrigin
+  explanation: string
+}
+
+function issueKey(issue: IntegrityIssue) {
+  return `${issue.code}|${issue.entity ?? ""}|${issue.message}`
+}
+
+export function diagnoseIntegrityOrigin(
+  issues: readonly IntegrityIssue[],
+  input: { sandboxOrigin: string; official: InvariantSubject | null },
+): IntegrityDiagnosis[] {
+  const officialKeys = input.official && input.sandboxOrigin === "cloneOwnCity"
+    ? new Set(checkIntegrity(input.official).issues.map(issueKey))
+    : null
+  return issues.map((issue) => {
+    const invariant = INVARIANT_LABELS[issue.code as InvariantId] ?? issue.code
+    if (input.sandboxOrigin !== "cloneOwnCity") {
+      return { issue, invariant, origin: "SCENARIO", explanation: `Cenário de origem "${input.sandboxOrigin}" (não é cópia da cidade oficial): o problema nasceu no próprio cenário ou no arquivo importado.` }
+    }
+    if (!officialKeys) {
+      return { issue, invariant, origin: "UNKNOWN", explanation: "Cidade oficial não carregada nesta aba; sem referência para comparar." }
+    }
+    return officialKeys.has(issueKey(issue))
+      ? { issue, invariant, origin: "OFFICIAL_CITY", explanation: "Já existe na cidade oficial: a cópia trouxe o dado como está (a clonagem não corrige nem cria problemas)." }
+      : { issue, invariant, origin: "SCENARIO", explanation: "Não existe na cidade oficial atual: surgiu no cenário (ou a cidade oficial mudou depois da cópia)." }
+  })
+}

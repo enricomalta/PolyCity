@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-14T21:22:46.930Z · Vitest: 527 aprovados, 0 falhos, 0 pulados, 527 no total.
+> Gerado em 2026-12-15T00:06:59.608Z · Vitest: 549 aprovados, 0 falhos, 0 pulados, 549 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -497,10 +497,22 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## DebugTools (Sprint 02.1) (64)
+## DebugTools (Sprint 02.1) (86)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
+| ASC-01 | ASC-01 (1, 2): criar/selecionar carrega o cenário no jogo; ajuste de caixa aparece no HUD | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-02 | ASC-02 (3, 4, 5): pausado para o relógio do HUD e o céu; retomar continua; velocidade acelera | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-03 | ASC-03 (6): preset Entardecer leva céu, luz dos prédios e relógio do HUD às 18:00 do cenário | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-04 | ASC-04 (7, 8, 10): desgaste 100 interdita a via na cena; 0 restaura; snapshot devolve o estado renderizado | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-05 | ASC-05 (9): construir pelo menu normal vai para o cenário (game.action), nunca para a cidade oficial | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-06 | ASC-06 (Gabinete): salvar impostos com cenário ativo altera só o cenário | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-07 | ASC-07 (11, 12): sair do cenário volta à cidade oficial intacta; nada experimental foi gravado nela | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-08 | ASC-08 (13): requisição pendente antiga é descartada; resposta após sair não reativa o cenário | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-09 | ASC-09 (13): outra aba altera o cenário → esta aba sincroniza; comando com revisão velha é recusado (409) sem aplicar duas vezes | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-10 | ASC-10 (13): ações automáticas e SYNC_TIME_STAGE não saem com cenário ativo; voltam a funcionar na oficial | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-11 | ASC-11: F5 na mesma aba reabre o cenário ativo; cenário excluído volta à oficial | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-12 | ASC-12 (integridade): 4 cidadãos órfãos da cidade oficial aparecem no cenário com origem 'já na cidade oficial' | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | DBG-I-01 | DBG-I-01: sem DEBUGTOOLS_ENABLED tudo fica desativado e nada é gravado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-02 | DBG-I-02: NODE_ENV=development sozinho não habilita | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-03 | DBG-I-03: habilitado, mas uid fora da allowlist → 403 FORBIDDEN | `tests/integration/debugtools.test.ts` | ✅ aprovado |
@@ -540,6 +552,16 @@
 | DBG-I-39 | DBG-I-39: 2.000 cidadãos sintéticos + 1 ano em passos diários dentro do orçamento de tempo e do documento | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-37 | DBG-I-37: todo comando de servidor do registro tem execução real (nenhum controle falso) | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-38 | DBG-I-38: coeficientes padrão continuam idênticos aos da Sprint 01 | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-40 | DBG-I-40: BUILD, ROTATE, MOVE, terreno, regiões, CLOSE/OPEN, VACATE, DEMOLISH, SET_POLICY e RENAME_CITY mudam só o cenário | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-41 | DBG-I-41: ações automáticas (OCCUPY, ARRIVE_*, SYNC_TIME_STAGE) e ações inválidas são recusadas sem mudar revisão | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-42 | DBG-I-42: desfazer reverte a ação; exportar/importar com replay reproduz a construção | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| ASU-01 | ASU-01: sem cenário, sourceNow é o próprio instante real (cidade oficial inalterada) | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-02 | ASU-02: pausado congela o instante virtual; em execução avança speed × tempo real | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-03 | ASU-03: reconciliação — aceita só o cenário ativo e revisão ≥ atual | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-04 | ASU-04: id do cenário ativo fica só nesta aba (sessionStorage) e é validado | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-05 | ASU-05: relógio visual 'real' segue a fonte ativa; override fixo (F4 visual) continua prevalecendo | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-06 | ASU-06: 4 cidadãos órfãos → 4 referentialIntegrity com origem OFFICIAL_CITY quando o clone os herdou | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-07 | ASU-07: problema ausente na oficial → SCENARIO; sem referência → UNKNOWN; cenário vazio/importado → SCENARIO | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | DBG-01 | DBG-01: ids únicos e referências cruzadas válidas (módulo ↔ comando ↔ parâmetro ↔ evento) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-02 | DBG-02: todo módulo tem nome, descrição, sprint, versão, dependências e critério | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-03 | DBG-03: módulos bloqueados não têm comandos nem parâmetros (nenhum controle falso) | `tests/unit/debugtools.test.ts` | ✅ aprovado |

@@ -6,7 +6,9 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
 } from "react"
 import {
   createGameClock,
@@ -20,12 +22,28 @@ import type {
 
 import type {
   BuildingType,
+  GameAction,
+  GameResponse,
   TerrainType,
   Tile,
   ToolMode,
 } from "@/types/game"
 
 import { gameService } from "@/services/game"
+import {
+  deactivateScenario,
+  getActiveScenario,
+  getServerActiveScenario,
+  setOfficialIntegritySubject,
+  storedScenarioId,
+  subscribeActiveScenario,
+  activateScenario,
+} from "@/lib/debug/activeScenario"
+import {
+  fetchScenarioView,
+  performScenarioAction,
+  refreshActiveScenario,
+} from "@/services/game/scenarioGameService"
 import { createStageSyncTracker } from "@/lib/game/dayNight"
 import { DEFAULT_CITY_ID } from "@/lib/game/constants"
 import {
@@ -56,7 +74,29 @@ export interface Coord {
 // hover/seleção, gerando as Long Tasks.
 // ---------------------------------------------------------------------------
 
+/**
+ * Fonte ativa do jogo (02.1). "official" = cidade do jogador; "scenario" =
+ * cenário experimental selecionado no F4 (lib/debug/activeScenario.ts).
+ */
+export type GameSource =
+  | { kind: "official" }
+  | {
+      kind: "scenario"
+      id: string
+      name: string
+      revision: number
+      paused: boolean
+      speed: number
+      label: string
+    }
+
 interface GameContextValue {
+  // ---- fonte ativa ----
+
+  source: GameSource
+  // Sai do cenário experimental e volta à cidade oficial (sem overrides).
+  exitScenario: () => void
+
   // ---- city data ----
 
   city: City | null
@@ -205,11 +245,39 @@ export function GameProvider({
   cityId?: string
   children: React.ReactNode
 }) {
-  const [city, setCity] =
+  // Cidade OFICIAL (do jogador). Nunca recebe estado de cenário: com um
+  // cenário ativo, `city`/`state` expostos vêm do store da fonte ativa.
+  const [officialCity, setCity] =
     useState<City | null>(null)
 
-  const [state, setState] =
+  const [officialState, setState] =
     useState<CityState | null>(null)
+
+  const scenario = useSyncExternalStore(
+    subscribeActiveScenario,
+    getActiveScenario,
+    getServerActiveScenario,
+  )
+  const scenarioActive = scenario !== null
+
+  const city = scenario ? scenario.view.city : officialCity
+  const state = scenario ? scenario.view.state : officialState
+
+  const source = useMemo<GameSource>(
+    () =>
+      scenario
+        ? {
+            kind: "scenario",
+            id: scenario.id,
+            name: scenario.view.name,
+            revision: scenario.view.revision,
+            paused: scenario.view.sim.paused,
+            speed: scenario.view.sim.speed,
+            label: scenario.view.sim.label,
+          }
+        : { kind: "official" },
+    [scenario],
+  )
 
   const [status, setStatus] =
     useState<LoadStatus>("loading")
@@ -237,6 +305,27 @@ export function GameProvider({
 
   const [buildRotation, setBuildRotation] =
     useState(0)
+
+  // ---------------------------------------------------------------------------
+  // Roteamento das ações pela FONTE ATIVA (02.1)
+  //
+  // A fonte é lida NO MOMENTO da ação (getActiveScenario), não por closure:
+  // uma ação disparada logo depois de entrar/sair do cenário vai para o lugar
+  // certo. Com cenário ativo, nada é enviado a /api/cities/* e o estado
+  // oficial não é tocado.
+  // ---------------------------------------------------------------------------
+
+  const performAction = useCallback(
+    async (action: GameAction): Promise<GameResponse> => {
+      if (getActiveScenario()) {
+        return performScenarioAction(action)
+      }
+      const res = await gameService.performAction(cityId, action)
+      setState(res.state)
+      return res
+    },
+    [cityId],
+  )
 
   // ---------------------------------------------------------------------------
   // Terrain
@@ -297,13 +386,17 @@ export function GameProvider({
   }, [load])
 
   useEffect(() => {
-    if (!city?.clockStartedAt) {
+    // 02.1: a sincronização de estágio é da cidade OFICIAL. Com um cenário
+    // ativo ela para (nenhuma requisição a /api/cities/*); o estágio do
+    // cenário é derivado pelo servidor no instante virtual.
+    if (scenarioActive || !officialCity?.clockStartedAt) {
       return
     }
+    const clockStartedAt = officialCity.clockStartedAt
 
     const initialStage =
       createGameClock(
-        city.clockStartedAt,
+        clockStartedAt,
         Date.now(),
       ).stage
 
@@ -320,7 +413,7 @@ export function GameProvider({
         const now = Date.now()
         const currentStage =
           createGameClock(
-            city.clockStartedAt,
+            clockStartedAt,
             now,
           ).stage
 
@@ -355,8 +448,98 @@ export function GameProvider({
     }
   }, [
     cityId,
-    city?.clockStartedAt,
+    officialCity?.clockStartedAt,
+    scenarioActive,
   ])
+
+  // ---------------------------------------------------------------------------
+  // Cenário ativo (02.1): sincronização, F5 e saída
+  // ---------------------------------------------------------------------------
+
+  // F5 na mesma aba: reabre o cenário que estava ativo (se ainda existir e o
+  // servidor ainda autorizar). Falhou → fica na cidade oficial.
+  useEffect(() => {
+    const id = storedScenarioId()
+    if (!id || getActiveScenario()) return
+    let cancelled = false
+    void fetchScenarioView(id).then((result) => {
+      if (cancelled) return
+      if (result.view && !getActiveScenario()) activateScenario(result.view)
+      else if (!result.view) deactivateScenario()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Visão do cenário ativo sempre atual, com o F4 aberto ou fechado. Em
+  // execução: a cada 5 s (caixa, estágio, cidadãos derivados no instante
+  // virtual). Pausado: a cada 15 s, só para detectar mudanças feitas em outra
+  // aba (revisão). Uma requisição por vez; a leitura não grava nada (GET).
+  const scenarioId = scenario?.id ?? null
+  const scenarioPaused = scenario?.view.sim.paused ?? true
+  useEffect(() => {
+    if (!scenarioId) return
+    let inFlight = false
+    const tick = () => {
+      if (inFlight) return
+      inFlight = true
+      void refreshActiveScenario()
+        .then((result) => {
+          if (result && (result.status === 404 || result.status === 403) && getActiveScenario()?.id === scenarioId) {
+            deactivateScenario()
+            setLastMessage("O cenário experimental não está mais disponível; voltando à cidade oficial.")
+          }
+        })
+        .finally(() => {
+          inFlight = false
+        })
+    }
+    const intervalId = window.setInterval(tick, scenarioPaused ? 15_000 : 5_000)
+    window.addEventListener("focus", tick)
+    return () => {
+      window.clearInterval(intervalId)
+      window.removeEventListener("focus", tick)
+    }
+  }, [scenarioId, scenarioPaused])
+
+  // Ao SAIR do cenário, a cidade oficial é relida do servidor (o tempo dela
+  // continuou correndo) sem tela de carregamento. O estado oficial nunca
+  // recebeu nada do cenário, então não há override a desfazer.
+  const previousScenarioId = useRef<string | null>(null)
+  useEffect(() => {
+    const previous = previousScenarioId.current
+    previousScenarioId.current = scenarioId
+    if (!previous || scenarioId) return
+    let cancelled = false
+    void gameService
+      .getCity(cityId)
+      .then((result) => {
+        if (cancelled || getActiveScenario()) return
+        setCity(result.city)
+        setState(result.state)
+      })
+      .catch(() => {
+        // mantém o último estado oficial conhecido
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [scenarioId, cityId])
+
+  // Diagnóstico de integridade do F4: a cidade oficial é a referência para
+  // dizer se um problema do cenário já existia na origem (só leitura).
+  useEffect(() => {
+    setOfficialIntegritySubject(
+      officialState
+        ? { money: officialState.money, buildings: officialState.buildings, citizens: officialState.citizens }
+        : null,
+    )
+  }, [officialState])
+
+  const exitScenario = useCallback(() => {
+    deactivateScenario()
+  }, [])
   // ---------------------------------------------------------------------------
   // Build
   // ---------------------------------------------------------------------------
@@ -373,14 +556,13 @@ export function GameProvider({
 
         try {
           const normalizedRotation = ((rotation % 4) + 4) % 4
-          const res = await gameService.performAction(cityId, {
+          const res = await performAction({
             type: "BUILD",
             buildingType,
             x,
             z,
             rotation: normalizedRotation,
           })
-          setState(res.state)
           setLastMessage(res.message ?? null)
         } catch {
           setLastMessage("Não foi possível concluir a ação.")
@@ -388,7 +570,7 @@ export function GameProvider({
           setPending(false)
         }
       },
-      [cityId],
+      [performAction],
     )
 
   // ---------------------------------------------------------------------------
@@ -398,15 +580,14 @@ export function GameProvider({
   const setTerrainBatch = useCallback(async (tiles: Array<{ x: number; z: number }>, terrain: TerrainType) => {
     setPending(true)
     try {
-      const res = await gameService.performAction(cityId, { type: "SET_TERRAIN_BATCH", tiles, terrain })
-      setState(res.state)
+      const res = await performAction({ type: "SET_TERRAIN_BATCH", tiles, terrain })
       setLastMessage(res.message ?? null)
     } catch {
       setLastMessage("Não foi possível alterar o terreno selecionado.")
     } finally {
       setPending(false)
     }
-  }, [cityId])
+  }, [performAction])
 
   const setTerrain = useCallback(async (x: number, z: number, terrain: TerrainType) => {
     return setTerrainBatch([{ x, z }], terrain)
@@ -419,17 +600,13 @@ export function GameProvider({
 
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "DEMOLISH",
                 x,
                 z,
                 ...(buildingType ? { buildingType } : {}),
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -442,7 +619,7 @@ export function GameProvider({
           setPending(false)
         }
       },
-      [cityId],
+      [performAction],
     )
 
 
@@ -462,9 +639,7 @@ export function GameProvider({
       ) => {
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "MOVE",
                 x,
                 z,
@@ -473,8 +648,6 @@ export function GameProvider({
                 rotation,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -485,7 +658,7 @@ export function GameProvider({
           )
         }
       },
-      [cityId],
+      [performAction],
     )
 
   // ---------------------------------------------------------------------------
@@ -495,20 +668,20 @@ export function GameProvider({
   const occupyHouse =
     useCallback<GameContextValue["occupyHouse"]>(
       async (x, z) => {
+        // Ação AUTOMÁTICA (chegada de carro): não roda com cenário ativo — o
+        // cenário evolui só pelo relógio virtual e por comandos explícitos, e
+        // a cidade oficial não pode receber nada enquanto ele está carregado.
+        if (getActiveScenario()) return
         setPending(true)
 
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "OCCUPY",
                 x,
                 z,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -521,24 +694,21 @@ export function GameProvider({
           setPending(false)
         }
       },
-      [cityId],
+      [performAction],
     )
 
 
   const arriveWork =
     useCallback<GameContextValue["arriveWork"]>(
       async (citizenId) => {
+        if (getActiveScenario()) return // automática: ver occupyHouse
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "ARRIVE_WORK",
                 citizenId,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -549,23 +719,20 @@ export function GameProvider({
           )
         }
       },
-      [cityId],
+      [performAction],
     )
 
   const arriveHome =
     useCallback<GameContextValue["arriveHome"]>(
       async (citizenId) => {
+        if (getActiveScenario()) return // automática: ver occupyHouse
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "ARRIVE_HOME",
                 citizenId,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -576,7 +743,7 @@ export function GameProvider({
           )
         }
       },
-      [cityId],
+      [performAction],
     )
   // ---------------------------------------------------------------------------
   // Vacate
@@ -591,16 +758,12 @@ export function GameProvider({
 
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "VACATE",
                 x,
                 z,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -613,7 +776,7 @@ export function GameProvider({
           setPending(false)
         }
       },
-      [cityId],
+      [performAction],
     )
 
   // ---------------------------------------------------------------------------
@@ -629,16 +792,12 @@ export function GameProvider({
 
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "CLOSE",
                 x,
                 z,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -651,7 +810,7 @@ export function GameProvider({
           setPending(false)
         }
       },
-      [cityId],
+      [performAction],
     )
 
   // ---------------------------------------------------------------------------
@@ -667,16 +826,12 @@ export function GameProvider({
 
         try {
           const res =
-            await gameService.performAction(
-              cityId,
-              {
+            await performAction({
                 type: "OPEN",
                 x,
                 z,
               },
             )
-
-          setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -689,7 +844,7 @@ export function GameProvider({
           setPending(false)
         }
       },
-      [cityId],
+      [performAction],
     )
 
   // ---------------------------------------------------------------------------
@@ -708,17 +863,13 @@ export function GameProvider({
           ((rotation % 4) + 4) % 4
 
         const res =
-          await gameService.performAction(
-            cityId,
-            {
+          await performAction({
               type: "ROTATE",
               x,
               z,
               rotation: normalizedRotation,
             },
           )
-
-        setState(res.state)
         setLastMessage(
           res.message ?? null,
         )
@@ -730,7 +881,7 @@ export function GameProvider({
         setPending(false)
       }
     },
-    [cityId],
+    [performAction],
   )
   // ---------------------------------------------------------------------------
   // Policy
@@ -742,13 +893,14 @@ export function GameProvider({
         setPending(true)
 
         try {
-          const res =
-            await gameService.updatePolicy(
-              cityId,
-              policy,
-            )
-
-          setState(res.state)
+          // Gabinete no cenário: mesma ação SET_POLICY, roteada pela fonte ativa.
+          const res = getActiveScenario()
+            ? await performScenarioAction({ type: "SET_POLICY", policy })
+            : await gameService.updatePolicy(
+                cityId,
+                policy,
+              )
+          if (!getActiveScenario()) setState(res.state)
 
           setLastMessage(
             res.message ?? null,
@@ -772,8 +924,7 @@ export function GameProvider({
     async (region) => {
       setPending(true)
       try {
-        const res = await gameService.performAction(cityId, { type: "DEMARCATE_REGION", region })
-        setState(res.state)
+        const res = await performAction({ type: "DEMARCATE_REGION", region })
         setLastMessage(res.message ?? null)
         return res.success
       } catch {
@@ -783,15 +934,14 @@ export function GameProvider({
         setPending(false)
       }
     },
-    [cityId],
+    [performAction],
   )
 
   const deleteRegion = useCallback<GameContextValue["deleteRegion"]>(
     async (regionId) => {
       setPending(true)
       try {
-        const res = await gameService.performAction(cityId, { type: "DELETE_REGION", regionId })
-        setState(res.state)
+        const res = await performAction({ type: "DELETE_REGION", regionId })
         setLastMessage(res.message ?? null)
         return res.success
       } catch {
@@ -801,7 +951,7 @@ export function GameProvider({
         setPending(false)
       }
     },
-    [cityId],
+    [performAction],
   )
 
   const renameCity = useCallback<GameContextValue["renameCity"]>(
@@ -813,6 +963,12 @@ export function GameProvider({
       }
       setPending(true)
       try {
+        if (getActiveScenario()) {
+          // Renomeia SÓ o cenário (o nome da cidade oficial não muda).
+          const res = await performScenarioAction({ type: "RENAME_CITY", name: normalized })
+          setLastMessage(res.message ?? null)
+          return res.success
+        }
         const res = await gameService.renameCity(cityId, normalized)
         if (res.success) setCity((current) => current ? { ...current, name: normalized } : current)
         setState(res.state)
@@ -879,6 +1035,9 @@ export function GameProvider({
   const value =
     useMemo<GameContextValue>(
       () => ({
+        source,
+        exitScenario,
+
         city,
         state,
         tiles,
@@ -938,6 +1097,8 @@ export function GameProvider({
         reload: load,
       }),
       [
+        source,
+        exitScenario,
         city,
         state,
         tiles,

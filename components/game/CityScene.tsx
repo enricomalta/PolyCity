@@ -56,7 +56,7 @@ import { recordCityStateUpdate } from "@/lib/game/performance/performance"
 import { TrafficSystem } from "./TrafficSystem"
 import { HouseLightPool } from "./HouseLightPool"
 
-import { bridgeMasksAt, createRoadRenderIndex, roadMaskAt } from "@/lib/game/roadRender"
+import { bridgeMasksAt, createRoadRenderIndex, roadMaskAt, roadStatus } from "@/lib/game/roadRender"
 
 import type {
   Building,
@@ -119,10 +119,6 @@ function regionColor(region: { zone: string; citizenClass?: string } | null) {
   if (region.citizenClass === "LOW") return "#166534"
   if (region.citizenClass === "HIGH") return "#bbf7d0"
   return "#4ade80"
-}
-
-function roadStatus(building: { maintenance?: { status: "REGULAR" | "IRREGULAR" | "CLOSED" }; roadCondition?: "REGULAR" | "IRREGULAR" | "CLOSED"; closed?: boolean }) {
-  return building.maintenance?.status ?? building.roadCondition ?? (building.closed ? "CLOSED" : "REGULAR")
 }
 
 function heatColor(value: number) {

@@ -10,6 +10,7 @@ import { TileInspector } from "./TileInspector"
 import { GameToast } from "./GameToast"
 import { TopBar } from "./TopBar"
 import { MayorPanel } from "@/components/mayor/MayorPanel"
+import { sourceNow } from "@/lib/debug/activeScenario"
 import {
   createGameClock,
   formatGameTime,
@@ -39,6 +40,7 @@ export function GameHUD() {
     setTerrainBatch,
     lastMessage,
     clearMessage,
+    source,
   } = useGame()
 
   // selectedTile vem do SelectionContext (muda a cada clique de tile). O
@@ -122,13 +124,19 @@ export function GameHUD() {
       return null
     }
 
+    // 02.1: instante da FONTE ATIVA — cidade oficial = tempo real; cenário =
+    // instante virtual (pausado para o relógio; a velocidade o acelera).
     return createGameClock(
       clockStartedAt,
-      clockNow,
+      sourceNow(clockNow),
     )
+    // `source` muda a cada nova visão do cenário (preset, pausa, velocidade):
+    // o relógio reflete na hora, sem esperar o próximo tique de 1 s.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     clockStartedAt,
     clockNow,
+    source,
   ])
 
 
