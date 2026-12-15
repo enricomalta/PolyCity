@@ -4,7 +4,7 @@ import { fakeDb, registerTestUser } from "../support/firebaseAdminFake"
 import { REAL_SECOND, freezeTime, T0 } from "../support/clock"
 import { seedMathRandom } from "../support/rng"
 import { readCity, seedCity } from "../support/seed"
-import { building, familyTownBuildings } from "../fixtures/cities"
+import { building, citizen, familyTownBuildings } from "../fixtures/cities"
 import { resetRateLimits } from "@/lib/debug/server/rateLimit"
 import { findForbiddenKeys, type ScenarioFile } from "@/lib/debug/contracts"
 import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
@@ -711,3 +711,52 @@ describe("game.action: ações normais do jogo no cenário ativo", () => {
     expect((imported.body.sandbox as View).state.buildings.some((b) => b.type === "SHOP" && b.x === 7 && b.z === 11)).toBe(true)
   })
 })
+
+describe("integridade em cenários sucessivos (prompt 13 — não confundir com KD-22)", () => {
+  it("DBG-I-43: 5 cenários seguidos da MESMA cidade oficial com 4 inconsistências → cada um tem exatamente 4, sem acúmulo, sem cidadão duplicado e sem alterar o save oficial", async () => {
+    enable()
+    freezeTime(T0)
+    const buildings = familyTownBuildings({ occupied: true })
+    const house = buildings.find((b) => b.type === "HOUSE")!
+    // 4 moradores válidos + 4 órfãos (residência b_bfdryauc demolida — o
+    // estado que o KD-22 deixa na cidade oficial; aqui é só o dado de entrada).
+    const residents = [1, 2, 3, 4].map((n) => citizen(`res${n}`, house.id))
+    const orphans = [1, 2, 3, 4].map((n) => citizen(`orph${n}`, "b_bfdryauc"))
+    const { authorization } = seedCity(OWNER, { buildings, citizens: [...residents, ...orphans] })
+    const officialBefore = readCity(OWNER)
+    const officialWritesBefore = fakeDb.writesTo(`cities/${OWNER}`).length
+    const officialIds = [...residents, ...orphans].map((c) => c.id).sort()
+    const created: View[] = []
+    for (let i = 0; i < 5; i++) {
+      resetRateLimits()
+      const sb = await newSandbox(authorization, { name: `Cópia ${i + 1}`, origin: "cloneOwnCity" })
+      created.push(sb)
+      // Cada cenário nasce da cidade OFICIAL (não do cenário anterior).
+      const ids = sb.state.citizens.map((c) => c.id)
+      expect(ids).toHaveLength(8)
+      expect(new Set(ids).size).toBe(8)
+      expect([...ids].sort()).toEqual(officialIds)
+      expect(sb.integrity.issues).toHaveLength(4)
+      expect((sb.integrity.issues as { code: string; entity: string }[]).map((x) => `${x.code}:${x.entity}`).sort()).toEqual(
+        ["orph1", "orph2", "orph3", "orph4"].map((id) => `referentialIntegrity:${id}`),
+      )
+      // O cenário anterior continua vivo e evoluindo (relógio + salto de 1 dia
+      // com toda a simulação ligada) enquanto o próximo é criado.
+      const advanced = await run(authorization, sb, "time.advance", { minutes: 1440 })
+      expect(advanced.status).toBe(200)
+      expect(advanced.view.integrity.issues).toHaveLength(4)
+      expect((await run(authorization, advanced.view, "time.resume")).status).toBe(200)
+    }
+    // Documento persistido de cada cenário = 4 (o backend não acumula entre cenários).
+    for (const sb of created) {
+      const doc = fakeDb.read<{ integrity: { issues: unknown[] }; city: { citizens: { id: string }[] } }>(`debugSandboxes/${OWNER}__${sb.id}`)!
+      expect(doc.integrity.issues).toHaveLength(4)
+      expect(new Set(doc.city.citizens.map((c) => c.id)).size).toBe(doc.city.citizens.length)
+      expect(doc.city.citizens).toHaveLength(8)
+    }
+    // Save oficial byte a byte igual e nenhuma escrita em cities/*.
+    expect(readCity(OWNER)).toEqual(officialBefore)
+    expect(fakeDb.writesTo(`cities/${OWNER}`).length).toBe(officialWritesBefore)
+  })
+})
+

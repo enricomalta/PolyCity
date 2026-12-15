@@ -132,3 +132,59 @@ export function diagnoseIntegrityOrigin(
       : { issue, invariant, origin: "SCENARIO", explanation: "Não existe na cidade oficial atual: surgiu no cenário (ou a cidade oficial mudou depois da cópia)." }
   })
 }
+
+// ---------------------------------------------------------------------------
+// Relatório COMPLETO de integridade para copiar como JSON (02.1 — prompt 13).
+// Puro: recebe tudo pronto (o instante vem de quem chama, no clique). Inclui
+// TODAS as inconsistências de `sandbox.integrity.issues`, sem limite nem
+// filtro, e a contagem atual da cidade oficial carregada nesta aba — o dado
+// que distingue "o cenário acumulou" de "a cidade oficial já tinha".
+// ---------------------------------------------------------------------------
+export interface IntegrityReportJson {
+  kind: "polycity-integrity-report"
+  version: 1
+  generatedAt: string
+  scenario: { id: string; name: string; origin: string; revision: number; citizens: number; buildings: number }
+  total: number
+  byCode: Record<string, number>
+  byOrigin: Record<IntegrityOrigin, number>
+  official: { loaded: boolean; issues: number | null; citizens: number | null; buildings: number | null }
+  issues: { code: string; invariant: string; entity: string | null; message: string; origin: IntegrityOrigin; explanation: string }[]
+}
+
+export function buildIntegrityReportJson(input: {
+  scenario: { id: string; name: string; origin: string; revision: number; citizens: number; buildings: number }
+  issues: readonly IntegrityIssue[]
+  official: InvariantSubject | null
+  generatedAt: string
+}): IntegrityReportJson {
+  const official = input.official
+  const rows = diagnoseIntegrityOrigin(input.issues, { sandboxOrigin: input.scenario.origin, official })
+  const byCode: Record<string, number> = {}
+  const byOrigin: Record<IntegrityOrigin, number> = { OFFICIAL_CITY: 0, SCENARIO: 0, UNKNOWN: 0 }
+  for (const row of rows) {
+    byCode[row.issue.code] = (byCode[row.issue.code] ?? 0) + 1
+    byOrigin[row.origin] += 1
+  }
+  return {
+    kind: "polycity-integrity-report",
+    version: 1,
+    generatedAt: input.generatedAt,
+    scenario: input.scenario,
+    total: rows.length,
+    byCode,
+    byOrigin,
+    // Contagem SEM o teto de 50 de checkIntegrity: o número real da oficial.
+    official: official
+      ? { loaded: true, issues: INVARIANT_IDS.flatMap((id) => checkInvariant(id, official)).length, citizens: official.citizens.length, buildings: official.buildings.length }
+      : { loaded: false, issues: null, citizens: null, buildings: null },
+    issues: rows.map((row) => ({
+      code: row.issue.code,
+      invariant: row.invariant,
+      entity: row.issue.entity ?? null,
+      message: row.issue.message,
+      origin: row.origin,
+      explanation: row.explanation,
+    })),
+  }
+}

@@ -546,7 +546,10 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
         aria-label="DebugTools"
         data-testid="debugtools-panel"
         style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
-        className="pointer-events-auto absolute flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0f1724]/95 text-foreground shadow-[0_18px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-black/40 backdrop-blur-xl"
+        // Rolagem dentro do painel não chega ao jogo (zoom/órbita da câmera).
+        onWheel={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
+        className="pointer-events-auto absolute flex flex-col overflow-hidden overscroll-contain rounded-xl border border-white/10 bg-[#0f1724]/95 text-foreground shadow-[0_18px_50px_-12px_rgba(0,0,0,0.7)] ring-1 ring-black/40 backdrop-blur-xl"
       >
         {/* Cabeçalho fixo: arrastar move a janela; duplo clique maximiza/restaura. */}
         <header
@@ -574,9 +577,12 @@ export function DebugToolsPanel({ onClose }: { onClose: () => void }) {
           </IconButton>
         </header>
 
-        {/* Barra fixa: busca, favoritos, recolher tudo, resumo do cenário. */}
-        <div className="relative z-[2] shrink-0 space-y-1 border-b border-white/[0.07] bg-[#0f1724] px-2 py-1.5">
-          <div className="flex items-center gap-1">
+        {/* Barra fixa: busca, favoritos, recolher tudo, resumo do cenário.
+            Limitada a 55% da janela (normal, maximizada ou redimensionada): o
+            detalhe do resumo rola por dentro em vez de empurrar o conteúdo
+            para fora da área visível (prompt 13 — lista longa de integridade). */}
+        <div className="relative z-[2] flex max-h-[55%] min-h-0 shrink-0 flex-col space-y-1 border-b border-white/[0.07] bg-[#0f1724] px-2 py-1.5" data-testid="dbg-topbar">
+          <div className="flex shrink-0 items-center gap-1">
             <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-1.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
               <input

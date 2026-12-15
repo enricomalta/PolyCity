@@ -603,4 +603,107 @@ describe("ASC — cenário ativo integrado ao jogo (UI real → rotas reais → 
     fireEvent.click(toggle)
     expect(screen.getByTestId("dbg-integrity-details").hidden).toBe(true)
   })
+
+  it("ASC-13 (prompt 13): 5 cenários seguidos pela UI — inclusive com outro cenário ativo — mostram exatamente as 4 inconsistências da oficial; UI = backend; save oficial intacto", async () => {
+    const buildings = familyTownBuildings({ occupied: true })
+    const house = buildings.find((b) => b.type === "HOUSE")!
+    const residents = [1, 2, 3, 4].map((n) => citizen(`res${n}`, house.id))
+    const orphans = [1, 2, 3, 4].map((n) => citizen(`orph${n}`, "b_bfdryauc"))
+    await boot({ buildings, citizens: [...residents, ...orphans] })
+    const officialBefore = structuredClone(officialState())
+    const writesBefore = officialWrites()
+    const officialIds = officialBefore.citizens.map((c) => c.id).sort()
+    for (let i = 0; i < 5; i++) {
+      resetRateLimits()
+      if (i === 0) await createClone("Cópia 1")
+      else {
+        // Cria o próximo A PARTIR DA UI com o anterior ainda ativo e rodando.
+        expect(getActiveScenario()).not.toBeNull()
+        if (!screen.queryByTestId("debugtools-panel")) {
+          pressF4()
+          await settle()
+        }
+        if (!screen.queryByLabelText("Nome do novo cenário")) fireEvent.click(screen.getByTestId("dbg-nav-debug.sandboxes"))
+        fireEvent.change(screen.getByLabelText("Nome do novo cenário"), { target: { value: `Cópia ${i + 1}` } })
+        fireEvent.change(screen.getByLabelText("Origem do cenário"), { target: { value: "cloneOwnCity" } })
+        fireEvent.click(screen.getByRole("button", { name: "Criar cenário" }))
+        await settle()
+      }
+      const v = view()
+      expect(v.city.name).toBe(`Cópia ${i + 1}`)
+      const ids = v.state.citizens.map((c) => c.id)
+      expect(new Set(ids).size).toBe(ids.length)
+      expect([...ids].sort()).toEqual(officialIds)
+      expect(v.integrity.issues).toHaveLength(4)
+      // UI = documento real do backend, para ESTE e para todos os anteriores.
+      const docs = fakeDb
+        .pathsWithPrefix("debugSandboxes/")
+        .filter((p) => p.split("/").length === 2)
+        .map((p) => fakeDb.read<{ integrity: { issues: unknown[] }; city: { citizens: unknown[] } }>(p)!)
+      expect(docs).toHaveLength(i + 1)
+      expect(docs.map((d) => d.integrity.issues.length)).toEqual(Array(i + 1).fill(4))
+      expect(docs.map((d) => d.city.citizens.length)).toEqual(Array(i + 1).fill(8))
+      expect(screen.getByTestId("dbg-integrity-toggle").textContent).toContain(`${v.integrity.issues.length} problema(s) de integridade`)
+      expect(screen.getByTestId("dbg-integrity-toggle").textContent).toContain("4 problema(s) de integridade")
+      // lista (recolhida por padrão) com uma linha por inconsistência real
+      expect(screen.getByTestId("dbg-integrity-details").querySelectorAll("li")).toHaveLength(4)
+      // o cenário segue vivo antes do próximo
+      await runCommand("simulation.time", "time.resume")
+      await tick(20_000)
+    }
+    expect(officialState()).toEqual(officialBefore)
+    expect(officialWrites()).toBe(writesBefore)
+  })
+
+  it("ASC-14 (prompt 13): lista longa (32) fica inteira num contêiner rolável próprio; barra limitada; copiar JSON leva o relatório completo", async () => {
+    const buildings = familyTownBuildings({ occupied: true })
+    const house = buildings.find((b) => b.type === "HOUSE")!
+    const orphans = Array.from({ length: 32 }, (_, n) => citizen(`orph${n}`, "b_bfdryauc"))
+    await boot({ buildings, citizens: [...[1, 2, 3, 4].map((n) => citizen(`res${n}`, house.id)), ...orphans] })
+    await createClone("Lista longa")
+    expect(view().integrity.issues).toHaveLength(32)
+    fireEvent.click(within(screen.getByTestId("dbg-state-summary")).getAllByRole("button")[0])
+    fireEvent.click(screen.getByTestId("dbg-integrity-toggle"))
+    // TODAS as linhas no DOM (nada limitado/oculto)…
+    const rows = within(screen.getByTestId("dbg-integrity-details")).getAllByRole("listitem")
+    expect(rows.map((r) => r.dataset.entity)).toEqual(orphans.map((c) => c.id))
+    // …dentro de um contêiner rolável que contém a rolagem (não vaza ao jogo)…
+    const details = screen.getByTestId("dbg-state-details")
+    expect(details.contains(screen.getByTestId("dbg-integrity-details"))).toBe(true)
+    expect(details.className).toContain("overflow-y-auto")
+    expect(details.className).toContain("overscroll-contain")
+    expect(details.className).toContain("min-h-0")
+    // …e a barra fixa superior tem teto relativo à janela (normal/maximizada/redimensionada).
+    const topbar = screen.getByTestId("dbg-topbar")
+    expect(topbar.contains(details)).toBe(true)
+    expect(topbar.className).toContain("max-h-[55%]")
+    expect(topbar.className).toContain("flex-col")
+    // Roda do mouse no painel não propaga para fora dele.
+    const outside = vi.fn()
+    window.addEventListener("wheel", outside)
+    fireEvent.wheel(details, { deltaY: 400 })
+    window.removeEventListener("wheel", outside)
+    expect(outside).not.toHaveBeenCalled()
+    // Copiar JSON: relatório completo, com origem e contagem da oficial.
+    const writeText = vi.fn(async (_text: string) => {})
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
+    fireEvent.click(screen.getByTestId("dbg-integrity-copy"))
+    await settle()
+    expect(writeText).toHaveBeenCalledTimes(1)
+    const report = JSON.parse(writeText.mock.calls[0][0]) as {
+      kind: string
+      total: number
+      scenario: { id: string; origin: string }
+      official: { loaded: boolean; issues: number }
+      byOrigin: Record<string, number>
+      issues: { entity: string; origin: string; message: string }[]
+    }
+    expect(report.kind).toBe("polycity-integrity-report")
+    expect(report.scenario).toMatchObject({ id: view().id, origin: "cloneOwnCity" })
+    expect(report.total).toBe(32)
+    expect(report.issues.map((i) => i.entity)).toEqual(orphans.map((c) => c.id))
+    expect(report.byOrigin.OFFICIAL_CITY).toBe(32)
+    expect(report.official).toMatchObject({ loaded: true, issues: 32 })
+    expect(screen.getByText("Relatório copiado (32 problema(s)).")).toBeDefined()
+  })
 })
