@@ -91,9 +91,38 @@ Chamam o route handler real (`app/api/debug/route.ts`) com o Firestore em memór
 | UI-48 | Relógio visual fixo muda só a aparência (indicador) e volta ao real |
 | UI-49 | Comando de servidor envia `commandId`, `sandboxId` e revisão esperada; argumento inválido nem sai do navegador |
 
+### 2.1 Integração — `game.action` (`tests/integration/debugtools.test.ts`)
+
+| ID | Regra |
+|---|---|
+| DBG-I-40 | BUILD, ROTATE, MOVE, SET_TERRAIN, DEMARCATE/DELETE_REGION, CLOSE/OPEN, VACATE, DEMOLISH, SET_POLICY e RENAME_CITY mudam só o cenário (revisão +1, histórico); cidade oficial byte a byte igual e sem escrita |
+| DBG-I-41 | OCCUPY, ARRIVE_*, SYNC_TIME_STAGE recusadas; ação inválida/desconhecida → 400; revisão inalterada |
+| DBG-I-42 | Desfazer/refazer de `game.action`; exportação B contém `game.action` e o replay reproduz a construção |
+
+## 3.1 Cenário ativo no jogo — `tests/integration/active-scenario.test.tsx` (ASC) e `tests/unit/activeScenario.test.ts` (ASU)
+
+ASC usa a árvore real do jogo (GameProvider, GameHUD, F4, indicador, Gabinete) em DOM com o transporte ligado aos route handlers reais e ao motor real (Firestore em memória). A sonda da cena calcula o que o Canvas desenha com as mesmas funções.
+
+| ID | Regra (comportamento exigido) |
+|---|---|
+| ASC-01 | (1, 2) Criar/selecionar carrega o cenário no jogo (nome, HUD, indicador); ajuste de caixa aparece no HUD |
+| ASC-02 | (3, 4, 5) Pausado: relógio do HUD, do indicador e céu parados; retomar continua 1×; 10× acelera 10× |
+| ASC-03 | (6) Preset Entardecer → céu, luz dos prédios e relógio do HUD às 18:00 do cenário |
+| ASC-04 | (7, 8, 10) Desgaste 100 → via CLOSED na cena; 0 → REGULAR; restaurar snapshot devolve o estado renderizado |
+| ASC-05 | (9) Construir pelo fluxo normal vai para o cenário (`game.action`); nenhuma requisição a `/api/cities/*` |
+| ASC-06 | Gabinete: salvar impostos com cenário ativo altera só o cenário |
+| ASC-07 | (11, 12) Sair volta à cidade oficial intacta (relida do servidor); nada experimental gravado; fechar o F4 não descarrega |
+| ASC-08 | (13) Requisição pendente antiga é descartada; resposta após sair não reativa o cenário |
+| ASC-09 | (13) Outra aba altera o cenário → esta sincroniza; revisão velha → 409 sem aplicar duas vezes; escopo por aba |
+| ASC-10 | (13) OCCUPY/ARRIVE_* e SYNC_TIME_STAGE não saem com cenário ativo; voltam a funcionar na oficial |
+| ASC-11 | F5 na mesma aba reabre o cenário; cenário excluído → volta à oficial |
+| ASC-12 | Integridade: 4 órfãos criados pela ação oficial DEMOLISH aparecem no cenário com origem "cidade oficial" |
+| ASU-01..05 | `sourceNow` (sem cenário, pausado, velocidade), reconciliação por revisão, `sessionStorage` validado, relógio visual segue a fonte |
+| ASU-06..07 | `diagnoseIntegrityOrigin`: OFFICIAL_CITY / SCENARIO / UNKNOWN, sem alterar dados |
+
 ## 4. Não executado no sandbox
 
-- E2E (Playwright), WebKit e Firestore Emulator: rodam na CI; o DebugTools não adicionou casos E2E nem de emulador (as regras do Firestore não mudaram).
+- E2E (Playwright), WebKit e Firestore Emulator: rodam na CI; o DebugTools não adicionou casos E2E nem de emulador (as regras do Firestore não mudaram). E2E em navegador do cenário ativo: não automatizado (o F4 exige uid na allowlist e o navegador cria contas anônimas com uid aleatório); roteiro manual §11.
 - Desempenho em GPU real do relógio visual acelerado: roteiro manual §10.
 
 ## 5. Regra para as sprints futuras

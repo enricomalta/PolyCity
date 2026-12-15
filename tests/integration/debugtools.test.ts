@@ -622,3 +622,92 @@ describe("cobertura do registro", () => {
       .toBe(toCents(1500 * DEFAULT_BUDGET_COEFFICIENTS.municipalUpkeepRatePerDay))
   })
 })
+
+// ---------------------------------------------------------------------------
+// game.action (02.1 — integração do cenário ativo com o jogo): as ações normais
+// do jogo (menu de construção, demolir, Gabinete…) rodam no CENÁRIO pelo mesmo
+// validador e motor de lib/game/server.ts, com revisão, histórico, desfazer e
+// replay. A cidade oficial nunca é escrita.
+// ---------------------------------------------------------------------------
+describe("game.action: ações normais do jogo no cenário ativo", () => {
+  async function clonedSandbox(occupied = false) {
+    enable()
+    freezeTime(T0)
+    resetRateLimits()
+    const seeded = seedCity(OWNER, { buildings: familyTownBuildings({ occupied }), money: 50_000 })
+    const sb = await newSandbox(seeded.authorization, { name: "Ações", origin: "cloneOwnCity" })
+    return { ...seeded, sb }
+  }
+
+  async function act(authorization: string, sb: View, action: Record<string, unknown>) {
+    const res = await postDebug(authorization, { command: "game.action", sandboxId: sb.id, expectedRevision: sb.revision, args: { action } })
+    return { status: res.status, body: res.body, view: (res.body.sandbox ?? sb) as View }
+  }
+
+  it("DBG-I-40: BUILD, ROTATE, MOVE, terreno, regiões, CLOSE/OPEN, VACATE, DEMOLISH, SET_POLICY e RENAME_CITY mudam só o cenário", async () => {
+    const { authorization, sb: initial } = await clonedSandbox(true)
+    const officialBefore = structuredClone(readCity(OWNER))
+    const writesBefore = fakeDb.writesTo(`cities/${OWNER}`).length
+    let sb = initial
+    const steps: Array<[Record<string, unknown>, (v: View) => void]> = [
+      [{ type: "BUILD", buildingType: "SHOP", x: 7, z: 11, rotation: 0 }, (v) => expect(v.state.buildings.some((b) => b.type === "SHOP" && b.x === 7 && b.z === 11)).toBe(true)],
+      [{ type: "ROTATE", x: 7, z: 11, rotation: 1 }, (v) => expect(v.state.buildings.find((b) => b.x === 7 && b.z === 11)?.rotation).toBe(1)],
+      [{ type: "MOVE", x: 7, z: 11, toX: 8, toZ: 11, rotation: 1 }, (v) => expect(v.state.buildings.some((b) => b.type === "SHOP" && b.x === 8 && b.z === 11)).toBe(true)],
+      [{ type: "SET_TERRAIN", x: 15, z: 15, terrain: "WATER" }, (v) => expect(JSON.stringify(v.state)).toContain("WATER")],
+      [{ type: "DEMARCATE_REGION", region: { id: "region_t1", name: "Centro", zone: "RESIDENTIAL", citizenClass: "MIDDLE", tiles: [{ x: 12, z: 12 }], createdAt: new Date(T0).toISOString() } }, (v) => expect(v.state.regions.some((r) => r.id === "region_t1")).toBe(true)],
+      [{ type: "DELETE_REGION", regionId: "region_t1" }, (v) => expect(v.state.regions.some((r) => r.id === "region_t1")).toBe(false)],
+      [{ type: "CLOSE", x: 6, z: 11 }, (v) => expect(v.state.buildings.find((b) => b.x === 6 && b.z === 11)?.closed).toBe(true)],
+      [{ type: "OPEN", x: 6, z: 11 }, (v) => expect(v.state.buildings.find((b) => b.x === 6 && b.z === 11)?.closed).toBeFalsy()],
+      [{ type: "VACATE", x: 5, z: 11 }, (v) => expect(v.state.buildings.find((b) => b.x === 5 && b.z === 11)?.occupied).toBeFalsy()],
+      [{ type: "DEMOLISH", x: 8, z: 11 }, (v) => expect(v.state.buildings.some((b) => b.x === 8 && b.z === 11)).toBe(false)],
+      [{ type: "SET_POLICY", policy: { ...structuredClone(DEFAULT_POLICY), taxRate: 20, classTaxRates: { LOW: 20, MIDDLE: 20, HIGH: 20 } } }, (v) => expect(v.state.policy.classTaxRates.LOW).toBe(20)],
+      [{ type: "RENAME_CITY", name: "Vila Cenário" }, (v) => expect((v as unknown as { name: string; city: { name: string } }).city.name).toBe("Vila Cenário")],
+    ]
+    for (const [action, check] of steps) {
+      const r = await act(authorization, sb, action)
+      expect({ type: action.type, status: r.status, ok: r.body.ok, error: r.body.error }).toEqual({ type: action.type, status: 200, ok: true, error: undefined })
+      expect(r.view.revision).toBe(sb.revision + 1)
+      expect(r.view.history[0]).toMatchObject({ command: "game.action", result: "OK" })
+      check(r.view)
+      sb = r.view
+    }
+    expect(fakeDb.writesTo(`cities/${OWNER}`).length).toBe(writesBefore)
+    expect(readCity(OWNER)).toEqual(officialBefore)
+  })
+
+  it("DBG-I-41: ações automáticas (OCCUPY, ARRIVE_*, SYNC_TIME_STAGE) e ações inválidas são recusadas sem mudar revisão", async () => {
+    const { authorization, sb } = await clonedSandbox()
+    for (const action of [{ type: "OCCUPY", x: 5, z: 11 }, { type: "ARRIVE_WORK", citizenId: "c1" }, { type: "ARRIVE_HOME", citizenId: "c1" }, { type: "SYNC_TIME_STAGE" }]) {
+      const r = await act(authorization, sb, action)
+      expect(r.body.ok).not.toBe(true)
+      expect(r.body.error?.code).toBe("REJECTED")
+      expect(String(r.body.error?.message)).toContain("automática")
+    }
+    const invalid = await act(authorization, sb, { type: "BUILD", buildingType: "SHOP", x: -3, z: 999 })
+    expect(invalid.status).toBe(400)
+    const unknown = await act(authorization, sb, { type: "DROP_TABLE" })
+    expect(unknown.status).toBe(400)
+    const view = await getDebug(authorization, `?sandboxId=${sb.id}`)
+    expect((view.body.sandbox as View).revision).toBe(sb.revision)
+    expect(fakeDb.writesTo(`cities/${OWNER}`).length).toBe(0)
+  })
+
+  it("DBG-I-42: desfazer reverte a ação; exportar/importar com replay reproduz a construção", async () => {
+    const { authorization, sb } = await clonedSandbox()
+    const built = await act(authorization, sb, { type: "BUILD", buildingType: "SHOP", x: 7, z: 11, rotation: 0 })
+    expect(built.body.ok).toBe(true)
+    const undone = await run(authorization, built.view, "history.undo")
+    expect(undone.view.state.buildings.some((b) => b.x === 7 && b.z === 11)).toBe(false)
+    const redone = await run(authorization, undone.view, "history.redo")
+    expect(redone.view.state.buildings.some((b) => b.x === 7 && b.z === 11)).toBe(true)
+    const exported = await getDebug(authorization, `?sandboxId=${sb.id}&export=scenario`)
+    const scenario = exported.body.scenario as ScenarioFile
+    expect(scenario.commands.map((c) => c.command)).toContain("game.action")
+    const imported = await postDebug(authorization, { command: "scenario.import", args: { scenario, replay: true } })
+    expect(imported.status).toBe(201)
+    const report = imported.body.report as { replay: { errors: unknown[] }; comparison: { pass: boolean }[] }
+    expect(report.replay.errors).toEqual([])
+    expect(report.comparison.every((c) => c.pass)).toBe(true)
+    expect((imported.body.sandbox as View).state.buildings.some((b) => b.type === "SHOP" && b.x === 7 && b.z === 11)).toBe(true)
+  })
+})

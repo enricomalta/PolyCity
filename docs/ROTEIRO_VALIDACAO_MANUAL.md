@@ -170,12 +170,35 @@ A validação da Sprint 02 (§8) pode ser feita em tempo real **ou** com o reló
 | 10.12 | God Mode: construção gratuita ligada, construir com caixa negativo; desligar e repetir | Ligado: constrói sem cobrar. Desligado: recusado pela regra da Sprint 01 |
 | 10.13 | Snapshot manual → alterar caixa → restaurar; desfazer e refazer | Estado volta inteiro e o relógio fica pausado; desfazer/refazer alternam o último comando |
 | 10.14 | Exportar cenário (B), abrir o arquivo num editor e importar | O arquivo não contém uid, e-mail nem tokens. A importação mostra a prévia e recria o cenário com o mesmo estado final |
-| 10.15 | Preset "Entardecer (18:00)" + "Aplicar ao céu o horário do cenário" | O céu mostra 18:00 do cenário; "Voltar ao real" restaura |
+| 10.15 | Preset "Entardecer (18:00)" (com o cenário ativo) | O céu e o relógio do HUD mostram 18:00 do cenário sem nenhum passo extra (ver §11.5) |
 | 10.16 | Conta fora da allowlist (ou anônima) | Selo "sem permissão"; nenhum comando habilitado; `POST /api/debug` responde 403 |
 | 10.17 | Mobile (DevTools iPhone 12 Pro) com o F4 aberto | Painel utilizável e redimensionável; a cena continua navegável |
 
 | Sprint | Itens | Resultado | Observações | Decisão do proprietário |
 |---|---|---|---|---|
 | 02 | §8.1–8.10 (ou §8 + §10.3–10.6) | | | ☐ Aprovar ☐ Reprovar |
-| 02.1 | §9, §10.1–10.17 | | | ☐ Aprovar ☐ Reprovar |
+| 02.1 | §9, §10.1–10.17, §11.1–11.16 | | | ☐ Aprovar ☐ Reprovar |
+
+## 11. Sprint 02.1 — cenário ativo integrado ao jogo (prompt 11, AGUARDANDO VALIDAÇÃO)
+
+Pré-requisito: §9. Anotar antes o caixa, o nome e o horário da cidade oficial (HUD). Usar uma cidade com pelo menos uma via (o id aparece no Inspetor de entidades do F4).
+
+| # | Passo | Esperado |
+|---|---|---|
+| 11.1 | F4 → Cenários → criar **cópia da minha cidade** | Mapa, nome (barra superior), caixa, população e relógio passam a ser os do cenário; indicador "Cenário · nome · Dia N hh:mm · pausado · Sair" aparece no canto inferior direito |
+| 11.2 | Fechar o F4 (F4 ou ×) | O jogo continua no cenário; o indicador permanece |
+| 11.3 | Com o cenário **pausado**, esperar 1 min | Relógio do HUD e do indicador e o céu não mudam; carros e câmera continuam animando |
+| 11.4 | Tempo → **Retomar**; depois velocidade **10×** | 1×: 1 min de jogo por segundo real. 10×: 10 min de jogo por segundo; o indicador mostra "10×" |
+| 11.5 | Pausar; preset **Entardecer (18:00)** | HUD 18:00, céu de entardecer e janelas acendendo conforme a Sprint 02 |
+| 11.6 | Economia → ajustar caixa +1000 | HUD mostra o novo caixa na hora |
+| 11.7 | Vias → desgaste **100** na via escolhida | A via aparece interditada na cena (visual de via fechada); o histórico do F4 mostra "Desgaste … → 100.0 (CLOSED)" |
+| 11.8 | Desgaste **0** na mesma via | A via volta ao normal |
+| 11.9 | Menu normal de construção: construir uma loja; demolir algo; mover/girar uma construção | Tudo acontece no cenário (histórico do F4 registra `game.action`); caixa do HUD é o do cenário |
+| 11.10 | Gabinete (`/game/mayor`) → mudar imposto → Salvar | O indicador aparece no Gabinete; o imposto muda só no cenário |
+| 11.11 | Snapshot → mudar algo visível → Restaurar | A cena volta ao estado do snapshot; o relógio pausa |
+| 11.12 | F5 | A mesma aba reabre no cenário |
+| 11.13 | Abrir `/game` em **outra aba** | A nova aba mostra a cidade oficial (o cenário é por aba) |
+| 11.14 | Na primeira aba: **Sair** no indicador | Volta à cidade oficial com caixa, nome, construções e via **iguais aos anotados**; o indicador some |
+| 11.15 | F5 na cidade oficial | Continua igual ao anotado (nada experimental foi gravado) |
+| 11.16 | F4 → selecionar o cenário de novo → resumo de integridade → detalhes | Cada problema mostra a invariante e a origem. Esperado pelo diagnóstico (reproduzido em ASC-12): os 4 relatados aparecem como "já na cidade oficial" (cidadão mora em construção inexistente). Se algum aparecer como "surgiu no cenário", anotar o texto. Nada é corrigido automaticamente |
 

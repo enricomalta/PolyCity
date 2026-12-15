@@ -107,6 +107,14 @@ export const COMMANDS: readonly CommandDef[] = [
   { id: "sandbox.rename", moduleId: "debug.sandboxes", label: "Renomear cenário", description: "Altera o nome do cenário experimental.", executor: "server", scope: "SANDBOX", permission: "debug:sandbox", mutates: true, undoable: true,
     args: [{ name: "name", label: "Nome", type: "string", required: true, maxLength: 40 }] },
   { id: "sandbox.delete", moduleId: "debug.sandboxes", label: "Excluir cenário", description: "Remove o cenário, seus snapshots e o histórico. Não afeta nenhuma cidade real.", executor: "server", scope: "SANDBOX", permission: "debug:sandbox", mutates: true, undoable: false, args: [] },
+  // Integração com o jogo (02.1, autorizado pelo dono): enquanto um cenário
+  // está ativo, as ações NORMAIS do jogo (menu de construção, demolir, mover,
+  // rotacionar, terreno, regiões, Gabinete, fechar/abrir/desocupar) chegam por
+  // este comando. Executa a GameAction real (lib/game/validation.ts +
+  // applyActionToCityDoc) somente no cenário; nunca toca a cidade oficial.
+  // Não aparece como formulário no F4: é usado pelo próprio jogo.
+  { id: "game.action", moduleId: "debug.sandboxes", label: "Ação normal do jogo no cenário", description: "Executa no cenário ativo a mesma ação do jogo (BUILD, DEMOLISH, MOVE, ROTATE, terreno, regiões, SET_POLICY, RENAME_CITY, CLOSE/OPEN, VACATE), com a validação e o motor reais. Ações automáticas (OCCUPY, ARRIVE_*, SYNC_TIME_STAGE) não são aceitas: o cenário evolui pelo relógio virtual.", executor: "server", scope: "SANDBOX", permission: "debug:sandbox", mutates: true, undoable: true,
+    args: [{ name: "action", label: "Ação do jogo (GameAction)", type: "json", required: true }] },
   { id: "sandbox.recalculate", moduleId: "debug.sandboxes", label: "Recalcular estado derivado", description: "Reconcilia o cenário no instante simulado atual e verifica a integridade referencial.", executor: "server", scope: "SANDBOX", permission: "debug:read", mutates: false, undoable: false, args: [] },
 
   // ----- Tempo -----

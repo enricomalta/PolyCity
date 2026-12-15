@@ -1,5 +1,6 @@
 import { DEFAULT_GAME_CLOCK_CONFIG, MINUTES_PER_GAME_DAY, getGameMinuteOfDayPrecise } from "@/lib/game/clock"
 import { ALLOWED_SPEEDS } from "./time"
+import { sourceNow, subscribeActiveScenario } from "./activeScenario"
 
 // ---------------------------------------------------------------------------
 // Relógio VISUAL (DebugTools, Sprint 02.1) — só neste navegador.
@@ -9,6 +10,10 @@ import { ALLOWED_SPEEDS } from "./time"
 // enviado ao servidor (SYNC_TIME_STAGE), o caixa nem os cidadãos: é a
 // separação "relógio visual ≠ avanço efetivo ≠ reconciliação econômica".
 // Não persiste: recarregar a página volta ao relógio real.
+//
+// Integração com o cenário ativo (02.1): em "real", o instante base é o da
+// FONTE ATIVA (lib/debug/activeScenario.ts) — cidade oficial = Date.now();
+// cenário = instante virtual (pausado congela o céu; velocidade acelera).
 // ---------------------------------------------------------------------------
 
 export type VisualClockMode = "real" | "fixed" | "accelerated"
@@ -33,7 +38,12 @@ export function getVisualClockOverride(): VisualClockOverride {
 
 export function subscribeVisualClock(listener: () => void): () => void {
   listeners.add(listener)
-  return () => listeners.delete(listener)
+  // Trocar de fonte (entrar/sair do cenário, nova visão) muda o céu na hora.
+  const unsubscribeSource = subscribeActiveScenario(listener)
+  return () => {
+    listeners.delete(listener)
+    unsubscribeSource()
+  }
 }
 
 export function setVisualClock(input: { mode: VisualClockMode; hour?: number; minute?: number; speed?: number }, realNow: number = Date.now()) {
@@ -49,12 +59,12 @@ export function resetVisualClock() {
 }
 
 /**
- * Instante a ser usado pelo dia/noite. Em "real" devolve `realNow` (sem
- * nenhuma diferença do comportamento da Sprint 02).
+ * Instante a ser usado pelo dia/noite. Em "real" devolve o instante da fonte
+ * ativa: sem cenário é exatamente `realNow` (comportamento da Sprint 02).
  */
 export function visualClockNow(startedAt: number, realNow: number): number {
   const o = override
-  if (o.mode === "real") return realNow
+  if (o.mode === "real") return sourceNow(realNow)
   const current = getGameMinuteOfDayPrecise(startedAt, realNow)
   const elapsedGameMinutes = o.mode === "accelerated" ? (Math.max(0, realNow - o.anchorRealMs) * o.speed) / MS_PER_GAME_MINUTE : 0
   const target = (o.minuteOfDay + elapsedGameMinutes) % MINUTES_PER_GAME_DAY

@@ -49,6 +49,14 @@ Quando o relógio visual não está em "real", um indicador fixo aparece no cant
 - **Snapshots:** "initial" (base da exportação, não pode ser excluído), até 10 manuais e 10 níveis de desfazer/refazer. Restaurar **pausa** o relógio e devolve o estado inteiro. Nenhum timestamp é subtraído.
 - **Integridade:** depois de cada comando, as invariantes (integridade referencial, ids únicos, casas ocupadas com moradores, caixa finito, limite de cidadãos, construções no mapa) são verificadas. Um comando que **aumenta** as falhas é recusado, e o estado volta ao anterior.
 
+### 4.1 Cenário ativo no jogo (prompt 11)
+
+- Criar, importar ou selecionar um cenário no F4 o torna a **fonte ativa** do jogo inteiro: mapa, HUD, relógio, céu, vias, Inspetor e Gabinete passam a mostrar o cenário. Um indicador "Cenário" aparece no jogo e no Gabinete; **Sair** no indicador volta à cidade oficial; excluir o cenário ativo no F4 também volta. Fechar o F4 **não** descarrega o cenário.
+- Com cenário ativo, as ações normais (construir, demolir, mover, girar, terreno, regiões, Gabinete, fechar/abrir/desocupar) vão para o cenário pelo comando `game.action`, com o mesmo validador e motor do jogo. Ações automáticas do tráfego e a sincronização de estágio não são enviadas: o cenário evolui pelo relógio virtual.
+- Pausado, o relógio do HUD e o céu param (a animação e a câmera continuam). A velocidade acelera o relógio exibido.
+- O cenário ativo vale para a aba (sobrevive ao F5 da mesma aba). A cidade oficial nunca recebe escrita.
+- Integridade: cada problema mostra a invariante e a origem (já na cidade oficial, surgiu no cenário, ou sem referência).
+
 ## 5. Controles reais por área
 
 Detalhe completo em `docs/DEBUGTOOLS_MODULOS.md`. Resumo:
@@ -70,7 +78,7 @@ Detalhe completo em `docs/DEBUGTOOLS_MODULOS.md`. Resumo:
 O relógio **visual** (`lib/debug/visualClock.ts`) permite validar o dia/noite da Sprint 02 sem esperar 11 minutos reais:
 - **Fixo** em 18:30, 19:00, 20:00, 05:30… mostra a aparência exata do horário;
 - **Acelerado** (ex.: 30× a partir de 17:50) mostra o entardecer contínuo e as janelas acendendo em degraus;
-- **Aplicar ao céu o horário do cenário** usa o relógio virtual do cenário ativo.
+- **Aplicar ao céu o horário do cenário** fixa o relógio visual no horário do cenário ativo. Desde o prompt 11 o céu já acompanha o cenário ativo sem esse botão; ele continua útil para congelar a aparência.
 
 A cena usa `getDayNightState(start, visualClockNow(start, Date.now()))`. No modo "real", o resultado é exatamente o da Sprint 02 (CLK-29). HUD, `SYNC_TIME_STAGE` e servidor continuam no relógio real (CLK-31).
 

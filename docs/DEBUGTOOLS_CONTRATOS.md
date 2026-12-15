@@ -1,6 +1,6 @@
 # DebugTools — contratos JSON A, B e C (Sprint 02.1)
 
-> Implementação: `lib/debug/contracts.ts` (tipos e validadores) e `lib/debug/exporters.ts` (geração). Versão do esquema: `DEBUGTOOLS_SCHEMA_VERSION = 1`. Versão do registro: `DEBUGTOOLS_REGISTRY_VERSION = "02.1.0"` (`lib/debug/version.ts`). Testes: DBG-18..22, DBG-I-17, DBG-I-32..35.
+> Implementação: `lib/debug/contracts.ts` (tipos e validadores) e `lib/debug/exporters.ts` (geração). Versão do esquema: `DEBUGTOOLS_SCHEMA_VERSION = 1`. Versão do registro: `DEBUGTOOLS_REGISTRY_VERSION = "02.1.1"` (`lib/debug/version.ts`). Testes: DBG-18..22, DBG-I-17, DBG-I-32..35.
 
 ## 0. Cabeçalho comum
 
@@ -24,7 +24,7 @@ Gerado pelo módulo **Balanceamento** a partir das substituições do cenário. 
 ```json
 {
   "format": "polycity.debugtools.configPatch",
-  "schemaVersion": 1, "gameVersion": "0.6.0.2", "baseCommit": "local", "registryVersion": "02.1.0",
+  "schemaVersion": 1, "gameVersion": "0.6.0.2", "baseCommit": "local", "registryVersion": "02.1.1",
   "exportedAt": "2026-12-14T12:00:00.000Z",
   "profileName": "custo-operacional-alto",
   "description": "Teste de custo operacional",
@@ -81,6 +81,8 @@ Executado no servidor por `regression.run`, que cria um cenário experimental de
 O relatório devolve, por métrica, o esperado, o obtido, a tolerância e o veredito, mais o resultado de cada invariante (DBG-I-35).
 
 ## Evolução
+
+- **02.1.1 (prompt 11, aditivo, autorizado pelo proprietário):** novo comando `game.action` (`args.action`: uma `GameAction` validada por `lib/game/validation.ts`; OCCUPY, ARRIVE_WORK, ARRIVE_HOME e SYNC_TIME_STAGE recusadas). Envelope, cabeçalho e formatos A/B/C inalterados; `game.action` é reexecutável e entra em `commands` do formato B. Arquivos 02.1.0 são recusados pela regra abaixo (reexportar).
 
 - Toda mudança no registro incrementa `DEBUGTOOLS_REGISTRY_VERSION`. Como a versão do registro é conferida de forma exata, um arquivo antigo é recusado com mensagem clara; reexportar no build atual. Mudança incompatível de formato incrementa `DEBUGTOOLS_SCHEMA_VERSION`. Se a recusa de arquivos antigos passar a atrapalhar, propor ao proprietário uma tabela de compatibilidade.
 - Toda sprint que cria métrica, parâmetro ou comando reexecutável atualiza este documento e os validadores (regra permanente do `docs/PROMPT_MESTRE.md`).

@@ -6,7 +6,7 @@
 export const DEBUGTOOLS_SCHEMA_VERSION = 1
 
 /** Versão do registro de módulos/parâmetros/comandos. */
-export const DEBUGTOOLS_REGISTRY_VERSION = "02.1.0"
+export const DEBUGTOOLS_REGISTRY_VERSION = "02.1.1"
 
 /** Versão do jogo (preservada; só muda nos gates de release). */
 export const GAME_VERSION = "0.6.0.2"

@@ -5,6 +5,7 @@ import dynamic from "next/dynamic"
 import { GameProvider, useGame } from "@/hooks/useGame"
 
 import { GameHUD } from "@/components/hud/GameHUD"
+import { ActiveScenarioIndicator } from "@/components/hud/ActiveScenarioIndicator"
 
 import { DevTools } from "@/components/ui/DevTools"
 import { DebugTools } from "@/components/debug/DebugTools"
@@ -58,6 +59,7 @@ function GameStage() {
 
           <DevTools />
           <DebugTools />
+          <ActiveScenarioIndicator />
         </>
       )}
     </div>

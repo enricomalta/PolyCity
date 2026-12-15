@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 
 import { ApiError, apiRequestRaw } from "@/lib/api/client"
 import { COMMAND_BY_ID } from "@/lib/debug/registry"
@@ -9,10 +9,25 @@ import type { ContractIssue } from "@/lib/debug/contracts"
 import type { DebugPermission } from "@/lib/debug/types"
 import type { SandboxView } from "@/lib/debug/server/engine"
 import { setVisualClock, type VisualClockMode } from "@/lib/debug/visualClock"
+import {
+  activateScenario,
+  deactivateScenario,
+  getActiveScenario,
+  getServerActiveScenario,
+  receiveScenarioView,
+  subscribeActiveScenario,
+} from "@/lib/debug/activeScenario"
+import { fetchScenarioView, newDebugCommandId } from "@/services/game/scenarioGameService"
 import { tileToWorld } from "@/lib/game/constants"
 
 // Estado e chamadas do painel F4. Toda decisão de acesso é do servidor; este
 // hook só reflete o que a rota /api/debug devolve.
+//
+// 02.1 (integração): o cenário selecionado NÃO é mais estado do painel. Ele é
+// a FONTE ATIVA do jogo (lib/debug/activeScenario.ts): selecionar aqui faz o
+// jogo inteiro (HUD, cena, trânsito, Inspector, Gabinete, relógio, luz) usar
+// o cenário; fechar o F4 não o descarrega; a sincronização periódica é do
+// GameProvider (uma só, com o painel aberto ou fechado).
 
 export interface DebugStatus {
   enabled: boolean
@@ -58,10 +73,7 @@ interface DebugBody {
 const FAVORITES_KEY = "polycity.debugtools.favorites"
 const MAX_CONSOLE = 200
 
-function newCommandId() {
-  const rnd = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID().replace(/-/g, "").slice(0, 16) : Math.random().toString(36).slice(2, 14)
-  return `ui_${Date.now().toString(36)}_${rnd}`
-}
+const newCommandId = newDebugCommandId
 
 function readFavorites(): string[] {
   try {
@@ -83,18 +95,15 @@ async function fetchDebugStatus(): Promise<{ status: DebugStatus | null; error: 
   }
 }
 
-export function useDebugTools(active: boolean) {
+export function useDebugTools(enabled: boolean) {
   const [status, setStatus] = useState<DebugStatus | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
-  const [sandbox, setSandbox] = useState<SandboxView | null>(null)
+  const active = useSyncExternalStore(subscribeActiveScenario, getActiveScenario, getServerActiveScenario)
+  const sandbox: SandboxView | null = active?.view ?? null
   const [busy, setBusy] = useState(false)
   const [consoleEntries, setConsole] = useState<ConsoleEntry[]>([])
   // O painel só monta no navegador (após F4): ler o localStorage aqui é seguro.
   const [favorites, setFavorites] = useState<string[]>(() => (typeof window === "undefined" ? [] : readFavorites()))
-  const sandboxRef = useRef<SandboxView | null>(null)
-  useEffect(() => {
-    sandboxRef.current = sandbox
-  }, [sandbox])
 
   const log = useCallback((entry: Omit<ConsoleEntry, "id" | "at">) => {
     setConsole((list) => [{ ...entry, id: newCommandId(), at: new Date().toISOString() }, ...list].slice(0, MAX_CONSOLE))
@@ -123,22 +132,22 @@ export function useDebugTools(active: boolean) {
     return result.status
   }, [applyStatus])
 
+  // Selecionar = carregar o cenário NO JOGO. `null` = sair do cenário.
   const loadSandbox = useCallback(async (id: string | null) => {
     if (!id) {
-      sandboxRef.current = null
-      setSandbox(null)
+      deactivateScenario()
       return
     }
-    const res = await apiRequestRaw<DebugBody>(`/api/debug?sandboxId=${encodeURIComponent(id)}`)
-    if (res.status === 200 && res.body?.sandbox) {
-      sandboxRef.current = res.body.sandbox
-      setSandbox(res.body.sandbox)
+    const result = await fetchScenarioView(id)
+    if (result.view) {
+      if (getActiveScenario()?.id === id) receiveScenarioView(result.view)
+      else activateScenario(result.view)
     }
-    else log({ level: "error", command: "sandbox.get", message: res.body?.error?.message ?? `HTTP ${res.status}`, origin: "server" })
+    else log({ level: "error", command: "sandbox.get", message: result.error ?? `HTTP ${result.status}`, origin: "server" })
   }, [log])
 
   useEffect(() => {
-    if (!active) return
+    if (!enabled) return
     let cancelled = false
     void fetchDebugStatus().then((result) => {
       if (!cancelled) applyStatus(result)
@@ -146,14 +155,7 @@ export function useDebugTools(active: boolean) {
     return () => {
       cancelled = true
     }
-  }, [active, applyStatus])
-
-  // Enquanto o relógio do cenário roda, a visão é atualizada (só leitura).
-  useEffect(() => {
-    if (!active || !sandbox || sandbox.sim.paused) return
-    const id = window.setInterval(() => void loadSandbox(sandboxRef.current?.id ?? null), 5_000)
-    return () => window.clearInterval(id)
-  }, [active, sandbox, loadSandbox])
+  }, [enabled, applyStatus])
 
   const runLocal = useCallback((command: string, args: Record<string, unknown>): CommandResult => {
     if (command === "visual.setClock") {
@@ -186,7 +188,7 @@ export function useDebugTools(active: boolean) {
         log({ level: result.ok ? "ok" : "error", command, message: result.message, origin: "local" })
         return result
       }
-      const current = sandboxRef.current
+      const current = getActiveScenario()?.view ?? null
       const sandboxId = def.scope === "SANDBOX" ? (opts.sandboxId ?? current?.id ?? null) : undefined
       if (def.scope === "SANDBOX" && !sandboxId) return { ok: false, message: "Selecione ou crie um cenário experimental primeiro." }
       setBusy(true)
@@ -199,12 +201,14 @@ export function useDebugTools(active: boolean) {
         const res = await apiRequestRaw<DebugBody>("/api/debug", { method: "POST", body: envelope })
         const body = res.body
         if (body?.sandbox) {
-          sandboxRef.current = body.sandbox
-          setSandbox(body.sandbox)
+          // Cenário NOVO (criar/importar/regressão) = selecionado = carregado
+          // no jogo. Demais comandos atualizam o cenário ativo (reconciliado
+          // por revisão: resposta atrasada não sobrescreve estado mais novo).
+          if (def.createsSandbox) activateScenario(body.sandbox)
+          else receiveScenarioView(body.sandbox)
         }
-        if (command === "sandbox.delete" && body?.ok) {
-          sandboxRef.current = null
-          setSandbox(null)
+        if (command === "sandbox.delete" && body?.ok && getActiveScenario()?.id === sandboxId) {
+          deactivateScenario()
         }
         if (def.createsSandbox || command === "sandbox.delete") void refreshStatus()
         const ok = Boolean(body?.ok)
@@ -224,7 +228,7 @@ export function useDebugTools(active: boolean) {
   )
 
   const exportScenario = useCallback(async (): Promise<unknown | null> => {
-    const current = sandboxRef.current
+    const current = getActiveScenario()?.view ?? null
     if (!current) return null
     const res = await apiRequestRaw<DebugBody>(`/api/debug?sandboxId=${encodeURIComponent(current.id)}&export=scenario`)
     if (res.status === 200 && res.body?.scenario) {

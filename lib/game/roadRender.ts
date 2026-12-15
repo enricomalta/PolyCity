@@ -36,3 +36,12 @@ export function bridgeMasksAt(index: RoadRenderIndex, x: number, z: number) {
     roadMask: getRoadConnectionMask(x, z, index.roadTiles),
   }
 }
+
+/**
+ * Estado de conservação exibido pela cena (overlay de vias). Extraído sem
+ * mudança de components/game/CityScene.tsx (02.1) para os testes de
+ * integração verificarem o MESMO valor que a cena desenha.
+ */
+export function roadStatus(building: { maintenance?: { status: "REGULAR" | "IRREGULAR" | "CLOSED" }; roadCondition?: "REGULAR" | "IRREGULAR" | "CLOSED"; closed?: boolean }) {
+  return building.maintenance?.status ?? building.roadCondition ?? (building.closed ? "CLOSED" : "REGULAR")
+}
