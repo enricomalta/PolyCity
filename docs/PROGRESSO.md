@@ -114,6 +114,7 @@
   - **replay:** limite de 500 operações registrado como pendência; corte explícito (contador, aviso, painéis B/C) e exportação infiel recusada (409);
   - 34 testes novos (DBG-26..29, DBG-I-47..51, CID-R-01..06, CID-V-07..08, UI-50/50b); evidência KD-22 atualizada; roteiro manual §13.
   - Vitest **623 + 6 falhas esperadas (629)**.
+- **Merge do PR #18 (prompt 19):** `f02f6c1` na `newArena` (`gh pr merge 18 --merge`), sobre o head `eb6b81a` (CI do PR 9/9 verde). **Não é homologação.** CI pós-merge (run 49586942365): Typecheck, Lint, Unit + integração + regressões pendentes, Build de produção, E2E Chromium (desktop + mobile emulado), Firebase Emulator e Auth Emulator **aprovados**; **E2E WebKit / iPhone 12 Pro travado no passo `playwright install --with-deps webkit`** (antes de qualquer teste; mesmo sintoma do run 49577103124, que passou ao ser reexecutado) — **pendência de infraestrutura da CI**, sem alteração de código. O agregador "CI aprovada" depende desse job.
 - **Próxima tarefa obrigatória (após a integração do PR #18):** auditoria completa do DebugTools e eliminação de redundâncias (Inspetor de entidade duplicado em várias categorias e toda a interface), preservando o visual.
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.
