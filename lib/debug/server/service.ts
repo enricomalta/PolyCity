@@ -28,12 +28,12 @@ import { currentCommit, resolveDebugAccess, type DebugAccess } from "./access"
 import { checkRateLimit } from "./rateLimit"
 import {
   DebugCommandError,
-  MAX_COMMAND_LOG,
   MAX_HISTORY,
   MAX_MANUAL_SNAPSHOTS,
   MAX_RECENT_COMMAND_IDS,
   MAX_SANDBOX_BYTES,
   MAX_UNDO,
+  appendCommandLog,
   applySandboxCommand,
   buildSandboxView,
   cityToPayload,
@@ -45,6 +45,8 @@ import {
   allIntegrityIssuesOf,
   metricsOf,
   payloadToCity,
+  REPLAY_TRUNCATION_PREFIX,
+  replayTruncationMessage,
   sandboxSizeBytes,
   sandboxStateOf,
   syncClock,
@@ -176,7 +178,10 @@ function pushHistory(list: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] 
         rejected: last.newValue.rejected + entry.newValue.rejected,
         batches: last.newValue.batches + entry.newValue.batches,
       }
-      return [...list.slice(0, -1), { ...entry, newValue: merged, message: tripSummary(merged) }]
+      // O aviso de limite do registro de replay nunca some na coalescência.
+      const cut = entry.message.indexOf(REPLAY_TRUNCATION_PREFIX)
+      const warning = cut >= 0 ? ` ${entry.message.slice(cut)}` : ""
+      return [...list.slice(0, -1), { ...entry, newValue: merged, message: `${tripSummary(merged)}${warning}` }]
     }
     return [...list.slice(0, -1), entry]
   }
@@ -233,6 +238,7 @@ function freshState(city: SandboxState["city"], realNow: number, configs?: Scena
     happinessOverride: configs ? configs.happinessOverride : null,
     balanceOverrides: configs ? { ...configs.balanceOverrides } : {},
     commandLog: [],
+    commandLogDropped: 0,
   }
 }
 
@@ -261,7 +267,9 @@ async function replayCommands(sb: SandboxDoc, commands: CommandLogEntry[], endVi
     moveTo(entry.simulatedAt)
     try {
       await applySandboxCommand(sb, entry.command, entry.args, { realNow: ctx.realNow, commit: ctx.commit })
-      sb.commandLog = pushCapped(sb.commandLog, { command: entry.command, args: entry.args, simulatedAt: entry.simulatedAt }, MAX_COMMAND_LOG)
+      // Entrada de importação tem no máximo MAX_SCENARIO_COMMANDS (= limite do
+      // registro), então o replay nunca transborda; se transbordar, conta.
+      appendCommandLog(sb, { command: entry.command, args: entry.args, simulatedAt: entry.simulatedAt })
       report.executed++
     } catch (err) {
       report.errors.push({ index, command: entry.command, message: err instanceof Error ? err.message : String(err) })
@@ -351,6 +359,10 @@ export async function exportScenario(user: DecodedIdToken, sandboxId: string): P
   if (!sb) return fail(404, "NOT_FOUND", "Cenário não encontrado.")
   const initial = (await snapshotRef(db, user.uid, sandboxId, "initial").get()).data() as SnapshotDoc | undefined
   if (!initial) return fail(404, "NOT_FOUND", "Estado inicial do cenário não encontrado.")
+  // Prompt 18 — nunca exporta um replay infiel: se operações saíram do
+  // registro (limite MAX_COMMAND_LOG), estado inicial + comandos não
+  // reproduzem mais o cenário.
+  if ((sb.commandLogDropped ?? 0) > 0) return fail(409, "CONFLICT", replayTruncationMessage(sb.commandLogDropped ?? 0))
   const realNow = Date.now()
   const endVirtual = virtualNowOf(sb, realNow)
   const startVirtual = initial.state.sim.anchorVirtualMs
@@ -520,6 +532,7 @@ function restoreState(next: SandboxDoc, state: SandboxState, realNow: number) {
   next.happinessOverride = restored.happinessOverride
   next.balanceOverrides = restored.balanceOverrides
   next.commandLog = restored.commandLog
+  next.commandLogDropped = restored.commandLogDropped ?? 0
   // Restaurar = voltar à versão salva com o relógio PAUSADO naquele instante.
   next.sim = { ...restored.sim, paused: true, anchorRealMs: realNow, anchorVirtualMs: restored.sim.anchorVirtualMs }
 }
@@ -649,7 +662,8 @@ async function executeOnSandbox(uid: string, envelope: DebugCommandEnvelope, def
       }
       next.integrity = integrity
       if (def.mutates && !NON_REPLAYABLE_COMMANDS.has(def.id) && def.scope === "SANDBOX") {
-        next.commandLog = pushCapped(next.commandLog, { command: def.id, args: envelope.args, simulatedAt }, MAX_COMMAND_LOG)
+        const truncation = appendCommandLog(next, { command: def.id, args: envelope.args, simulatedAt })
+        if (truncation) outcome = { ...outcome, message: `${outcome.message} ${truncation}` }
       }
       next.revision = sb.revision + 1
       next.updatedAt = new Date(realNow).toISOString()

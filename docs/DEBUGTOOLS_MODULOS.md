@@ -1,6 +1,6 @@
 # DebugTools — matriz de módulos, comandos, parâmetros e eventos
 
-> Sprint 02.1. Reflete o registro `lib/debug/registry/` na versão **02.1.1**. O teste DBG-25 falha se um módulo, comando, parâmetro ou evento do registro não aparecer aqui.
+> Sprint 02.1. Reflete o registro `lib/debug/registry/` na versão **02.1.2** (tabela de compatibilidade: `lib/debug/compatibility.ts`; arquivos 02.1.0 e 02.1.1 continuam importáveis). O teste DBG-25 falha se um módulo, comando, parâmetro ou evento do registro não aparecer aqui.
 > Regra permanente (`docs/PROMPT_MESTRE.md`, "Integração com DebugTools"): cada sprint atualiza o registro **e** esta matriz, desbloqueando só o que implementou.
 
 ## 1. Módulos

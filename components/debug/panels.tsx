@@ -592,8 +592,32 @@ export function ScenarioPanel({ api }: { api: DebugToolsApi }) {
           }}
         />
       </div>
+      <ReplayLogNotice api={api} />
       {report ? <ReportView report={report} /> : null}
     </Section>
+  )
+}
+
+/**
+ * Prompt 18 — estado do registro de replay do cenário ativo (limite de
+ * operações). Quando operações saíram do registro, a exportação B/C é
+ * recusada pelo servidor; aqui o motivo fica visível antes do clique.
+ */
+function ReplayLogNotice({ api }: { api: DebugToolsApi }) {
+  const sb = api.sandbox
+  if (!sb || typeof sb.commandLogCapacity !== "number") return null
+  const dropped = sb.commandLogDropped ?? 0
+  if (dropped > 0) {
+    return (
+      <div role="alert" className="mt-1 text-[10px] text-red-300">
+        Registro de replay no limite ({sb.commandLogCapacity}): {dropped} operação(ões) fora do registro — exportação B/C indisponível (replay não seria fiel).
+      </div>
+    )
+  }
+  return (
+    <div className={`mt-1 font-mono text-[9.5px] ${sb.commandLogLength >= sb.commandLogCapacity * 0.9 ? "text-amber-300/90" : "text-muted-foreground/70"}`}>
+      Registro de replay: {sb.commandLogLength}/{sb.commandLogCapacity} operações
+    </div>
   )
 }
 
@@ -630,6 +654,7 @@ export function RegressionPanel({ api }: { api: DebugToolsApi }) {
           }}
         />
       </div>
+      <ReplayLogNotice api={api} />
       {report ? <ReportView report={report} /> : null}
     </Section>
   )

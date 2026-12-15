@@ -231,3 +231,21 @@ Pré-requisito: DebugTools habilitado para a conta (como no §11). Anotar antes 
 
 Se algum passo falhar: anotar o passo, o horário do jogo e o texto do histórico do F4, e enviar o **Copiar JSON** do cenário.
 
+## 13. Prompt 18 — compatibilidade de arquivos, cidadãos sem rota e limite do replay (AGUARDANDO VALIDAÇÃO)
+
+| # | Passo | Esperado |
+|---|---|---|
+| 13.1 | F4 → Presets, importar e exportar → **Importar cenário (B)** com um arquivo exportado antes desta entrega (registro 02.1.0 ou 02.1.1) | A prévia mostra **aviso** "Arquivo do registro 02.1.x (compatível; atual 02.1.2)…" e nenhum erro; ao confirmar, o cenário é criado e o relatório de replay não tem erros |
+| 13.2 | Editar o arquivo do 13.1 trocando `registryVersion` para `09.9.9` e importar | A prévia mostra **erro** em `registryVersion` (versões suportadas: 02.1.0, 02.1.1, 02.1.2) e nada é criado |
+| 13.3 | Num arquivo 02.1.0, acrescentar em `commands` um item `game.action` e importar | Erro "Comando game.action não existe no registro 02.1.0" |
+| 13.4 | Exportar um cenário agora e reimportá-lo | Sem aviso de versão (arquivo 02.1.2) |
+| 13.5 | Num cenário, deixar uma casa ocupada com empregado e o trabalho **sem** rua ligando os dois; esperar a virada das 06:00 | O empregado **não** entra em TO_WORK (Inspetor/F3: em casa), nenhum carro sai; continua empregado no mesmo trabalho |
+| 13.6 | Construir a rua que liga casa e trabalho, ainda de dia | Logo após a construção o empregado passa a TO_WORK, **um** carro sai e, ao chegar, ele fica WORK |
+| 13.7 | Com o empregado no trabalho, demolir/fechar a rua e esperar as 18:00 | Ele **não** entra em TO_HOME (continua no trabalho), nenhum carro sai |
+| 13.8 | Reconstruir/reabrir a rua à noite | Ele passa a TO_HOME, um carro volta para casa e, ao chegar, fica HOME |
+| 13.9 | DebugTools → Vias → desgaste 100 numa rua do caminho de alguém em TO_WORK; depois desgaste 0 | Com 100 (rua fechada) ele volta a HOME; com 0, se for dia, sai de novo para o trabalho |
+| 13.10 | Repetir 13.5–13.8 na **cidade oficial** (se houver casa e trabalho separáveis) | Mesmo comportamento; nenhum morador some; população e empregos iguais |
+| 13.11 | Painel "Arquivo de cenário (JSON B)" e "Perfil de regressão (JSON C)" com um cenário ativo | Linha "Registro de replay: N/500 operações" (amarela a partir de 450) |
+| 13.12 | (Opcional, longo) passar de 500 operações num cenário | Histórico avisa "Registro de replay no limite (500)…", os painéis B/C mostram alerta vermelho e **Exportar** é recusado com a mesma mensagem; **Desfazer** a última operação volta a permitir exportar |
+| 13.13 | Sair do cenário; F5 | Cidade oficial igual à anotada (a única mudança possível é de estado de deslocamento de quem não tem rota, aplicada pelo próprio jogo) |
+

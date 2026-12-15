@@ -488,6 +488,31 @@ function toRoute(citizen: Citizen, home: Building, workplace: Building, pair: Ro
   }
 }
 
+/**
+ * Casa, trabalho e par de ruas de UM deslocamento casa↔trabalho, com as
+ * mesmas condições de antes (cidadão empregado, prédios existentes e abertos,
+ * trabalho que oferece vagas). null = não há deslocamento possível agora.
+ * Fonte única para o cliente (findWorkTripRoutes / findReturnTripRoutes) e
+ * para o servidor (createCommuteRoutes) — prompt 18.
+ */
+function commuteLeg(index: TripIndex, citizen: Citizen, direction: "TO_WORK" | "TO_HOME"): { home: Building; workplace: Building; pair: RoadPair } | null {
+  if (!citizen.employed) return null
+  if (!citizen.workplaceBuildingId) return null
+  const home = index.byId.get(citizen.homeBuildingId)
+  const workplace = index.byId.get(citizen.workplaceBuildingId)
+  if (!home || !workplace) return null
+  if (direction === "TO_WORK") {
+    if (home.closed || workplace.closed) return null
+    const workplaceDef = getBuilding(workplace.type)
+    if (workplaceDef.category === "RESIDENTIAL") return null
+    if (workplaceDef.jobs <= 0) return null
+  } else if (home.closed) {
+    return null
+  }
+  const pair = findRoadPair(index, home, workplace, direction)
+  return pair ? { home, workplace, pair } : null
+}
+
 export function findWorkTripRoutes(
   buildings: Building[],
   citizens: Citizen[],
@@ -496,22 +521,10 @@ export function findWorkTripRoutes(
   const result: WorkTripRoute[] = []
 
   for (const citizen of citizens) {
-    if (!citizen.employed) continue
-    if (!citizen.workplaceBuildingId) continue
     if (citizen.workState !== "TO_WORK") continue
-
-    const home = index.byId.get(citizen.homeBuildingId)
-    const workplace = index.byId.get(citizen.workplaceBuildingId)
-    if (!home || !workplace) continue
-    if (home.closed || workplace.closed) continue
-
-    const workplaceDef = getBuilding(workplace.type)
-    if (workplaceDef.category === "RESIDENTIAL") continue
-    if (workplaceDef.jobs <= 0) continue
-
-    const pair = findRoadPair(index, home, workplace, "TO_WORK")
-    if (!pair) continue
-    result.push(toRoute(citizen, home, workplace, pair))
+    const leg = commuteLeg(index, citizen, "TO_WORK")
+    if (!leg) continue
+    result.push(toRoute(citizen, leg.home, leg.workplace, leg.pair))
   }
 
   return result
@@ -525,21 +538,58 @@ export function findReturnTripRoutes(
   const result: WorkTripRoute[] = []
 
   for (const citizen of citizens) {
-    if (!citizen.employed) continue
-    if (!citizen.workplaceBuildingId) continue
     if (citizen.workState !== "TO_HOME") continue
-
-    const home = index.byId.get(citizen.homeBuildingId)
-    const workplace = index.byId.get(citizen.workplaceBuildingId)
-    if (!home || !workplace) continue
-    if (home.closed) continue
-
-    const pair = findRoadPair(index, home, workplace, "TO_HOME")
-    if (!pair) continue
-    result.push(toRoute(citizen, home, workplace, pair))
+    const leg = commuteLeg(index, citizen, "TO_HOME")
+    if (!leg) continue
+    result.push(toRoute(citizen, leg.home, leg.workplace, leg.pair))
   }
 
   return result
+}
+
+// ---------------------------------------------------------------------------
+// Rota disponível? (prompt 18 — cidadãos sem rota)
+//
+// O servidor só coloca um cidadão em TO_WORK / TO_HOME se existir o MESMO
+// deslocamento que o cliente consegue desenhar (commuteLeg). Sem rota, a
+// viagem não começa e o cidadão fica onde está (lib/game/citizens.ts,
+// resolveCommuteStates). Cache por (sentido, casa, trabalho): famílias inteiras
+// compartilham a mesma resposta.
+// ---------------------------------------------------------------------------
+export interface CommuteRouteChecker {
+  canCommute(citizen: Citizen, direction: "TO_WORK" | "TO_HOME"): boolean
+}
+
+export function createCommuteRoutes(buildings: Building[]): CommuteRouteChecker {
+  let index: TripIndex | null = null
+  const cache = new Map<string, boolean>()
+  return {
+    canCommute(citizen, direction) {
+      const key = `${direction}|${citizen.homeBuildingId}|${citizen.workplaceBuildingId ?? ""}|${citizen.employed ? 1 : 0}`
+      let ok = cache.get(key)
+      if (ok === undefined) {
+        index ??= createTripIndex(buildings)
+        ok = commuteLeg(index, citizen, direction) !== null
+        cache.set(key, ok)
+      }
+      return ok
+    },
+  }
+}
+
+/**
+ * Assinatura do que decide se um deslocamento existe (ruas abertas, prédios,
+ * posições, fechamentos). Mudou = a infraestrutura mudou → o servidor tenta de
+ * novo as viagens que não puderam começar.
+ */
+export function commuteInfrastructureSignature(buildings: unknown): string {
+  if (!Array.isArray(buildings)) return ""
+  const parts: string[] = []
+  for (const b of buildings as Partial<Building>[]) {
+    if (!b || typeof b !== "object") continue
+    parts.push(`${b.id}:${b.type}:${b.x}:${b.z}:${b.closed ? 1 : 0}:${b.roadCondition ?? ""}`)
+  }
+  return parts.join("|")
 }
 
 // ---------------------------------------------------------------------------

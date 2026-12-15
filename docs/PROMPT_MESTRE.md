@@ -176,5 +176,15 @@ Uma sprint sem nada manipulável pelo DebugTools precisa **justificar** isso no 
 - exports nunca contêm credenciais, uid ou e-mail; imports nunca executam código e sempre passam por prévia;
 - a ferramenta deve continuar válida após a migração para Supabase/PostgreSQL (sem dependência estrutural nova do Firebase).
 
+### Compatibilidade de contratos do DebugTools (regra permanente, decisão do prompt 18 da Sprint 02.1 — opção C)
+
+Os arquivos A, B e C exportados por uma versão do registro **continuam importáveis** pelas versões seguintes, por meio de uma **tabela explícita de compatibilidade** (`lib/debug/compatibility.ts`, `REGISTRY_HISTORY`). Regras obrigatórias:
+1. **Toda mudança no registro** (comando, parâmetro, opção ou formato de argumento) **incrementa** `DEBUGTOOLS_REGISTRY_VERSION` (`lib/debug/version.ts`) e acrescenta **uma linha** à tabela, com origem (sprint/prompt), resumo e o que entrou (`addedCommands`, `addedParameters`) ou mudou (`argumentChanges`). A última linha é sempre a versão atual (`CURRENT`); o teste DBG-26 falha se a tabela e o registro divergirem.
+2. **Validação por versão**: um arquivo de versão antiga é validado comando a comando, parâmetro a parâmetro e argumento a argumento pelas regras **daquela** versão. Comando ou parâmetro que ainda não existia na versão declarada é **recusado** (o arquivo não pode tê-lo gerado). Um perfil C não pode embutir cenário de versão mais nova que a dele.
+3. **Nada é aceito por padrão**: versão ausente, malformada, futura ou fora da tabela é **recusada**. Mudança incompatível (argumento que muda de formato, comando ou parâmetro removido) marca as versões afetadas como `UNSUPPORTED` com motivo — nunca as apaga e nunca as aceita em silêncio — até existir conversão explícita e testada.
+4. **Testes obrigatórios a cada nova versão**: um arquivo **real** de cada formato exportado pelo build da nova versão entra em `tests/fixtures/debugtools/registry-<versão>.json` (gerado pelo próprio exportador, nunca escrito à mão) e passa a ser coberto pelos testes de importação e replay (DBG-27 e DBG-I-47..49); os arquivos das versões anteriores continuam lá e continuam passando.
+5. Importar arquivo de versão anterior gera **aviso** visível na prévia (não erro); a versão do arquivo e as regras aplicadas aparecem na mensagem.
+6. Replay infiel nunca é exportado em silêncio: se operações saírem do registro de replay (limite `MAX_COMMAND_LOG`), o cenário avisa no histórico e a exportação B/C é recusada.
+
 ## Modo de entrega
 Os arquivos em `docs/sprints/` são prompts operacionais, não código implementado. Mantenha `docs/PROGRESSO.md` com status, hash, testes e pendências e `docs/CHANGELOG.md` com alterações verificadas. Leia `ROADMAP.md` para dependências, incluindo a distribuição dos defeitos conhecidos (KD) por sprint. Ao final, integre em `newArena` conforme "Fluxo de branches" e "Encerramento de sprint". Não iniciar outra sprint sem aprovação.

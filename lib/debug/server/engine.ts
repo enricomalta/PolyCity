@@ -11,6 +11,7 @@ import {
   applyActionToCityDoc,
   cityDocToState,
   reconcileCityDoc,
+  refreshCommuteStates,
   roadStatusForWear,
   settleHousehold,
   type CityDoc,
@@ -66,6 +67,13 @@ export interface SandboxState {
   happinessOverride: number | null
   balanceOverrides: Record<string, number>
   commandLog: CommandLogEntry[]
+  /**
+   * Prompt 18 — quantas operações reexecutáveis saíram do `commandLog` por
+   * causa do limite MAX_COMMAND_LOG. > 0 = o registro NÃO reproduz mais o
+   * cenário a partir do estado inicial: a exportação B/C é recusada (nunca
+   * exporta um replay infiel em silêncio). Ausente em documentos antigos = 0.
+   */
+  commandLogDropped?: number
 }
 
 export interface SandboxDoc extends SandboxState {
@@ -95,6 +103,12 @@ export interface SandboxDoc extends SandboxState {
 export const SCENARIO_AUTOMATIC_ACTIONS: ReadonlySet<GameAction["type"]> = new Set(["OCCUPY", "ARRIVE_WORK", "ARRIVE_HOME", "SYNC_TIME_STAGE"])
 
 export const MAX_HISTORY = 150
+/**
+ * Limite do registro de replay (pendência do prompt 18: lotes de chegadas do
+ * tráfego também contam). Ao passar dele a operação mais antiga sai do
+ * registro DE FORMA EXPLÍCITA (appendCommandLog): contador, aviso no
+ * histórico e exportação recusada.
+ */
 export const MAX_COMMAND_LOG = 500
 export const MAX_RECENT_COMMAND_IDS = 64
 export const MAX_MANUAL_SNAPSHOTS = 10
@@ -265,6 +279,10 @@ function setRoadWear(sb: SandboxState, idx: number, wear: number) {
   const clamped = Math.max(0, Math.min(100, wear))
   const status = roadStatusForWear(clamped)
   sb.city.buildings[idx] = { ...building, closed: status === "CLOSED", roadCondition: status, maintenance: { ...current, wear: clamped, status } }
+  // Prompt 18 — rua fechada/reaberta pelo DebugTools é mudança de
+  // infraestrutura como qualquer outra: cidadãos sem rota saem do trânsito e
+  // quem esperava uma rota tenta de novo (mesma regra do motor do jogo).
+  if (building.roadCondition !== status || Boolean(building.closed) !== (status === "CLOSED")) refreshCommuteStates(sb.city, { retry: true })
   return { before: current.wear, after: clamped, status }
 }
 
@@ -744,6 +762,9 @@ export interface SandboxView {
   undoDepth: number
   redoDepth: number
   commandLogLength: number
+  /** Prompt 18: limite do registro e operações já fora dele (0 = replay fiel). */
+  commandLogCapacity: number
+  commandLogDropped: number
   integrity: IntegrityReport
   sizeBytes: number
 }
@@ -792,6 +813,8 @@ export function buildSandboxView(sb: SandboxDoc, realNow: number): SandboxView {
     undoDepth: sb.undoStack.length,
     redoDepth: sb.redoStack.length,
     commandLogLength: sb.commandLog.length,
+    commandLogCapacity: MAX_COMMAND_LOG,
+    commandLogDropped: sb.commandLogDropped ?? 0,
     // Documentos anteriores ao prompt 14 não têm `total`: recalcula do estado
     // guardado (mesmo resultado que o servidor gravaria hoje).
     integrity: typeof sb.integrity?.total === "number" ? sb.integrity : integrityOf(sb),
@@ -808,7 +831,32 @@ export function sandboxStateOf(sb: SandboxState): SandboxState {
     happinessOverride: sb.happinessOverride,
     balanceOverrides: sb.balanceOverrides,
     commandLog: sb.commandLog,
+    commandLogDropped: sb.commandLogDropped ?? 0,
   }
+}
+
+/**
+ * Acrescenta uma operação ao registro de replay. Se o limite for excedido, a
+ * mais antiga sai, o contador `commandLogDropped` sobe e a função devolve o
+ * aviso que o chamador PRECISA anexar ao histórico (nada é descartado em
+ * silêncio). Devolve null quando o registro continua fiel.
+ */
+export function appendCommandLog(sb: SandboxState, entry: CommandLogEntry): string | null {
+  const next = [...sb.commandLog, entry]
+  if (next.length <= MAX_COMMAND_LOG) {
+    sb.commandLog = next
+    return null
+  }
+  const dropped = next.length - MAX_COMMAND_LOG
+  sb.commandLog = next.slice(dropped)
+  sb.commandLogDropped = (sb.commandLogDropped ?? 0) + dropped
+  return replayTruncationMessage(sb.commandLogDropped)
+}
+
+export const REPLAY_TRUNCATION_PREFIX = "Registro de replay no limite"
+
+export function replayTruncationMessage(dropped: number): string {
+  return `${REPLAY_TRUNCATION_PREFIX} (${MAX_COMMAND_LOG}): ${dropped} operação(ões) mais antiga(s) fora do registro — este cenário não pode mais ser exportado como replay fiel (B/C). Restaure um snapshot anterior ou crie um novo cenário a partir deste estado.`
 }
 
 function integritySubjectOf(sb: SandboxState) {

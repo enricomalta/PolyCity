@@ -364,3 +364,45 @@ Vitest: **589 aprovados + 6 falhas esperadas (595)**.
 8. **Limitação do motor (não alterada):** avançar o tempo com "Processar cidadãos" desmarcado através da virada de estágio (06:00/18:00) não aplica a virada aos moradores até a próxima virada processada (a opção é respeitada literalmente).
 9. A cidade oficial continua enviando uma ação por chegada (comportamento anterior, inalterado); lote também na oficial exigiria mudar o contrato da API de cidades — candidato à Sprint 00.4, se o proprietário quiser.
 10. Lotes de tráfego entram no `commandLog` (limite de 500 por cenário) e podem antecipar o corte do log em sessões longas; o replay continua determinístico enquanto o log está completo.
+
+## Prompt 18 — decisões do proprietário sobre o PR #18 (compatibilidade, cidadãos sem rota, replay)
+
+Aplicadas no mesmo PR #18 (branch de trabalho; sem merge, sem nova sprint, sem alteração do save oficial por fora do motor, KD-22 não corrigido).
+
+### 1. Contratos — opção C: tabela explícita de compatibilidade
+- `DEBUGTOOLS_REGISTRY_VERSION` → **02.1.2** (= 02.1.1 + `traffic.completeTrips`).
+- `lib/debug/compatibility.ts` (`REGISTRY_HISTORY`): 02.1.0 (ca3166e) SUPPORTED, 02.1.1 (327efde, + `game.action`) SUPPORTED, 02.1.2 (+ `traffic.completeTrips`) CURRENT. Histórico conferido no diff de `lib/debug/registry/` entre os commits: só comandos foram **acrescentados**; parâmetros, argumentos, eventos e `validation.ts` não mudaram.
+- `checkHeader` (`lib/debug/contracts.ts`) devolve o **perfil** da versão do arquivo; `validateCommandLog`, `validateConfigs` e `validateConfigPatch` validam cada comando, parâmetro e argumento por esse perfil. Comando de versão posterior → erro; versão ausente/futura/desconhecida → erro; versão anterior suportada → aviso. Perfil C não pode embutir cenário mais novo que ele.
+- **Arquivos reais** exportados pelos builds antigos: worktrees temporários de ca3166e e 327efde rodaram o próprio exportador (cenário B via rota `/api/debug`, patch A e perfil C via `lib/debug/exporters.ts`) e o build atual gerou o 02.1.2 — `tests/fixtures/debugtools/registry-02.1.0|02.1.1|02.1.2.json` (sem identidade).
+- Testes: DBG-26 (tabela ↔ registro: 42/43/44 comandos), DBG-27 (A/B/C reais de cada versão aceitos, aviso só nos antigos), DBG-28 (comando/evento/parâmetro/argumento validado pela versão; perfil C misto), DBG-29 (8 versões inválidas recusadas nos três formatos), DBG-I-47 (importação com **replay exato** das três versões), DBG-I-48 (regressão C passa), DBG-I-49 (patch A aplicado), DBG-I-50 (arquivo forjado e versão desconhecida recusados, nada criado). DBG-I-34 (versão "00.0.0" recusada com prévia completa) mantido.
+- Política permanente em `docs/PROMPT_MESTRE.md` → "Compatibilidade de contratos do DebugTools".
+
+### 2. Cidadãos sem rota
+- **Causa:** `updateCitizenWorkStates` punha todo empregado em `TO_WORK` às 06:00 (e `TO_HOME` às 18:00) sem saber se havia caminho; quem está em trânsito "termina a viagem" nas viradas seguintes; sem caminho o cliente nunca gera veículo → nenhuma chegada → `TO_WORK`/`TO_HOME` para sempre.
+- **Correção (servidor, `lib/game/citizens.ts` → `resolveCommuteStates`; rota em `lib/game/traffic.ts` → `createCommuteRoutes`, a MESMA regra que o cliente usa para gerar o veículo):**
+  - viagem sem rota não começa: `TO_WORK` sem rota → `HOME`; `TO_HOME` sem rota → `WORK` (o cidadão continua na origem — nada de chegada fictícia ao destino);
+  - nova tentativa: em toda virada de estágio e **imediatamente** depois de qualquer ação aceita que mude a infraestrutura (rua construída, demolida, fechada, reaberta, degradada; assinatura `commuteInfrastructureSignature`) — de dia quem está em casa vai ao trabalho, à noite quem está no trabalho volta, se agora houver rota;
+  - aplicado em `applyActionToCityDoc` (cidade oficial e cenários), nas viradas de `reconcileCityDoc`/ações, em `settleHousehold` e no `roads.setWear` do DebugTools; respeita `processCitizens: false`;
+  - ninguém é removido, `employed`/`workplaceBuildingId` não mudam, nenhum veículo é criado no servidor; o cliente continua gerando no máximo um veículo por cidadão e só quando há rota.
+- **Efeito sobre os órfãos do KD-22 (comunicado ao proprietário):** casa inexistente = sem rota, então órfãos empregados deixam de ficar presos em `TO_WORK` e ficam em `HOME` (estado), na próxima virada ou ação aceita. O KD-22 **não** foi corrigido: continuam órfãos, empregados, na lista; o `it.fails` do KD-22 segue falhando. O teste de evidência dos efeitos foi atualizado para registrar o novo comportamento.
+- Testes: CID-R-01..06 (regras, viradas por vários dias, cliente ⇔ servidor em 6 cidades, assinatura, nenhum veículo sem rota), CID-V-07 (cidade oficial pela rota real: legado preso em `TO_WORK` sai do trânsito, 2,5 dias sem trânsito nem veículo, `OPEN` da rua → `TO_WORK` → veículo → `ARRIVE_WORK`; `CLOSE` → à noite fica `WORK`, `OPEN` → `TO_HOME` → `ARRIVE_HOME`), CID-V-08 (cenário: `roads.setWear` fecha/reabre, lote `traffic.completeTrips` conclui; oficial intocada).
+
+### 3. Replay — limite de 500 operações
+- **Pendência registrada:** `MAX_COMMAND_LOG` = 500 por cenário (lotes de tráfego contam).
+- **Sem descarte silencioso:** `appendCommandLog` (engine) conta o que sai do registro em `commandLogDropped` (campo opcional; restaurado com snapshots/desfazer), anexa o aviso ao histórico (inclusive na entrada coalescida do tráfego) e a visão expõe `commandLogCapacity`/`commandLogDropped`. Com operações fora do registro, `GET ?export=scenario` responde **409** — exportação B/C de replay infiel é recusada; desfazer/restaurar para antes do corte volta a permitir. Os painéis B e C mostram "Registro de replay: N/500" e, no corte, alerta explícito. A mecânica não é bloqueada (comandos continuam sendo aplicados).
+- Testes: DBG-I-51 (500 = fiel e exportável; 501 = aviso, 409, desfazer reabilita), UI-50/50b.
+
+Vitest: **623 aprovados + 6 falhas esperadas (629)**.
+
+### Pendências e limitações (atualizadas)
+1. ~~Compatibilidade retroativa de JSON~~ — resolvida (opção C, 02.1.2).
+2. KD-22 (Sprint 03; saves existentes só com migração aprovada). Efeito colateral do item 2 acima: órfãos empregados não ficam mais em `TO_WORK`.
+3. Validação manual: ROTEIRO §11, §12 e §13.
+4. E2E reais no navegador (cena 3D com cenário ativo).
+5. **Auditoria de redundâncias do DebugTools (Inspetor de entidade duplicado e toda a interface)** — tarefa **obrigatória logo após a integração do PR #18**; não será adiada de novo.
+6. ~~4 → 32~~ — encerrada como KD-22.
+7. ~~Cidadão sem rota preso em TO_WORK~~ — resolvido (prompt 18).
+8. Avançar o tempo com "Processar cidadãos" desmarcado através da virada não aplica a virada aos moradores (inalterado).
+9. A cidade oficial envia uma ação por chegada (inalterado; candidato à 00.4).
+10. **Limite de 500 operações do registro de replay** — pendência registrada; agora explícito (aviso + exportação recusada). Ampliar o limite ou compactar o registro (nova linha de base) é decisão futura do proprietário.
+11. De dia, a nova tentativa após mudança de infraestrutura também manda ao trabalho quem voltou para casa durante o dia (mesma regra que `settleHousehold` já aplicava ao chegar uma família); registrado para a validação manual.

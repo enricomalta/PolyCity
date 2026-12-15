@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { getCity, getDebug, postAction, postDebug } from "../support/api"
 import { fakeDb } from "../support/firebaseAdminFake"
-import { freezeTime, T0 } from "../support/clock"
+import { REAL_MINUTE, freezeTime, T0 } from "../support/clock"
 import { seedMathRandom } from "../support/rng"
 import { readCity, seedCity } from "../support/seed"
 import { building, citizen, roadLine } from "../fixtures/cities"
@@ -316,3 +316,136 @@ describe("CID-V — cidade oficial: rede interna sem borda", () => {
     expect(fakeDb.pathsWithPrefix("debug")).toHaveLength(0)
   })
 })
+
+// ---------------------------------------------------------------------------
+// Prompt 18 — cidadãos sem rota (decisão 2 do proprietário). Casa (5,5), rua
+// (5,6)→(8,6), loja (8,7); o trecho (7,6) começa FECHADO: casa e trabalho
+// sem caminho. Relógio: 24 min reais = 1 dia de jogo; T0 = 07:00 (DIA).
+// ---------------------------------------------------------------------------
+function routelessTown(): Building[] {
+  return [building("HOUSE", 5, 5, { occupied: true }), ...roadLine([5, 6], [8, 6]).map((r) => (r.x === 7 ? { ...r, closed: true } : r)), building("SHOP", 8, 7)]
+}
+
+const inTransit = (c: Citizen | undefined) => c?.workState === "TO_WORK" || c?.workState === "TO_HOME"
+
+describe("CID-V — cidadãos sem rota (prompt 18)", () => {
+  it("CID-V-07 (cidade oficial): sem rota ninguém fica em TO_WORK/TO_HOME por dias; nenhum veículo; rua reaberta → nova tentativa, viagem real e chegada; emprego preservado", async () => {
+    const clock = freezeTime(T0)
+    // Preso em TO_WORK desde antes da correção (situação legada).
+    const seeded = seedCity(OWNER, { buildings: routelessTown(), citizens: [citizen("c1", "fx_house_5_5", { employed: true, workplaceBuildingId: "fx_shop_8_7", workState: "TO_WORK" })], money: 5000 })
+    const c1 = (state: CityState) => state.citizens.find((c) => c.id === "c1")
+    const ctrl = new TrafficController({ random: () => 0 })
+    // Dois dias e meio de jogo, consultando a cada 2 min reais (2 h de jogo).
+    const seen = new Set<string>()
+    let state = (await getCity(seeded.authorization)).body.state
+    for (let i = 0; i < 30; i++) {
+      clock.advance(2 * REAL_MINUTE)
+      state = (await getCity(seeded.authorization)).body.state
+      seen.add(`${state.timeStage}:${c1(state)?.workState}`)
+      expect(c1(state)?.employed).toBe(true)
+      expect(c1(state)?.workplaceBuildingId).toBe("fx_shop_8_7")
+      expect(state.citizens).toHaveLength(1)
+      feed(ctrl, state, false)
+      expect(ctrl.trySpawn(T0 + i * 1_000)).toBeNull() // nenhum veículo sem rota
+    }
+    // A partir da 1ª transição o cidadão sai do trânsito e fica em casa (DIA e NOITE).
+    expect([...seen].filter((s) => s.includes("TO_"))).toEqual(["DAY:TO_WORK"]) // só o estado legado antes da 1ª transição
+    expect(seen.has("NIGHT:HOME")).toBe(true)
+    expect(seen.has("DAY:HOME")).toBe(true)
+    expect(ctrl.stats().spawned).toBe(0)
+
+    // Garante DIA para a nova tentativa.
+    while (state.timeStage !== "DAY") {
+      clock.advance(REAL_MINUTE)
+      state = (await getCity(seeded.authorization)).body.state
+    }
+    expect(c1(state)?.workState).toBe("HOME")
+    // Reabrir a rua (ação oficial OPEN) = infraestrutura mudou → nova tentativa imediata.
+    const opened = await postAction(seeded.authorization, { type: "OPEN", x: 7, z: 6 })
+    expect(opened.body.success).toBe(true)
+    state = opened.body.state
+    expect(c1(state)?.workState).toBe("TO_WORK")
+    expect(readCity<{ citizens: Citizen[] }>(OWNER)!.citizens.find((c) => c.id === "c1")?.workState).toBe("TO_WORK")
+    feed(ctrl, state, false)
+    expect(driveAll(ctrl, T0)).toEqual([{ key: "work:c1", purpose: "WORK", citizenId: "c1" }])
+    expect(ctrl.stats().spawned).toBe(1)
+    const arrived = await postAction(seeded.authorization, { type: "ARRIVE_WORK", citizenId: "c1" })
+    expect(arrived.body.success).toBe(true)
+    state = arrived.body.state
+    expect(c1(state)?.workState).toBe("WORK")
+
+    // Rua fechada de novo durante o expediente: quem está no trabalho continua lá…
+    const closed = await postAction(seeded.authorization, { type: "CLOSE", x: 7, z: 6 })
+    expect(closed.body.success).toBe(true)
+    expect(c1(closed.body.state)?.workState).toBe("WORK")
+    // …e à noite NÃO entra em TO_HOME sem caminho (continua no trabalho, sem chegada fictícia em casa).
+    while (state.timeStage !== "NIGHT") {
+      clock.advance(REAL_MINUTE)
+      state = (await getCity(seeded.authorization)).body.state
+    }
+    expect(c1(state)?.workState).toBe("WORK")
+    clock.advance(4 * REAL_MINUTE)
+    state = (await getCity(seeded.authorization)).body.state
+    expect(state.timeStage).toBe("NIGHT")
+    expect(c1(state)?.workState).toBe("WORK")
+    // Rua reaberta à noite → volta para casa com veículo real.
+    const reopened = await postAction(seeded.authorization, { type: "OPEN", x: 7, z: 6 })
+    state = reopened.body.state
+    expect(c1(state)?.workState).toBe("TO_HOME")
+    feed(ctrl, state, false)
+    expect(driveAll(ctrl, T0 + 60_000)).toEqual([{ key: "home:c1", purpose: "HOME", citizenId: "c1" }])
+    const home = await postAction(seeded.authorization, { type: "ARRIVE_HOME", citizenId: "c1" })
+    expect(c1(home.body.state)?.workState).toBe("HOME")
+    expect(home.body.state.citizens).toHaveLength(1)
+    expect(fakeDb.pathsWithPrefix("debug")).toHaveLength(0)
+  })
+
+  it("CID-V-08 (cenário): rua fechada pelo DebugTools tira do trânsito quem ficou sem rota; reaberta, a viagem é retomada e concluída pelo lote; cidade oficial intocada", async () => {
+    freezeTime(T0)
+    const town = routelessTown().map((b) => ({ ...b, closed: false }))
+    const seeded = seedCity(OWNER, { buildings: town, citizens: [citizen("c1", "fx_house_5_5", { employed: true, workplaceBuildingId: "fx_shop_8_7", workState: "HOME" })], money: 5000 })
+    const official = officialSnapshot()
+    resetRateLimits()
+    const created = await postDebug(seeded.authorization, { command: "sandbox.create", args: { name: "Sem rota", origin: "cloneOwnCity" } })
+    expect(created.status).toBe(201)
+    let sb = created.body.sandbox as View
+    const c1 = (v: View) => v.state.citizens.find((c) => c.id === "c1")
+    // 07:00 → 18:00 (noite) → 06:00 (dia) pelo controle de tempo do cenário.
+    sb = await ok(seeded.authorization, sb, "time.advance", { minutes: 660 })
+    expect(sb.state.timeStage).toBe("NIGHT")
+    sb = await ok(seeded.authorization, sb, "time.advance", { minutes: 720 })
+    expect(sb.state.timeStage).toBe("DAY")
+    expect(c1(sb)?.workState).toBe("TO_WORK")
+    // Fecha o trecho (7,6) por desgaste (DebugTools): sem rota → volta a HOME.
+    sb = await ok(seeded.authorization, sb, "roads.setWear", { buildingId: "fx_road_7_6", wear: 100 })
+    expect(c1(sb)?.workState).toBe("HOME")
+    expect(c1(sb)?.employed).toBe(true)
+    const ctrl = new TrafficController({ random: () => 0 })
+    feed(ctrl, sb.state, false)
+    for (let i = 0; i < 20; i++) expect(ctrl.trySpawn(T0 + i * 1_000)).toBeNull()
+    // Um dia inteiro sem rota (12 × 2 h, passando pela noite): nunca em trânsito.
+    const seen = new Set<string>()
+    for (let i = 0; i < 12; i++) {
+      sb = await ok(seeded.authorization, sb, "time.advance", { minutes: 120 })
+      seen.add(sb.state.timeStage)
+      expect(inTransit(c1(sb))).toBe(false)
+      expect(c1(sb)?.employed).toBe(true)
+    }
+    expect([...seen].sort()).toEqual(["DAY", "NIGHT"])
+    while (sb.state.timeStage !== "DAY") sb = await ok(seeded.authorization, sb, "time.advance", { minutes: 60 })
+    sb = await ok(seeded.authorization, sb, "time.resume")
+    // Reparo (desgaste 0) → nova tentativa → viagem real → lote traffic.completeTrips.
+    sb = await ok(seeded.authorization, sb, "roads.setWear", { buildingId: "fx_road_7_6", wear: 0 })
+    expect(c1(sb)?.workState).toBe("TO_WORK")
+    feed(ctrl, sb.state, false)
+    expect(driveAll(ctrl, T0 + 100_000)).toEqual([{ key: "work:c1", purpose: "WORK", citizenId: "c1" }])
+    const batch = ctrl.drainCompletions()
+    const sent = await deliverScenario(seeded.authorization, sb, batch)
+    expect(sent.body.ok).toBe(true)
+    expect(ctrl.confirm(batch, sent.delivery, T0).completed).toEqual(["work:c1"])
+    expect(c1(sent.body.sandbox as View)?.workState).toBe("WORK")
+    expect((sent.body.sandbox as View).integrity.ok).toBe(true)
+    expect(officialSnapshot()).toBe(official)
+  })
+})
+

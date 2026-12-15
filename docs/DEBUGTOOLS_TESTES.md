@@ -31,6 +31,10 @@
 | DBG-23 | Exige `DEBUGTOOLS_ENABLED=true` exato **e** uid na allowlist; `NODE_ENV` não conta |
 | DBG-24 | Limite de taxa por janela e por usuário |
 | DBG-25 | `docs/DEBUGTOOLS_MODULOS.md` documenta todo módulo, comando, parâmetro e evento, com o estado do registro |
+| DBG-26 | (prompt 18) Tabela de compatibilidade coerente com o registro: 02.1.0/02.1.1/02.1.2 = 42/43/44 comandos; última linha = versão atual |
+| DBG-27 | (prompt 18) Arquivos A, B e C **reais** exportados por cada versão (fixtures) são aceitos; aviso de versão só nos antigos |
+| DBG-28 | (prompt 18) Comando, evento, parâmetro e argumento validados pela versão do arquivo; perfil C não embute cenário mais novo |
+| DBG-29 | (prompt 18) Versão ausente, malformada, futura ou desconhecida → erro nos três formatos |
 | CLK-29 | Relógio visual em "real" devolve exatamente o instante real (Sprint 02 intacta) |
 | CLK-30 | Fixo mantém o horário; acelerado avança `speed×` a partir do horário escolhido |
 | CLK-31 | Só o céu e as janelas consomem o relógio visual (HUD, sincronização e servidor não) |
@@ -130,6 +134,13 @@ Prompt 17 — tráfego e câmera (fora do prefixo DBG, agrupados nas áreas da m
 - **CID-T-01..17** (`tests/unit/trafficController.test.ts`): rotas internas sem borda, redes desconexas, imigração só com borda + redes, um veículo por chave, confirmação pelo estado, espera crescente, falha de entrega, cancelamentos, limite de 20, sem acúmulo em 1000 ciclos, pausa, velocidade, quem continua em trânsito após a virada.
 - **CID-V-01..06** (`tests/integration/traffic-trips.test.ts`): controlador real × `/api/debug` e `/api/cities` reais — cenário em branco com infraestrutura construída pelas ações reais (ocupação, cidadãos, população), ciclo completo de ida e volta com pausa, avanço manual e retomada, histórico acumulado, validação do lote, cidade oficial com rede interna, exportar/replay.
 - **UI-C-01..09** (`tests/unit/components/cameraFocus.dom.test.ts`): foco/enquadramento com câmera e OrbitControls reais (inércia real).
+
+Prompt 18 — compatibilidade, cidadãos sem rota e replay:
+- **DBG-I-47..49** (`tests/integration/debugtools-compat.test.ts`): para 02.1.0, 02.1.1 e 02.1.2, importação do cenário B real com replay **exato**, regressão C real aprovada e patch A real aplicado pela rota `/api/debug`.
+- **DBG-I-50:** arquivo 02.1.0 com comando de 02.1.2, perfil de versão futura e patch de versão desconhecida → recusados, nada criado.
+- **DBG-I-51:** limite de 500 operações: no limite o cenário continua exportável; acima, aviso no histórico, `commandLogDropped`, exportação 409; desfazer reabilita.
+- **UI-50/50b** (`tests/unit/components/replayLog.dom.test.tsx`): painéis B/C mostram "Registro de replay: N/500" e alerta explícito no corte.
+- **CID-R-01..06** (`tests/unit/commuteRoutes.test.ts`) e **CID-V-07..08** (`tests/integration/traffic-trips.test.ts`): cidadãos sem rota — ver `docs/TESTES.md`.
 
 DBG-I-44..46 (prompt 14):
 - **DBG-I-44:** a recusa usa a contagem real acima do limite de 50 guardados; com a regra antiga, demolir casa ocupada passava.

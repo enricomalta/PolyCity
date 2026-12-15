@@ -165,23 +165,33 @@ describe("KD-22 — DEMOLISH de residência ocupada deixa moradores órfãos · 
     expect(orphaned.state.budget.net).toBeLessThan(reference.state.budget.net)
   })
 
-  it("KD-22 evidência (efeitos): órfão empregado entra em TO_WORK de dia e nunca sai (não há viagem para concluir); a lista de cidadãos não cresce sozinha", async () => {
+  it("KD-22 evidência (efeitos, atualizada no prompt 18): órfão empregado não fica mais preso em TO_WORK — sem casa não há rota, a viagem não começa; continua órfão (KD-22 aberto) e a lista de cidadãos não cresce sozinha", async () => {
+    // Até o prompt 17 o órfão entrava em TO_WORK de dia e nunca saía (DAY e
+    // NIGHT:TO_WORK). O tratamento de cidadãos SEM ROTA (prompt 18, decisão 2
+    // do proprietário) vale para qualquer cidadão: a casa não existe → não há
+    // deslocamento → ele não entra em trânsito. O defeito KD-22 em si (morador
+    // referenciando casa demolida) NÃO foi corrigido: o it.fails abaixo segue
+    // falhando, ninguém é removido, realojado ou perde o emprego.
     const { clock, authorization, apartmentId } = await demolishOccupiedApartment("u-kd22-c", false)
     const stages = new Set<string>()
     let maxCitizens = 0
+    let employedOrphansSeen = 0
     for (let i = 0; i < 30; i++) {
       clock.advance(REAL_HOUR)
       const state = (await getCity(authorization)).body.state
       maxCitizens = Math.max(maxCitizens, state.citizens.length)
       const employedOrphans = state.citizens.filter((c) => c.homeBuildingId === apartmentId && c.employed)
+      employedOrphansSeen = Math.max(employedOrphansSeen, employedOrphans.length)
       if (employedOrphans.length === 0) continue
       const states = [...new Set(employedOrphans.map((c) => c.workState))].join("/")
       stages.add(`${state.timeStage}:${states}`)
     }
-    // Depois do primeiro dia: TO_WORK também à noite (só WORK → TO_HOME existe).
-    expect(stages.has("DAY:TO_WORK")).toBe(true)
-    expect(stages.has("NIGHT:TO_WORK")).toBe(true)
-    expect([...stages].some((s) => s.endsWith(":WORK") || s.includes("TO_HOME"))).toBe(false)
+    // Continuam órfãos e empregados (emprego preservado)…
+    expect(employedOrphansSeen).toBeGreaterThan(0)
+    // …mas nunca em trânsito sem rota, de dia ou de noite.
+    expect(stages.has("DAY:HOME")).toBe(true)
+    expect(stages.has("NIGHT:HOME")).toBe(true)
+    expect([...stages].some((s) => s.includes("TO_WORK") || s.includes("TO_HOME") || s.endsWith(":WORK"))).toBe(false)
     // Reconciliação não duplica nem cria cidadãos (28 = 24 órfãos + 4 moradores).
     expect(maxCitizens).toBe(28)
   })
