@@ -254,5 +254,15 @@ export interface IntegrityIssue {
 
 export interface IntegrityReport {
   ok: boolean
+  /** Lista ARMAZENADA (até `storedLimit` itens, por tamanho do documento). */
   issues: IntegrityIssue[]
+  // Extensão ADITIVA (prompt 14). Opcional: documentos e arquivos anteriores
+  // não têm estes campos e continuam válidos (sem eles, total = issues.length,
+  // e o servidor recalcula a partir do estado quando precisa do número real).
+  /** Quantidade REAL de inconsistências, independente do limite armazenado. */
+  total?: number
+  /** true quando `issues` guarda menos itens que `total`. */
+  truncated?: boolean
+  /** Limite de itens guardados em `issues`. */
+  storedLimit?: number
 }

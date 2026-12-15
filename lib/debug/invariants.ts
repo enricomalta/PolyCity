@@ -88,9 +88,37 @@ export function checkInvariant(id: InvariantId, subject: InvariantSubject): Inte
   return issues
 }
 
+/** Itens guardados em `IntegrityReport.issues` (tamanho do documento). */
+export const INTEGRITY_STORED_LIMIT = 50
+
+/** TODAS as inconsistências, sem limite (cálculo sob demanda). */
+export function collectIntegrityIssues(subject: InvariantSubject, ids: readonly InvariantId[] = INVARIANT_IDS): IntegrityIssue[] {
+  return ids.flatMap((id) => checkInvariant(id, subject))
+}
+
+/**
+ * Relatório armazenável: lista limitada a INTEGRITY_STORED_LIMIT itens, mas
+ * `total`/`ok`/`truncated` refletem a quantidade REAL (prompt 14).
+ */
 export function checkIntegrity(subject: InvariantSubject, ids: readonly InvariantId[] = INVARIANT_IDS): IntegrityReport {
-  const issues = ids.flatMap((id) => checkInvariant(id, subject))
-  return { ok: issues.length === 0, issues: issues.slice(0, 50) }
+  const all = collectIntegrityIssues(subject, ids)
+  return {
+    ok: all.length === 0,
+    issues: all.slice(0, INTEGRITY_STORED_LIMIT),
+    total: all.length,
+    truncated: all.length > INTEGRITY_STORED_LIMIT,
+    storedLimit: INTEGRITY_STORED_LIMIT,
+  }
+}
+
+/**
+ * Quantidade real para EXIBIÇÃO de um relatório recebido. Relatórios antigos
+ * (sem `total`) usam o tamanho da lista. Nunca use isto para decidir se um
+ * comando piorou a integridade: o servidor recalcula do estado
+ * (collectIntegrityIssues), sem depender de nada armazenado.
+ */
+export function integrityTotal(report: Pick<IntegrityReport, "issues" | "total">): number {
+  return typeof report.total === "number" && Number.isFinite(report.total) ? Math.max(report.total, report.issues.length) : report.issues.length
 }
 
 // ---------------------------------------------------------------------------
@@ -117,7 +145,7 @@ export function diagnoseIntegrityOrigin(
   input: { sandboxOrigin: string; official: InvariantSubject | null },
 ): IntegrityDiagnosis[] {
   const officialKeys = input.official && input.sandboxOrigin === "cloneOwnCity"
-    ? new Set(checkIntegrity(input.official).issues.map(issueKey))
+    ? new Set(collectIntegrityIssues(input.official).map(issueKey)) // oficial COMPLETA (sem o limite de 50)
     : null
   return issues.map((issue) => {
     const invariant = INVARIANT_LABELS[issue.code as InvariantId] ?? issue.code
@@ -145,7 +173,12 @@ export interface IntegrityReportJson {
   version: 1
   generatedAt: string
   scenario: { id: string; name: string; origin: string; revision: number; citizens: number; buildings: number }
+  /** Quantidade REAL no cenário (do servidor; independe do limite armazenado). */
   total: number
+  /** Itens presentes em `issues` (= total quando `complete`). */
+  listed: number
+  /** true quando `issues` contém todas as inconsistências. */
+  complete: boolean
   byCode: Record<string, number>
   byOrigin: Record<IntegrityOrigin, number>
   official: { loaded: boolean; issues: number | null; citizens: number | null; buildings: number | null }
@@ -155,6 +188,8 @@ export interface IntegrityReportJson {
 export function buildIntegrityReportJson(input: {
   scenario: { id: string; name: string; origin: string; revision: number; citizens: number; buildings: number }
   issues: readonly IntegrityIssue[]
+  /** Quantidade real (relatório do servidor); padrão = issues.length. */
+  total?: number
   official: InvariantSubject | null
   generatedAt: string
 }): IntegrityReportJson {
@@ -171,12 +206,14 @@ export function buildIntegrityReportJson(input: {
     version: 1,
     generatedAt: input.generatedAt,
     scenario: input.scenario,
-    total: rows.length,
+    total: Math.max(input.total ?? rows.length, rows.length),
+    listed: rows.length,
+    complete: rows.length >= (input.total ?? rows.length),
     byCode,
     byOrigin,
     // Contagem SEM o teto de 50 de checkIntegrity: o número real da oficial.
     official: official
-      ? { loaded: true, issues: INVARIANT_IDS.flatMap((id) => checkInvariant(id, official)).length, citizens: official.citizens.length, buildings: official.buildings.length }
+      ? { loaded: true, issues: collectIntegrityIssues(official).length, citizens: official.citizens.length, buildings: official.buildings.length }
       : { loaded: false, issues: null, citizens: null, buildings: null },
     issues: rows.map((row) => ({
       code: row.issue.code,

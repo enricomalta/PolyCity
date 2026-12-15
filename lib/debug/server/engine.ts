@@ -19,7 +19,7 @@ import {
 } from "@/lib/game/server"
 import { coefficientKeyFor, PARAMETER_BY_ID, PRESET_BY_ID, UNLIMITED_MONEY_VALUE } from "../registry"
 import { SANDBOX_MAX_ADVANCE_STEPS, SANDBOX_MAX_CITIZENS } from "../registry/parameters"
-import { checkIntegrity } from "../invariants"
+import { checkIntegrity, collectIntegrityIssues } from "../invariants"
 import { validateArgs } from "../validation"
 import { validateGameAction } from "@/lib/game/validation"
 import { COMMAND_BY_ID } from "../registry/commands"
@@ -726,7 +726,9 @@ export function buildSandboxView(sb: SandboxDoc, realNow: number): SandboxView {
     undoDepth: sb.undoStack.length,
     redoDepth: sb.redoStack.length,
     commandLogLength: sb.commandLog.length,
-    integrity: sb.integrity,
+    // Documentos anteriores ao prompt 14 não têm `total`: recalcula do estado
+    // guardado (mesmo resultado que o servidor gravaria hoje).
+    integrity: typeof sb.integrity?.total === "number" ? sb.integrity : integrityOf(sb),
     sizeBytes: sandboxSizeBytes(sb),
   }
 }
@@ -743,8 +745,26 @@ export function sandboxStateOf(sb: SandboxState): SandboxState {
   }
 }
 
+function integritySubjectOf(sb: SandboxState) {
+  return { money: sb.city.money, buildings: sb.city.buildings, citizens: sb.city.citizens }
+}
+
+/** Relatório armazenável (lista limitada; `total` real). */
 export function integrityOf(sb: SandboxState): IntegrityReport {
-  return checkIntegrity({ money: sb.city.money, buildings: sb.city.buildings, citizens: sb.city.citizens })
+  return checkIntegrity(integritySubjectOf(sb))
+}
+
+/** TODAS as inconsistências do estado, calculadas agora (sem limite). */
+export function allIntegrityIssuesOf(sb: SandboxState) {
+  return collectIntegrityIssues(integritySubjectOf(sb))
+}
+
+/**
+ * Quantidade REAL calculada do estado — a ÚNICA usada para decidir se um
+ * comando piorou a integridade (nunca a lista armazenada/truncada).
+ */
+export function integrityCountOf(sb: SandboxState): number {
+  return allIntegrityIssuesOf(sb).length
 }
 
 export function metricsOf(sb: SandboxDoc, realNow: number): MetricMap {

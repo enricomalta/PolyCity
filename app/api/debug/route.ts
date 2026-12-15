@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { UnauthenticatedError, verifyBearer } from "@/lib/firebase/admin"
-import { executeDebugCommand, exportScenario, getDebugStatus, getSandbox } from "@/lib/debug/server/service"
+import { executeDebugCommand, exportScenario, getDebugStatus, getSandbox, getSandboxIntegrity } from "@/lib/debug/server/service"
 import { MAX_DEBUG_BODY_BYTES } from "@/lib/debug/validation"
 
 // ---------------------------------------------------------------------------
@@ -9,6 +9,8 @@ import { MAX_DEBUG_BODY_BYTES } from "@/lib/debug/validation"
 // GET  /api/debug                              status de acesso (+ cenários do usuário)
 // GET  /api/debug?sandboxId=ID                 visão do cenário experimental
 // GET  /api/debug?sandboxId=ID&export=scenario arquivo do formato B
+// GET  /api/debug?sandboxId=ID&integrity=all[&offset=0&limit=200]
+//                                              TODAS as inconsistências (sob demanda, paginadas)
 // POST /api/debug                              { commandId, command, sandboxId?, expectedRevision?, args, origin }
 //
 // Toda decisão de acesso é do servidor (ID token verificado + DEBUGTOOLS_ENABLED
@@ -28,7 +30,9 @@ export async function GET(request: Request) {
       ? await getDebugStatus(user)
       : url.searchParams.get("export") === "scenario"
         ? await exportScenario(user, sandboxId)
-        : await getSandbox(user, sandboxId)
+        : url.searchParams.get("integrity") === "all"
+          ? await getSandboxIntegrity(user, sandboxId, url.searchParams.get("offset"), url.searchParams.get("limit"))
+          : await getSandbox(user, sandboxId)
     return NextResponse.json(result.body, { status: result.status, headers: NO_STORE })
   } catch (err) {
     if (err instanceof UnauthenticatedError) return NextResponse.json({ ok: false, error: { code: "UNAUTHENTICATED", message: err.message } }, { status: 401, headers: NO_STORE })

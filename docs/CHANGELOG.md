@@ -32,6 +32,15 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Prompt 14 — contagem real de integridade (extensão aditiva)
+- **Corrigido (defeito latente):** com mais de 50 inconsistências, a recusa de comandos comparava a lista armazenada truncada (50 → 50) e aceitava comandos que pioravam a integridade. Agora a recusa usa a contagem real recalculada do estado (`integrityCountOf`) (DBG-I-44, DBG-I-46). O diagnóstico de origem passou a comparar com a cidade oficial completa.
+- **Adicionado (aditivo e compatível):**
+  - `IntegrityReport.total`, `truncated` e `storedLimit`;
+  - `GET /api/debug?sandboxId=ID&integrity=all&offset&limit`, com todas as inconsistências paginadas e somente leitura;
+  - no F4: total real, aviso de lista parcial com "Carregar todas" e Copiar JSON completo.
+  Documentos antigos continuam legíveis. Formatos A, B e C e registro inalterados.
+- **Mantido em aberto:** investigação do aumento 4 → 32 (pendência 6).
+
 ### Prompt 13 — integridade em cenários sucessivos e rolagem do F4
 - **Investigado:** "problemas de integridade duplicam a cada novo cenário". **Não reproduzido.** Cinco cenários seguidos da mesma oficial com 4 inconsistências terminam com 4 cada: sem cidadãos duplicados, sem acúmulo, sem alteração da oficial e com a UI igual ao backend (DBG-I-43, ASC-13). A evolução 4 → 32 é compatível com novos órfãos do KD-22 na cidade oficial entre as criações, a confirmar pelo relatório JSON.
 - **Corrigido:** com uma lista longa de integridade, o painel F4 não permitia chegar ao fim, porque o resumo da barra fixa crescia além da janela e empurrava o rodapé. Agora a barra superior fica limitada a 55% da janela e o detalhe do resumo rola por dentro (`overscroll-contain`). A roda e o toque não chegam ao jogo. Funciona nos modos normal, maximizado e redimensionado (ASC-14).

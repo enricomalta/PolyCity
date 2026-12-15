@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 
-import { ApiError, apiRequestRaw } from "@/lib/api/client"
+import { ApiError, apiRequestRaw, type RawApiResponse } from "@/lib/api/client"
 import { COMMAND_BY_ID } from "@/lib/debug/registry"
 import { validateArgs } from "@/lib/debug/validation"
 import type { ContractIssue } from "@/lib/debug/contracts"
-import type { DebugPermission } from "@/lib/debug/types"
+import type { DebugPermission, IntegrityIssue } from "@/lib/debug/types"
 import type { SandboxView } from "@/lib/debug/server/engine"
 import { setVisualClock, type VisualClockMode } from "@/lib/debug/visualClock"
 import {
@@ -239,6 +239,35 @@ export function useDebugTools(enabled: boolean) {
     return null
   }, [log])
 
+  // Prompt 14 — TODAS as inconsistências do cenário (o documento guarda só as
+  // primeiras INTEGRITY_STORED_LIMIT). O servidor calcula sob demanda e pagina;
+  // aqui as páginas são juntadas. Somente leitura.
+  const fetchAllIntegrityIssues = useCallback(async (sandboxId: string): Promise<IntegrityPageResult | null> => {
+    const issues: IntegrityIssue[] = []
+    let offset: number | null = 0
+    let first: { revision: number; total: number } | null = null
+    for (let page = 0; offset !== null && page < 1_000; page++) {
+      const res: RawApiResponse<IntegrityPageBody> = await apiRequestRaw<IntegrityPageBody>(`/api/debug?sandboxId=${encodeURIComponent(sandboxId)}&integrity=all&offset=${offset}&limit=500`)
+      const body: IntegrityPageBody | null = res.body
+      if (res.status !== 200 || !body?.ok || !Array.isArray(body.issues)) {
+        log({ level: "error", command: "integrity.list", message: body?.error?.message ?? `HTTP ${res.status}`, origin: "server" })
+        return null
+      }
+      // O cenário mudou entre páginas: recomeça para não misturar revisões.
+      if (first && body.revision !== first.revision) {
+        issues.length = 0
+        first = null
+        offset = 0
+        continue
+      }
+      first ??= { revision: body.revision, total: body.total }
+      issues.push(...body.issues)
+      offset = body.nextOffset
+    }
+    if (!first || offset !== null) return null
+    return { revision: first.revision, total: first.total, issues }
+  }, [log])
+
   return {
     status,
     statusError,
@@ -251,12 +280,28 @@ export function useDebugTools(enabled: boolean) {
     loadSandbox,
     execute,
     exportScenario,
+    fetchAllIntegrityIssues,
     log,
     clearConsole: () => setConsole([]),
   }
 }
 
 export type DebugToolsApi = ReturnType<typeof useDebugTools>
+
+interface IntegrityPageBody {
+  ok: boolean
+  error?: { code: string; message: string }
+  revision: number
+  total: number
+  nextOffset: number | null
+  issues: IntegrityIssue[]
+}
+
+export interface IntegrityPageResult {
+  revision: number
+  total: number
+  issues: IntegrityIssue[]
+}
 
 export function downloadJson(filename: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })

@@ -84,5 +84,19 @@ O relatório devolve, por métrica, o esperado, o obtido, a tolerância e o vere
 
 - **02.1.1 (prompt 11, aditivo, autorizado pelo proprietário):** novo comando `game.action` (`args.action`: uma `GameAction` validada por `lib/game/validation.ts`; OCCUPY, ARRIVE_WORK, ARRIVE_HOME e SYNC_TIME_STAGE recusadas). Envelope, cabeçalho e formatos A/B/C inalterados; `game.action` é reexecutável e entra em `commands` do formato B. Arquivos 02.1.0 são recusados pela regra abaixo (reexportar).
 
+- **Relatório de integridade (prompt 14, aditivo, autorizado pelo proprietário):** `IntegrityReport` (em `debugSandboxes/*`.integrity, na visão do cenário e nas respostas de comando) ganhou campos **opcionais**:
+  - `total`: quantidade **real**;
+  - `truncated`: `true` quando `issues` guarda menos que `total`;
+  - `storedLimit`: hoje 50.
+  `ok` e `issues` mantêm o significado, e `issues` continua limitada a 50 itens, na mesma ordem.
+  - **Documentos anteriores** (sem `total`): a visão recalcula do estado guardado. Consumidores usam `integrityTotal(r)`, que devolve `total` ou, na falta dele, `issues.length`.
+  - **Recusa de comandos:** compara a contagem **real** recalculada do estado antes e depois (`integrityCountOf`), nunca a lista armazenada.
+  - **Leitura completa sob demanda:** `GET /api/debug?sandboxId=ID&integrity=all[&offset=0&limit=200]`, com `limit` de 1 a 500 e `offset` ≥ 0.
+    - Resposta: `{ ok, sandboxId, revision, total, offset, limit, nextOffset, issues }`; `nextOffset` é `null` na última página.
+    - É somente leitura e segue a mesma autorização e o mesmo isolamento por usuário de `?sandboxId=ID`.
+  - Os resultados de `regression.run` ganharam `invariants[].total` (o `issues` de exemplo segue com até 5 itens).
+  - Os formatos A, B e C, o envelope, `DEBUGTOOLS_REGISTRY_VERSION` (02.1.1) e `DEBUGTOOLS_SCHEMA_VERSION` ficam **inalterados**, e nenhum arquivo anterior passa a ser recusado.
+  - O relatório copiado pelo F4 (`polycity-integrity-report` v1) ganhou `listed` e `complete`: `total` é o número real e, se a lista guardada estiver incompleta, a UI busca todas as páginas antes de copiar.
+
 - Toda mudança no registro incrementa `DEBUGTOOLS_REGISTRY_VERSION`. Como a versão do registro é conferida de forma exata, um arquivo antigo é recusado com mensagem clara; reexportar no build atual. Mudança incompatível de formato incrementa `DEBUGTOOLS_SCHEMA_VERSION`. Se a recusa de arquivos antigos passar a atrapalhar, propor ao proprietário uma tabela de compatibilidade.
 - Toda sprint que cria métrica, parâmetro ou comando reexecutável atualiza este documento e os validadores (regra permanente do `docs/PROMPT_MESTRE.md`).
