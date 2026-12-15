@@ -3,7 +3,8 @@ import { getCity, postAction } from "../../support/api"
 import { REAL_DAY, freezeTime, T0 } from "../../support/clock"
 import { seedMathRandom } from "../../support/rng"
 import { readCity, seedCity } from "../../support/seed"
-import { building, road, terrainOverrides } from "../../fixtures/cities"
+import { building, citizen, familyTownBuildings, road, terrainOverrides } from "../../fixtures/cities"
+import { checkIntegrity } from "@/lib/debug/invariants"
 
 // Defeitos conhecidos no servidor/rotas. Ver tests/regression/pending/README.md.
 // Sprint 00.1: KD-05, KD-07..KD-11, KD-17, KD-18 e KD-20 foram corrigidos e
@@ -73,3 +74,44 @@ describe("KD-19 — mensagem do MOVE com texto corrompido (U+FFFD) · Sprint 03"
     expect((await moveFromEmptyTile()).body.message).toBe("Nenhuma construção encontrada aqui.")
   })
 })
+
+describe("KD-22 — DEMOLISH de residência ocupada deixa moradores órfãos · Sprint 03", () => {
+  // Registrado na Sprint 02.1 (prompt 11/12) a partir do cenário do proprietário:
+  // 4 referentialIntegrity apontando para a construção inexistente b_bfdryauc,
+  // 36 cidadãos × 32 habitantes derivados, sem DEMOLISH no histórico do cenário
+  // (o defeito veio da cidade oficial). A Sprint 03 já prevê a regra ("Demolição
+  // residencial não deve deixar residentes órfãos"). NÃO corrigido aqui; os dados
+  // do save oficial não são alterados.
+  async function demolishOccupiedHouse() {
+    freezeTime(T0)
+    const buildings = familyTownBuildings({ occupied: true })
+    const house = buildings.find((b) => b.type === "HOUSE")!
+    const citizens = [1, 2, 3, 4].map((n) => citizen(`c${n}`, house.id, { employed: true, lifeStage: "ADULT" }))
+    const { authorization } = seedCity("u1", { buildings, citizens })
+    const res = await postAction(authorization, { type: "DEMOLISH", x: house.x, z: house.z })
+    const doc = readCity("u1")!
+    return { res, doc, houseId: house.id }
+  }
+
+  it("KD-22 evidência: casa some, população derivada cai 4, os 4 moradores ficam (ainda empregados) e a integridade acusa 4 referentialIntegrity", async () => {
+    const { res, doc, houseId } = await demolishOccupiedHouse()
+    expect(res.body.success).toBe(true)
+    expect(doc.buildings.some((b) => b.id === houseId)).toBe(false)
+    expect(res.body.state.population).toBe(0)
+    const orphans = doc.citizens.filter((c) => c.homeBuildingId === houseId)
+    expect(orphans).toHaveLength(4)
+    // Efeito colateral: os órfãos continuam ocupando vagas de emprego.
+    expect(orphans.every((c) => c.employed === true && typeof c.workplaceBuildingId === "string")).toBe(true)
+    const issues = checkIntegrity({ money: doc.money, buildings: doc.buildings, citizens: doc.citizens }).issues
+    expect(issues.map((i) => i.code)).toEqual(["referentialIntegrity", "referentialIntegrity", "referentialIntegrity", "referentialIntegrity"])
+    expect(issues.every((i) => i.message.includes(`mora em construção inexistente (${houseId})`))).toBe(true)
+  })
+
+  it.fails("KD-22 regra desejada: após DEMOLISH nenhum cidadão referencia construção inexistente (integridade referencial íntegra)", async () => {
+    const { doc } = await demolishOccupiedHouse()
+    const ids = new Set(doc.buildings.map((b) => b.id))
+    expect(doc.citizens.filter((c) => !ids.has(c.homeBuildingId))).toEqual([])
+    expect(checkIntegrity({ money: doc.money, buildings: doc.buildings, citizens: doc.citizens }).ok).toBe(true)
+  })
+})
+

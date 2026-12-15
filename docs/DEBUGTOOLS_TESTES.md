@@ -116,7 +116,7 @@ ASC usa a árvore real do jogo (GameProvider, GameHUD, F4, indicador, Gabinete) 
 | ASC-09 | (13) Outra aba altera o cenário → esta sincroniza; revisão velha → 409 sem aplicar duas vezes; escopo por aba |
 | ASC-10 | (13) OCCUPY/ARRIVE_* e SYNC_TIME_STAGE não saem com cenário ativo; voltam a funcionar na oficial |
 | ASC-11 | F5 na mesma aba reabre o cenário; cenário excluído → volta à oficial |
-| ASC-12 | Integridade: 4 órfãos criados pela ação oficial DEMOLISH aparecem no cenário com origem "cidade oficial" |
+| ASC-12 | Integridade: 4 órfãos criados pela ação oficial DEMOLISH aparecem no cenário com origem "cidade oficial"; indicador recolhido por padrão, expande e mostra tipo, entidade e descrição de cada item real |
 | ASU-01..05 | `sourceNow` (sem cenário, pausado, velocidade), reconciliação por revisão, `sessionStorage` validado, relógio visual segue a fonte |
 | ASU-06..07 | `diagnoseIntegrityOrigin`: OFFICIAL_CITY / SCENARIO / UNKNOWN, sem alterar dados |
 

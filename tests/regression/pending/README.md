@@ -67,3 +67,10 @@ O catálogo completo está em `docs/BASELINE_0.6.0.2.md` (seção "Defeitos conh
 - Protocolo: depois da correção (aritmética inteira em `createGameClock`), o `it.fails` passou a falhar
   ("Expect test to fail") e a evidência também. Só então a regra foi promovida.
 - Distribuição vigente: KD-03, KD-12, KD-19 → 03 · KD-06 → 00.4 · KD-04 → 13.
+
+## Registro na Sprint 02.1 (prompt 12)
+
+- **Novo: KD-22** → Sprint 03 (`server.test.ts`): `DEMOLISH` de residência ocupada deixa moradores órfãos.
+  Evidência + `it.fails`. Nenhum dado corrigido; o save oficial não é alterado.
+- **Pendentes (6 `it.fails`)**: KD-03, KD-04, KD-06, KD-12, KD-19, KD-22.
+- Distribuição vigente: KD-03, KD-12, KD-19, KD-22 → 03 · KD-06 → 00.4 · KD-04 → 13.

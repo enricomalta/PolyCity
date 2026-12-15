@@ -114,3 +114,30 @@ Status: **AGUARDANDO VALIDAÇÃO**. Autorização do proprietário: opção A (u
 ### Roteiro manual
 `docs/ROTEIRO_VALIDACAO_MANUAL.md` §11. **Não executado.**
 
+## Prompt 12 — merge do PR #13, diagnóstico do cenário do proprietário e pendências
+
+- **Merge autorizado:** PR #13 → `newArena` com `--merge` (commit `59e6d45`); CI pós-merge verde (run 49442470422, 9 jobs). **Não é a homologação da Sprint 02.1** (continua AGUARDANDO VALIDAÇÃO).
+- **Indicador de integridade:** "N problema(s) de integridade" agora é um botão (`dbg-integrity-toggle`, `aria-expanded`), **recolhido por padrão**. Ao expandir, lista cada item real de `sandbox.integrity.issues` com origem, **tipo** (`code`), **entidade afetada** (`entity`) e **descrição** (`message`); a explicação da invariante fica no tooltip. Nada é ocultado, filtrado ou corrigido.
+
+### Diagnóstico — dados do proprietário
+| Fato informado | Explicação |
+|---|---|
+| 4 × `referentialIntegrity` → construção inexistente `b_bfdryauc` (cidadãos `c_mso12qz8`, `c_91kga865`, `c_g5bs0gka`, `c_r6x32knq`) | Mesma assinatura do `DEMOLISH` de residência ocupada (reproduzido em KD-22 e ASC-12) |
+| 36 cidadãos × população derivada 32 | A população vem das residências ocupadas (`deriveState`), não da lista de cidadãos. 36 − 32 = 4 = exatamente uma `HOUSE` (população 4) removida com os moradores mantidos |
+| Histórico do cenário sem demolição | O motor do cenário **recusa** qualquer comando que aumente o número de falhas de integridade; a cópia (`cloneOwnCity`) é um `structuredClone` do documento oficial e a reconciliação inicial não remove construções. Logo, os 4 problemas existiam **antes** da cópia |
+| — | No servidor do jogo, o único caminho que remove uma residência é `DEMOLISH` (BUILD só acrescenta; MOVE mantém o id). `VACATE` remove moradores; `DEMOLISH` não |
+| Estrada `b_novtl83a` (31,17): desgaste 100, `closed=true`, `roadCondition=CLOSED` no JSON, sem efeito no jogo | Causa 3 do prompt 11 (a cena desenhava a cidade oficial). Corrigido no PR #13: com o cenário ativo, a cena usa `roadStatus` do estado do cenário (ASC-04) |
+
+**Conclusão:** origem = **cidade oficial** (uma casa ocupada foi demolida pelo jogo normal em algum momento). Efeito colateral: os órfãos seguem empregados (ocupam vagas), mas não pagam impostos nem consomem (`computeBudget` ignora quem não tem casa). **Nada foi corrigido** e o save oficial não foi alterado.
+
+**Roadmap:** a correção já está prevista no prompt da **Sprint 03** ("Demolição residencial não deve deixar residentes órfãos"), sem KD nem teste. Registrado como **KD-22** (→ 03) com evidência + `it.fails` em `tests/regression/pending/server.test.ts`. A limpeza dos saves existentes exige reconciliação/migração aprovada pelo proprietário (a 00.3 também prevê FK com regra de demolição explícita).
+
+### Pendências registradas (não corrigidas agora, por decisão do proprietário)
+1. Compatibilidade retroativa dos arquivos JSON quando a mudança no registro for exclusivamente aditiva (hoje a versão do registro é conferida de forma exata: 02.1.0 é recusado em 02.1.1).
+2. KD-22 — integridade referencial após demolir residência ocupada (Sprint 03; saves existentes: migração aprovada).
+3. Validação manual do cenário ativo (`docs/ROTEIRO_VALIDACAO_MANUAL.md` §11).
+4. E2E reais do DebugTools no navegador, em ambiente de teste autorizado, sem enfraquecer a segurança de produção.
+5. Auditoria completa e eliminação de redundâncias na interface.
+
+### Testes
+- Vitest: **545 aprovados + 6 falhas esperadas (551)** (KD-22 acrescentado; os 5 anteriores intactos). ASC-12 passou a verificar o indicador recolhido por padrão, a expansão e tipo/entidade/descrição de cada item.
