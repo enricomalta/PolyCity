@@ -117,8 +117,13 @@ ASC usa a árvore real do jogo (GameProvider, GameHUD, F4, indicador, Gabinete) 
 | ASC-10 | (13) OCCUPY/ARRIVE_* e SYNC_TIME_STAGE não saem com cenário ativo; voltam a funcionar na oficial |
 | ASC-11 | F5 na mesma aba reabre o cenário; cenário excluído → volta à oficial |
 | ASC-12 | Integridade: 4 órfãos criados pela ação oficial DEMOLISH aparecem no cenário com origem "cidade oficial"; indicador recolhido por padrão, expande e mostra tipo, entidade e descrição de cada item real |
+| ASC-13 | (prompt 13) 5 cenários seguidos pela UI, inclusive com outro cenário ativo e rodando: exatamente as 4 inconsistências da oficial em cada um, mesmos ids sem duplicatas, indicador e lista = `debugSandboxes/*`.integrity, oficial intacta |
+| ASC-14 | (prompt 13) 32 inconsistências: todas no DOM dentro de contêiner rolável próprio (`dbg-state-details`, `overscroll-contain`), barra superior limitada (`max-h-[55%]`), roda não vaza do painel; Copiar JSON leva o relatório completo |
 | ASU-01..05 | `sourceNow` (sem cenário, pausado, velocidade), reconciliação por revisão, `sessionStorage` validado, relógio visual segue a fonte |
 | ASU-06..07 | `diagnoseIntegrityOrigin`: OFFICIAL_CITY / SCENARIO / UNKNOWN, sem alterar dados |
+| ASU-08 | `buildIntegrityReportJson`: todas as inconsistências, totais por código e origem, contagem da oficial sem o teto de 50 |
+
+DBG-I-43 (`tests/integration/debugtools.test.ts`, prompt 13): 5 cenários `cloneOwnCity` seguidos da mesma oficial com 4 inconsistências → 4 em cada um (resposta e documento persistido), 8 ids únicos iguais aos da oficial, cenário anterior avançado 1 dia entre as criações, `cities/{uid}` igual e sem escrita.
 
 ## 4. Não executado no sandbox
 

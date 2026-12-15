@@ -13,7 +13,7 @@ import {
   subscribeActiveScenario,
 } from "@/lib/debug/activeScenario"
 import { resetVisualClock, setVisualClock, visualClockNow } from "@/lib/debug/visualClock"
-import { checkIntegrity, diagnoseIntegrityOrigin } from "@/lib/debug/invariants"
+import { buildIntegrityReportJson, checkIntegrity, diagnoseIntegrityOrigin } from "@/lib/debug/invariants"
 import type { SandboxView } from "@/lib/debug/server/engine"
 import { citizen, familyTownBuildings } from "../fixtures/cities"
 import type { Citizen } from "@/types/city"
@@ -129,5 +129,32 @@ describe("ASU — diagnóstico de origem da integridade (sem corrigir dados)", (
     expect(diagnoseIntegrityOrigin(issues, { sandboxOrigin: "cloneOwnCity", official: healthy }).every((x) => x.origin === "SCENARIO")).toBe(true)
     expect(diagnoseIntegrityOrigin(issues, { sandboxOrigin: "cloneOwnCity", official: null }).every((x) => x.origin === "UNKNOWN")).toBe(true)
     expect(diagnoseIntegrityOrigin(issues, { sandboxOrigin: "empty", official: subject }).every((x) => x.origin === "SCENARIO")).toBe(true)
+  })
+
+  it("ASU-08 (prompt 13): relatório JSON traz TODAS as inconsistências, a origem e a contagem real da oficial (sem teto)", () => {
+    const buildings = familyTownBuildings().filter((b) => b.type !== "HOUSE")
+    const many: Citizen[] = Array.from({ length: 60 }, (_, n) => citizen(`o${n}`, "fx_house_5_11"))
+    const official = { money: 5000, buildings, citizens: many }
+    // O cenário recebe a lista guardada pelo servidor (32 itens aqui).
+    const issues = checkIntegrity({ ...official, citizens: many.slice(0, 32) }).issues
+    expect(issues).toHaveLength(32)
+    const report = buildIntegrityReportJson({
+      scenario: { id: "sb1", name: "C", origin: "cloneOwnCity", revision: 3, citizens: 32, buildings: buildings.length },
+      issues,
+      official,
+      generatedAt: "2026-12-04T00:00:00.000Z",
+    })
+    expect(report.kind).toBe("polycity-integrity-report")
+    expect(report.total).toBe(32)
+    expect(report.issues).toHaveLength(32) // nada cortado nem filtrado
+    expect(report.issues.map((i) => i.entity)).toEqual(issues.map((i) => i.entity))
+    expect(report.byCode).toEqual({ referentialIntegrity: 32 })
+    expect(report.byOrigin).toEqual({ OFFICIAL_CITY: 32, SCENARIO: 0, UNKNOWN: 0 })
+    // Contagem REAL da oficial: 60, não o teto de 50 de checkIntegrity.
+    expect(report.official).toEqual({ loaded: true, issues: 60, citizens: 60, buildings: buildings.length })
+    expect(JSON.parse(JSON.stringify(report))).toEqual(report)
+    const noRef = buildIntegrityReportJson({ scenario: report.scenario, issues, official: null, generatedAt: report.generatedAt })
+    expect(noRef.official).toEqual({ loaded: false, issues: null, citizens: null, buildings: null })
+    expect(noRef.byOrigin.UNKNOWN).toBe(32)
   })
 })

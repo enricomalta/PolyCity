@@ -75,6 +75,12 @@
 - **Testes:** lint e typecheck sem erros; Vitest **522 aprovados + 5 falhas esperadas (527)** em 42 arquivos; `CI_GATE_BUILD=offline pnpm test:ci` **APROVADO**; matriz com 527 casos; DBG-01..25 (unidade), DBG-I-01..39 (integração), CLK-29..31, UI-45..49 (DOM). E2E, emuladores e WebKit rodam na CI; no sandbox ficaram **não executados**.
 - **Correção funcional (prompt 11):** o cenário selecionado no F4 passou a ser a **fonte ativa** do jogo inteiro (mapa, HUD, relógio, céu, vias, Inspetor, Gabinete); ações normais vão para o cenário via `game.action`; pausa/velocidade controlam o relógio exibido; indicador "Cenário" com Sair; cidade oficial nunca escrita. Integridade: 4 `referentialIntegrity` vindos da cidade oficial (DEMOLISH de casa ocupada não remove moradores) — só diagnosticado. Vitest **544 aprovados + 5 falhas esperadas (549)**. Detalhes: `docs/sprints/SPRINT_02.1.md`.
 - **Merge do PR #13 (prompt 12):** `59e6d45` na `newArena`, CI pós-merge verde. **Não é homologação.** Indicador de integridade expansível (recolhido por padrão; tipo, entidade e descrição). Diagnóstico do cenário do proprietário: os 4 órfãos de `b_bfdryauc` vêm da cidade oficial (DEMOLISH de casa ocupada) → **KD-22** (Sprint 03, `it.fails`). Vitest **545 + 6 falhas esperadas (551)**.
+- **Prompt 13 (PR aberto, sem merge):**
+  - **Duplicação de integridade a cada cenário: não reproduzida.** Ver `docs/sprints/SPRINT_02.1.md`.
+    - Cinco cenários seguidos da mesma oficial com 4 inconsistências terminaram com 4 cada, sem duplicatas, UI igual ao backend e oficial intacta (DBG-I-43, ASC-13).
+    - 4 → 32 é compatível com novos órfãos do KD-22 na oficial entre as criações, a confirmar pelo novo **Copiar JSON**.
+  - **Rolagem do F4 corrigida:** a barra superior agora tem limite e o detalhe do resumo rola por dentro, sem vazar a rolagem para o jogo (ASC-14).
+  - Vitest **549 + 6 falhas esperadas (555)**.
 - **Pendências registradas (não corrigir agora):** (1) compatibilidade retroativa de JSON em mudanças aditivas do registro; (2) KD-22; (3) validação manual do cenário ativo; (4) E2E reais do DebugTools no navegador em ambiente de teste autorizado, sem enfraquecer a segurança de produção; (5) auditoria e eliminação de redundâncias na interface.
 - **Validação manual:** **não executada** (roteiro conjunto 02 + 02.1 em `docs/ROTEIRO_VALIDACAO_MANUAL.md` §10 e §11). Requer que o proprietário configure `DEBUGTOOLS_ENABLED`/`DEBUGTOOLS_ALLOWED_UIDS` no ambiente em que validar.
 - **Status:** **AGUARDANDO VALIDAÇÃO**.

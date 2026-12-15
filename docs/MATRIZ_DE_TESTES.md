@@ -1,7 +1,7 @@
 # Matriz de testes — resultado real
 
 > Arquivo GERADO por `scripts/test-matrix.mjs` (`pnpm test:matrix`). Não editar à mão.
-> Gerado em 2026-12-15T02:03:31.993Z · Vitest: 551 aprovados, 0 falhos, 0 pulados, 551 no total.
+> Gerado em 2026-12-15T11:16:00.864Z · Vitest: 555 aprovados, 0 falhos, 0 pulados, 555 no total.
 > Os casos de `tests/regression/pending` marcados como "falha esperada" usam `it.fails`: a regra desejada ainda não é atendida (ver docs/BASELINE_0.6.0.2.md).
 > E2E (Playwright) e emuladores (projetos `emulator` e `auth-emulator`) NÃO são executados por este comando: estão listados na última seção, com o último resultado real registrado (pendentes marcados como NÃO EXECUTADO).
 
@@ -497,7 +497,7 @@
 | PRF-I-04 | PRF-I-04: createdAt do perfil existente não é sobrescrito pela criação da cidade | `tests/integration/profile.test.ts` | ✅ aprovado |
 | PRF-I-05 | PRF-I-05: usuário e cidade são gravados no MESMO commit (transação única) | `tests/integration/profile.test.ts` | ✅ aprovado |
 
-## DebugTools (Sprint 02.1) (86)
+## DebugTools (Sprint 02.1) (90)
 
 | ID | Cenário / regra | Arquivo | Resultado |
 |---|---|---|---|
@@ -513,6 +513,8 @@
 | ASC-10 | ASC-10 (13): ações automáticas e SYNC_TIME_STAGE não saem com cenário ativo; voltam a funcionar na oficial | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | ASC-11 | ASC-11: F5 na mesma aba reabre o cenário ativo; cenário excluído volta à oficial | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | ASC-12 | ASC-12 (integridade): 4 cidadãos órfãos da cidade oficial aparecem no cenário com origem 'já na cidade oficial' | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-13 | ASC-13 (prompt 13): 5 cenários seguidos pela UI — inclusive com outro cenário ativo — mostram exatamente as 4 inconsistências da oficial; UI = backend; save oficial intacto | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
+| ASC-14 | ASC-14 (prompt 13): lista longa (32) fica inteira num contêiner rolável próprio; barra limitada; copiar JSON leva o relatório completo | `tests/integration/active-scenario.test.tsx` | ✅ aprovado |
 | DBG-I-01 | DBG-I-01: sem DEBUGTOOLS_ENABLED tudo fica desativado e nada é gravado | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-02 | DBG-I-02: NODE_ENV=development sozinho não habilita | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-03 | DBG-I-03: habilitado, mas uid fora da allowlist → 403 FORBIDDEN | `tests/integration/debugtools.test.ts` | ✅ aprovado |
@@ -555,6 +557,7 @@
 | DBG-I-40 | DBG-I-40: BUILD, ROTATE, MOVE, terreno, regiões, CLOSE/OPEN, VACATE, DEMOLISH, SET_POLICY e RENAME_CITY mudam só o cenário | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-41 | DBG-I-41: ações automáticas (OCCUPY, ARRIVE_*, SYNC_TIME_STAGE) e ações inválidas são recusadas sem mudar revisão | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | DBG-I-42 | DBG-I-42: desfazer reverte a ação; exportar/importar com replay reproduz a construção | `tests/integration/debugtools.test.ts` | ✅ aprovado |
+| DBG-I-43 | DBG-I-43: 5 cenários seguidos da MESMA cidade oficial com 4 inconsistências → cada um tem exatamente 4, sem acúmulo, sem cidadão duplicado e sem alterar o save oficial | `tests/integration/debugtools.test.ts` | ✅ aprovado |
 | ASU-01 | ASU-01: sem cenário, sourceNow é o próprio instante real (cidade oficial inalterada) | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | ASU-02 | ASU-02: pausado congela o instante virtual; em execução avança speed × tempo real | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | ASU-03 | ASU-03: reconciliação — aceita só o cenário ativo e revisão ≥ atual | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
@@ -562,6 +565,7 @@
 | ASU-05 | ASU-05: relógio visual 'real' segue a fonte ativa; override fixo (F4 visual) continua prevalecendo | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | ASU-06 | ASU-06: 4 cidadãos órfãos → 4 referentialIntegrity com origem OFFICIAL_CITY quando o clone os herdou | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | ASU-07 | ASU-07: problema ausente na oficial → SCENARIO; sem referência → UNKNOWN; cenário vazio/importado → SCENARIO | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
+| ASU-08 | ASU-08 (prompt 13): relatório JSON traz TODAS as inconsistências, a origem e a contagem real da oficial (sem teto) | `tests/unit/activeScenario.test.ts` | ✅ aprovado |
 | DBG-01 | DBG-01: ids únicos e referências cruzadas válidas (módulo ↔ comando ↔ parâmetro ↔ evento) | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-02 | DBG-02: todo módulo tem nome, descrição, sprint, versão, dependências e critério | `tests/unit/debugtools.test.ts` | ✅ aprovado |
 | DBG-03 | DBG-03: módulos bloqueados não têm comandos nem parâmetros (nenhum controle falso) | `tests/unit/debugtools.test.ts` | ✅ aprovado |

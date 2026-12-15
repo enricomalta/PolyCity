@@ -32,6 +32,11 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Prompt 13 — integridade em cenários sucessivos e rolagem do F4
+- **Investigado:** "problemas de integridade duplicam a cada novo cenário". **Não reproduzido.** Cinco cenários seguidos da mesma oficial com 4 inconsistências terminam com 4 cada: sem cidadãos duplicados, sem acúmulo, sem alteração da oficial e com a UI igual ao backend (DBG-I-43, ASC-13). A evolução 4 → 32 é compatível com novos órfãos do KD-22 na cidade oficial entre as criações, a confirmar pelo relatório JSON.
+- **Corrigido:** com uma lista longa de integridade, o painel F4 não permitia chegar ao fim, porque o resumo da barra fixa crescia além da janela e empurrava o rodapé. Agora a barra superior fica limitada a 55% da janela e o detalhe do resumo rola por dentro (`overscroll-contain`). A roda e o toque não chegam ao jogo. Funciona nos modos normal, maximizado e redimensionado (ASC-14).
+- **Adicionado:** botão **Copiar JSON** no indicador de integridade, com o relatório completo (`buildIntegrityReportJson`): todas as inconsistências, origem e contagem atual da oficial. Nada é limitado, ocultado ou corrigido.
+
 ### Prompt 12
 - PR #13 integrado na `newArena` (`59e6d45`), CI pós-merge verde. Não é homologação.
 - Indicador de integridade do F4 clicável e recolhido por padrão; lista tipo, entidade e descrição de cada item de `sandbox.integrity.issues`.

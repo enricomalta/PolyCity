@@ -1,13 +1,13 @@
 "use client"
 
 import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
-import { ChevronRight, Download, Info, Lock, Pause, RotateCcw, Trash2, Undo2, Redo2, Upload } from "lucide-react"
+import { ChevronRight, Copy, Download, Info, Lock, Pause, RotateCcw, Trash2, Undo2, Redo2, Upload } from "lucide-react"
 
 import { buildConfigPatch, buildRegressionProfile } from "@/lib/debug/exporters"
 import { validateConfigPatch, validateRegressionProfile, validateScenario, type ContractIssue, type ScenarioFile } from "@/lib/debug/contracts"
 import { COMMAND_BY_ID, ENTITY_INSPECTORS, PARAMETERS, type SearchHit } from "@/lib/debug/registry"
 import type { IntegrityIssue, ModuleDef } from "@/lib/debug/types"
-import { diagnoseIntegrityOrigin } from "@/lib/debug/invariants"
+import { buildIntegrityReportJson, diagnoseIntegrityOrigin, type IntegrityReportJson } from "@/lib/debug/invariants"
 import { getOfficialIntegritySubject, getServerOfficialIntegritySubject, subscribeOfficialIntegritySubject } from "@/lib/debug/activeScenario"
 import { getPerformanceSnapshot, getServerPerformanceSnapshot, subscribePerformance, formatCount, formatMs, formatBytes } from "@/lib/game/performance/performance"
 import { getBuilding } from "@/lib/game/buildings"
@@ -177,8 +177,11 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
     sb.flowFreeze.freezeExpenses && "despesas congeladas",
   ].filter(Boolean)
   return (
-    <div data-testid="dbg-state-summary">
-      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left text-[10px] hover:bg-white/[0.04]" title="Resumo do cenário experimental (clique para detalhes)">
+    // Coluna flexível: o botão do resumo fica sempre visível e o detalhe
+    // (incluindo a lista de integridade, sem limite de itens) rola por dentro,
+    // contido na altura que a barra fixa do painel lhe dá (prompt 13).
+    <div data-testid="dbg-state-summary" className="flex min-h-0 flex-col">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="flex w-full shrink-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-[10px] hover:bg-white/[0.04]" title="Resumo do cenário experimental (clique para detalhes)">
         <ChevronRight className={`size-3 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
         <span className={`size-1.5 shrink-0 rounded-full ${sb.integrity.ok ? "bg-emerald-400" : "bg-red-400"}`} title={sb.integrity.ok ? "integridade OK" : `${sb.integrity.issues.length} problema(s)`} />
         <span className="min-w-0 truncate font-semibold text-foreground">{sb.name}</span>
@@ -187,8 +190,12 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
         <span className="flex shrink-0 items-center font-mono text-muted-foreground" title={sb.sim.paused ? "pausado" : `velocidade ${sb.sim.speed}×`}>{sb.sim.paused ? <Pause className="size-3" aria-label="pausado" /> : `${sb.sim.speed}×`}</span>
         <span className={`shrink-0 font-mono ${s.money < 0 ? "text-red-300" : "text-foreground"}`}>${s.money.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}</span>
       </button>
-      {active.length ? <div className="truncate px-1 pl-5 text-[10px] text-amber-300/90" title={active.join(" · ")}>Ativo: {active.join(" · ")}</div> : null}
-      <div hidden={!open} className="mt-0.5 grid grid-cols-2 gap-x-3 gap-y-px px-1 pl-5">
+      {active.length ? <div className="shrink-0 truncate px-1 pl-5 text-[10px] text-amber-300/90" title={active.join(" · ")}>Ativo: {active.join(" · ")}</div> : null}
+      <div
+        hidden={!open}
+        data-testid="dbg-state-details"
+        className="mt-0.5 grid min-h-0 grid-cols-2 content-start gap-x-3 gap-y-px overflow-y-auto overscroll-contain px-1 pb-1 pl-5 [scrollbar-color:rgba(255,255,255,0.15)_transparent] [scrollbar-width:thin]"
+      >
         {items.map(([k, v, danger]) => (
           <div key={k} className="flex justify-between gap-2 text-[10px]">
             <span className="text-muted-foreground">{k}</span>
@@ -198,7 +205,11 @@ export function StateSummary({ api }: { api: DebugToolsApi }) {
         {sb.integrity.ok ? (
           <div className="col-span-2 text-[10px] text-muted-foreground">Integridade OK</div>
         ) : (
-          <IntegrityDetails issues={sb.integrity.issues} sandboxOrigin={sb.origin} />
+          <IntegrityDetails
+            issues={sb.integrity.issues}
+            sandboxOrigin={sb.origin}
+            scenario={{ id: sb.id, name: sb.name, origin: sb.origin, revision: sb.revision, citizens: s.citizens.length, buildings: s.buildings.length }}
+          />
         )}
       </div>
     </div>
@@ -212,14 +223,29 @@ const ORIGIN_LABEL = { OFFICIAL_CITY: "já na cidade oficial", SCENARIO: "surgiu
  * (comparação com a cidade oficial carregada nesta aba). Só diagnóstico:
  * nada é corrigido nem escondido.
  */
-function IntegrityDetails({ issues, sandboxOrigin }: { issues: IntegrityIssue[]; sandboxOrigin: string }) {
+function IntegrityDetails({ issues, sandboxOrigin, scenario }: { issues: IntegrityIssue[]; sandboxOrigin: string; scenario: IntegrityReportJson["scenario"] }) {
   // Recolhido por padrão: o resumo mostra só a contagem; um clique lista as
   // inconsistências REAIS de `sandbox.integrity.issues` (nada filtrado).
   const [open, setOpen] = useState(false)
   const official = useSyncExternalStore(subscribeOfficialIntegritySubject, getOfficialIntegritySubject, getServerOfficialIntegritySubject)
   const rows = useMemo(() => diagnoseIntegrityOrigin(issues, { sandboxOrigin, official }), [issues, sandboxOrigin, official])
+  const [copied, setCopied] = useState<string | null>(null)
+  // Relatório COMPLETO (todas as linhas, origem e contagem da oficial) para
+  // o dono colar numa conversa/issue. O instante é lido no clique.
+  const copyReport = async () => {
+    const report = buildIntegrityReportJson({ scenario, issues, official, generatedAt: new Date().toISOString() })
+    const text = JSON.stringify(report, null, 2)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(`Relatório copiado (${report.total} problema(s)).`)
+    } catch {
+      downloadJson(`polycity-integridade-${scenario.id}.json`, report)
+      setCopied("Área de transferência indisponível: relatório baixado como arquivo.")
+    }
+  }
   return (
     <div className="col-span-2">
+      <div className="flex items-center gap-1">
       <button
         type="button"
         aria-expanded={open}
@@ -231,6 +257,19 @@ function IntegrityDetails({ issues, sandboxOrigin }: { issues: IntegrityIssue[];
         <ChevronRight className={`size-3 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} />
         {issues.length} problema(s) de integridade
       </button>
+      {open ? (
+        <button
+          type="button"
+          onClick={() => void copyReport()}
+          className="ml-auto flex items-center gap-1 rounded px-1 text-[9.5px] text-muted-foreground hover:bg-white/[0.06] hover:text-foreground"
+          title="Copiar o relatório completo de integridade (JSON): todas as inconsistências, origem e contagem atual da cidade oficial"
+          data-testid="dbg-integrity-copy"
+        >
+          <Copy className="size-3" /> Copiar JSON
+        </button>
+      ) : null}
+      </div>
+      {copied && open ? <div aria-live="polite" className="pl-4 text-[9.5px] text-emerald-300">{copied}</div> : null}
       <ul id="dbg-integrity-details" hidden={!open} className="mt-px space-y-0.5 pl-4" data-testid="dbg-integrity-details">
         {rows.map((row, i) => (
           <li key={`${row.issue.code}-${row.issue.entity ?? i}-${i}`} className="text-[9.5px] leading-snug" title={`${row.invariant}\n${row.explanation}`} data-origin={row.origin} data-code={row.issue.code} data-entity={row.issue.entity ?? ""}>

@@ -141,3 +141,64 @@ Status: **AGUARDANDO VALIDAÇÃO**. Autorização do proprietário: opção A (u
 
 ### Testes
 - Vitest: **545 aprovados + 6 falhas esperadas (551)** (KD-22 acrescentado; os 5 anteriores intactos). ASC-12 passou a verificar o indicador recolhido por padrão, a expansão e tipo/entidade/descrição de cada item.
+
+## Prompt 13 — integridade "duplicando" a cada cenário e rolagem do DebugTools
+
+### A. Investigação: os problemas de integridade acumulam a cada novo cenário?
+**Resultado: o defeito de acúmulo NÃO se reproduz no código.** O caminho foi verificado de ponta a ponta (servidor, persistência e UI) com uma cidade oficial com **4 inconsistências conhecidas** (4 cidadãos órfãos de `b_bfdryauc`) e 8 cidadãos.
+
+| Pergunta | Evidência | Resposta |
+|---|---|---|
+| Cidadãos duplicados? | DBG-I-43 e ASC-13: cada cenário tem 8 ids, 8 únicos e os mesmos ids da oficial | Não |
+| Acumula entre cenários diferentes? | 5 criações seguidas → `debugSandboxes/*`.integrity = 4, 4, 4, 4, 4. Os anteriores continuam com 4 | Não |
+| A reconciliação do `syncClock` na clonagem cria inconsistências? | `reconcileCityDoc` não cria nem remove cidadãos nem residências (só desgaste, orçamento e rotina). Salto de 1 dia com toda a simulação ligada entre as criações → continua 4 | Não |
+| O cenário copia a oficial ou reaproveita o anterior? | `sandbox.create` com `cloneOwnCity` lê `cities/{uid}` (`readOwnCityDocForClone`, `structuredClone`) e não lê nenhum cenário. Criar pela UI **com outro cenário ativo e rodando** → ids iguais aos da oficial | Copia a oficial |
+| A UI mostra o mesmo que o backend? | ASC-13: a contagem do indicador e as linhas da lista = `debugSandboxes/*`.integrity.issues de cada cenário. A UI lê `sandbox.integrity.issues` sem somar nada | Sim |
+| Criar cenário altera a oficial? | `cities/{uid}` fica igual (`toEqual`) com 0 escritas em DBG-I-43 e ASC-13 | Não |
+
+Outros caminhos conferidos: o motor do cenário **recusa** qualquer comando que aumente o número de problemas; nenhuma leitura ou poll grava integridade; `useGame` não envia nada a `/api/cities/*` com cenário ativo (OCCUPY e ARRIVE_* automáticos ficam bloqueados).
+
+**Explicação mais provável para 4 → 32 (a confirmar com o JSON do proprietário):**
+- cada cenário é uma foto da cidade oficial **no momento da criação**;
+- na oficial, o único caminho que cria órfãos é o **KD-22**: DEMOLISH de residência ocupada mantém os moradores, que somam +4 por HOUSE, +3/+5 por casa de baixa/média renda e +14 a +30 por prédio;
+- se a oficial sofreu demolições desse tipo entre uma criação e outra, cada cenário **novo** nasce com mais problemas e os antigos ficam como estavam. Isso parece "duplicar a cada cenário", mas é a oficial crescendo. Exemplo: 28 a mais equivale a 7 casas;
+- não há código que dobre problemas.
+
+**Como confirmar:** o botão **Copiar JSON** (abaixo) exporta `official.issues` (contagem atual da oficial carregada na aba, sem teto) e `byOrigin`.
+- `byOrigin.OFFICIAL_CITY = 32` com `official.issues ≥ 32` confirma a hipótese do KD-22. Continua sem correção automática, como decidido.
+- `byOrigin.SCENARIO > 0` indica outro defeito. Nesse caso, o JSON enviado é a evidência para investigar.
+
+Não confundir com o KD-22: este prompt só verificou que a criação de cenários não acumula. O KD-22 segue para a Sprint 03, sem tocar nos dados oficiais.
+
+### B. Rolagem do DebugTools (defeito confirmado e corrigido)
+**Causa:**
+- o resumo do cenário (`StateSummary`, com a lista de integridade) fica na **barra fixa superior** (`shrink-0`), fora da área rolável;
+- com 32 itens expandidos, a barra crescia além da janela (`overflow-hidden`), empurrava categorias, histórico e rodapé para fora e não tinha rolagem própria.
+
+Medido no Chromium com o HTML real do painel e o CSS do Tailwind compilado de `app/globals.css`:
+- **antes:** com 32 itens, o último era inalcançável e o rodapé ficava fora do painel nos modos normal, maximizado e redimensionado;
+- **depois:** o último item é alcançável e cabeçalho e rodapé ficam visíveis nos 4 tamanhos (380×560, 300×360, 1264×784 e 280×280).
+
+**Correção (só apresentação, mesmo visual):**
+- **Barra superior** (`dbg-topbar`): coluna flexível limitada a **55% da janela**, valendo para os modos normal, maximizado e redimensionado. A busca fica fixa.
+- **Detalhe do resumo** (`dbg-state-details`): contêiner rolável próprio (`overflow-y-auto` + `overscroll-contain`). O botão do resumo continua visível.
+- **Rolagem e o jogo:** a roda e o toque dentro do painel não propagam para o jogo (`onWheel`/`onTouchMove` com `stopPropagation` + `overscroll-contain`). A câmera (OrbitControls) escuta só o contêiner do Canvas.
+- **Copiar JSON** (`dbg-integrity-copy`, visível com a lista aberta): copia o relatório completo `polycity-integrity-report` v1, gerado por `buildIntegrityReportJson`. Ele contém:
+  - todas as inconsistências, com código, invariante, entidade, mensagem, origem e explicação;
+  - os totais por código e por origem;
+  - a contagem real da oficial;
+  - se a área de transferência estiver indisponível, o relatório é baixado como arquivo.
+- Nenhum item é limitado, ocultado ou corrigido.
+
+**Observação registrada (não alterada, decisão do proprietário):** `checkIntegrity` guarda no máximo **50** itens em `sandbox.integrity.issues`, um teto anterior à 02.1 por causa do tamanho do documento.
+- Com mais de 50 problemas, o indicador mostraria 50, e a recusa de comandos (que compara contagens) deixaria de perceber aumentos acima do teto.
+- Com 32 problemas o teto não se aplica.
+- O relatório JSON já calcula a contagem da oficial sem teto.
+- Guardar o total real no documento muda o contrato da `SandboxView` e depende de autorização.
+
+### Testes
+- **DBG-I-43** (servidor, `tests/integration/debugtools.test.ts`): 5 cenários da mesma oficial com 4 inconsistências. Cada um tem exatamente 4 e os mesmos 8 ids, sem duplicatas. O cenário anterior avança 1 dia e retoma entre as criações. Os documentos persistidos têm 4 cada. A oficial fica igual, com 0 escritas.
+- **ASC-13** (UI real → rotas reais): as mesmas 5 criações pelo formulário do F4, **com o cenário anterior ativo e rodando**. O indicador e a lista são iguais ao backend a cada passo, e a oficial fica intacta.
+- **ASC-14:** 32 inconsistências, todas no DOM e dentro do contêiner rolável; barra limitada; roda não vaza; Copiar JSON leva as 32 com origem e contagem da oficial.
+- **ASU-08:** relatório JSON completo, com a contagem da oficial sem teto (60).
+- Vitest: **549 aprovados + 6 falhas esperadas (555)**; os 6 `it.fails` anteriores estão intactos.
