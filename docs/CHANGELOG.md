@@ -32,6 +32,10 @@ Base `newArena` @ `8e65c19`. Versão inalterada (0.6.0.2). Sem migration, deploy
 - Indicador discreto "Cenário" no jogo e no Gabinete (Sair volta à cidade oficial). Fechar o F4 não descarrega o cenário.
 - Painel de integridade: cada problema mostra a invariante e a origem (cidade oficial, cenário ou desconhecida). Os 4 problemas relatados vêm da cidade oficial (DEMOLISH de casa ocupada não remove moradores); **não corrigidos** — decisão separada.
 
+### Diretriz de responsividade (proprietário, 2026-12-04) — só documentação
+- `PROMPT_MESTRE.md`: nova regra permanente "Responsividade e compatibilidade de navegadores". O iPhone 12 Pro não é requisito; nada de interface por modelo de aparelho; matriz genérica de viewports (smartphones, tablets, notebooks, desktops; retrato e paisagem); testes de motor separados dos de responsividade.
+- `sprints/SPRINT_05.md`: diretriz e migração planejada dos projetos Playwright, scripts e job de CI que hoje usam o preset do iPhone 12 Pro. Código, testes e CI **inalterados** nesta entrega.
+
 ### Prompt 19 — decisões sobre o PR #18 e merge
 - Tratamento de cidadãos sem rota mantido também para os órfãos do KD-22 (sem exceção). HOME não é prova de residência válida: a integridade continua acusando moradia inexistente (CID-R-07, evidência KD-22 ampliada) e o Inspetor do F4 confere a moradia (UI-51). Efeito colateral de reinício de deslocamentos após mudança de vias mantido para validação manual (ROTEIRO §13.14).
 
